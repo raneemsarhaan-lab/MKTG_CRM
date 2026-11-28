@@ -8,6 +8,7 @@
  * celebrate the same way, and links and members are checked the same way
  * (research R5). This file only routes, checks the sheet, and keeps snapshots.
  */
+import { visibleTaskWhere } from '@/lib/task-visibility-server'
 import { revalidatePath } from 'next/cache'
 import { prisma } from '@/lib/prisma'
 import { getSessionMember } from '@/lib/authz'
@@ -283,8 +284,9 @@ export async function searchTasks(query: string, filters: { stage?: string; pers
     ...(filters.personId ? { OR: [{ assignee_id: filters.personId }, { task_owner_id: filters.personId }] } : {}),
     ...(filters.projectId ? { project_id: filters.projectId } : {}),
   }
+  // UT-09 (28 Nov 2026): only tasks this member may see (src/lib/task-visibility.ts).
   const rows = await prisma.task.findMany({
-    where, take: 50, orderBy: [{ dropped_at: { sort: 'asc', nulls: 'first' } }, { updated_at: 'desc' }],
+    where: { AND: [where, await visibleTaskWhere(m)] }, take: 50, orderBy: [{ dropped_at: { sort: 'asc', nulls: 'first' } }, { updated_at: 'desc' }],
     select: { id: true, name: true, status: true, dropped_at: true, project: { select: { name: true } }, assignee: { select: { name: true } } },
   })
   const exact = (n: string) => (q && n.toLowerCase() === q.toLowerCase() ? 0 : 1)

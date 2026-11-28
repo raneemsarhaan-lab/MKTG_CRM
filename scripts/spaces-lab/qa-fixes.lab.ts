@@ -9,6 +9,7 @@ import { startingSpacesFor, DEFAULT_SPACES } from '../../src/lib/spaces'
 import { readDay, readPlan } from '../../src/components/content/parse-plan'
 import { applyPersonal } from '../../src/lib/sheet-columns'
 import { shownFields } from '../../src/lib/view-config'
+import { mayViewTask, openSpaceIds } from '../../src/lib/task-visibility'
 
 let bad = 0
 const check = (name: string, ok: boolean, detail?: unknown) => {
@@ -94,6 +95,20 @@ const check = (name: string, ok: boolean, detail?: unknown) => {
   check('Cards: Owner, Start, Theme, Pillar off by default', !['owner', 'start', 'theme', 'pillar'].some(k => def.includes(k)) && def.includes('due') && def.includes('tags'), def)
   const sheetDef = shownFields(null, 'sheet', [], new Set(), [])
   check('Sheets and lists: Start still shows by default', sheetDef.includes('start') && sheetDef.includes('due'), sheetDef)
+}
+
+// UT-09 (28 Nov 2026): search lists only tasks the person may see — the Brand page rule.
+{
+  const spaces = [{ id: 'content', settings: {} }, { id: 'video', settings: {} }, { id: 'open', settings: { visibility: 'everyone' } }]
+  const rows = [{ space_id: 'video', member_id: 'v' }]
+  const editor = { id: 'v', access: 'user' }, boss = { id: 'a', access: 'admin' }, lead = { id: 's', access: 'superuser' }
+  const open = new Set(openSpaceIds(editor, spaces, rows))
+  check('UT-09 a member opens their Spaces and "everyone" Spaces only', [...open].sort().join() === 'open,video', [...open])
+  check('UT-09 a Content-only task is hidden from a Video member', !mayViewTask(editor, { spaceIds: ['content'], ownerId: 'x', assigneeIds: ['y'] }, open))
+  check('UT-09 their own task shows wherever it is', mayViewTask(editor, { spaceIds: ['content'], ownerId: 'x', assigneeIds: ['v'] }, open) && mayViewTask(editor, { spaceIds: [], ownerId: 'v' }, open))
+  check('UT-09 a task in an "everyone" Space shows', mayViewTask(editor, { spaceIds: ['open'] }, open))
+  check('UT-09 admins see every task', mayViewTask(boss, { spaceIds: ['content'] }, new Set()) && openSpaceIds(boss, spaces, []).length === 3)
+  check('UT-09 a superuser is not an admin here (as on Space pages)', openSpaceIds(lead, spaces, []).join() === 'open')
 }
 
 console.log(bad ? `\n${bad} failed` : '\nall passed')

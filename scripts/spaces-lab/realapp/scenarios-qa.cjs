@@ -536,5 +536,47 @@ module.exports = (EMAIL, psql, ok) => {
         } finally { drop([t]); psql(`delete from task_fields where id in ('${ft}','${fc}')`); psql(`delete from tags where id in ('${tg1}','${tg2}')`) }
       },
     },
+    {
+      // UT-09 (28 Nov 2026): search lists only tasks the person may see — tasks in Spaces they can open,
+      // or their own; admins see all. Workspace search and the sheets' task picker (searchTasks) both.
+      id: 'qa-search-only-visible-tasks', as: 'video',
+      async run({ page, go }) {
+        const n = rnd()
+        const hidden = task(`Lab hidden search ${n}`, { space: 'content' })
+        const mine = task(`Lab mine search ${n}`, { space: 'content' })
+        psql(`update tasks set assignee_id='${who('video')}' where id='${mine}'`)
+        psql(`insert into task_assignees (task_id, member_id, position) values ('${mine}', '${who('video')}', 1) on conflict do nothing`)
+        const names = async q => {
+          await page.keyboard.press('Escape')
+          await page.click('[data-sidebar-search]')
+          await page.waitForSelector('[data-search-input]', { timeout: 20000 })
+          await page.fill('[data-search-input]', q)
+          await page.waitForTimeout(3000)
+          return page.$eval('[data-search-dialog]', e => e.innerText)
+        }
+        try {
+          ok(psql(`select count(*) from team_space_members x join team_spaces s on s.id=x.space_id where s.key='content' and x.member_id='${who('video')}'`) === '0', 'the video editor is not in the Content Space')
+          await go('/me')
+          const shown = await names(`Lab hidden search ${n}`)
+          ok(!shown.includes(`Lab hidden search ${n}`), 'a Content-only task is not found by the video editor')
+          ok(!(await names(`search ${n}`)).includes(`Lab hidden search ${n}`), 'nor among the nearest matches')
+          ok((await names(`Lab mine search ${n}`)).includes(`Lab mine search ${n}`), 'a Content task assigned to them is found')
+        } finally { drop([hidden, mine]) }
+      },
+    },
+    {
+      id: 'qa-search-admin-sees-all', as: 'admin',
+      async run({ page, go }) {
+        const n = rnd(), t = task(`Lab admin search ${n}`, { space: 'video', owner: 'video' })
+        try {
+          await go('/me')
+          await page.click('[data-sidebar-search]')
+          await page.waitForSelector('[data-search-input]', { timeout: 20000 })
+          await page.fill('[data-search-input]', `Lab admin search ${n}`)
+          await page.waitForTimeout(3000)
+          ok((await page.$eval('[data-search-dialog]', e => e.innerText)).includes(`Lab admin search ${n}`), 'admin finds a task in a Space they are not a member of')
+        } finally { drop([t]) }
+      },
+    },
   ]
 }

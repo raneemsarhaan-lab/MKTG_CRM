@@ -2,14 +2,15 @@
 
 /**
  * Workspace search (user, 2026-11-23): tasks, my to-dos and assets, ranked by
- * src/lib/search.ts. Every member sees every task (as on the boards); to-dos
- * are only ever the searcher's own.
+ * src/lib/search.ts. A member finds only the tasks they may see (UT-09, 28 Nov 2026:
+ * the Brand page rule in src/lib/task-visibility.ts); to-dos are only ever the searcher's own.
  */
 import { prisma } from '@/lib/prisma'
 import { getSessionMember } from '@/lib/authz'
 import { closest, didYouMean, parseQuery, rank, vocabulary, type Hit, type Searchable } from '@/lib/search'
 import { formatValue, isEmpty } from '@/lib/task-fields'
 import { mapTaskField } from '@/lib/mappers'
+import { visibleTaskWhere } from '@/lib/task-visibility-server'
 import type { StageId } from '@/types/index'
 
 export interface TaskResult {
@@ -47,9 +48,13 @@ export async function searchWorkspace(raw: string, opts: { spaceKey?: string | n
   const empty: SearchResult = { success: true, query: q.raw, exact: q.exact, suggestion: null, tasks: [], taskCount: 0, assets: [], assetCount: 0, todos: [], todoCount: 0, nearest: [] }
   if (!q.words.length) return empty
 
+  // UT-09: only tasks in Spaces this member can open, or their own (admins: every task). Everything below —
+  // results, files on tasks, "nearest" and "Did you mean" — comes from this list, so nothing else leaks.
+  const visible = await visibleTaskWhere(me)
+
   const [tasks, spaces, brandAssets, myTodos] = await Promise.all([
     prisma.task.findMany({
-      where: { dropped_at: null },
+      where: { dropped_at: null, ...visible },
       select: {
         id: true, name: true, description: true, status: true, publish_date: true, brand_id: true,
         brand: { select: { id: true, name: true, color: true } },
