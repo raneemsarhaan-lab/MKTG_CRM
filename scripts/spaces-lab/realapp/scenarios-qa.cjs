@@ -735,14 +735,18 @@ module.exports = (EMAIL, psql, ok) => {
             const it = page.locator('[role="menuitem"]').filter({ hasText: /^Brand$/ }).first()
             if (await it.count()) { await it.click(); await page.waitForTimeout(900) } else await page.keyboard.press('Escape')
           }
-          const cell = await page.waitForSelector(`[data-task-sheet] [data-cell$="${t}|brand"]`, { timeout: 60000 })
-          // Typing a brand name is refused.
-          await cell.click(); await page.keyboard.type(other[1]); await page.keyboard.press('Enter'); await page.waitForTimeout(2000); await page.keyboard.press('Escape')
+          await page.waitForSelector(`[data-task-sheet] [data-cell$="${t}|brand"]`, { timeout: 60000 })
+          // Typing a brand name on the cell (list closed: reached with the arrow keys) is refused.
+          const keys = await page.$$eval(`[data-task-sheet] [data-cell*="${t}|"]`, els => els.map(e => e.getAttribute('data-cell').split('|').pop()))
+          const steps = keys.indexOf('brand') - keys.indexOf('title')
+          await (await page.$(`[data-task-sheet] [data-cell$="${t}|title"]`)).click(); await page.keyboard.press('Escape')
+          for (let i = 0; i < Math.abs(steps); i++) await page.keyboard.press(steps > 0 ? 'ArrowRight' : 'ArrowLeft')
+          await page.keyboard.type(other[1]); await page.waitForTimeout(800)
           ok(brandOf() === before, 'typing a brand name does not change the brand')
-          // Clicking opens the list; picking saves.
+          ok(!(await page.$('[data-task-sheet] input:focus, [data-task-sheet] textarea:focus')), 'and no text box opens on the Brand cell')
           await page.keyboard.press('Escape')
-          await (await page.waitForSelector(`[data-task-sheet] [data-cell$="${t}|brand"]`)).click(); await page.waitForTimeout(300)
-          await page.keyboard.press('Enter'); await page.waitForTimeout(600)
+          // Clicking opens the list; picking saves.
+          await (await page.waitForSelector(`[data-task-sheet] [data-cell$="${t}|brand"]`)).click(); await page.waitForTimeout(600)
           const item = page.locator('[role="menu"] [role="menuitem"], [role="menuitemradio"]').filter({ hasText: other[1] }).first()
           ok(await item.count() === 1, 'the cell opens the list of brands')
           await item.click(); await page.waitForTimeout(2500)
