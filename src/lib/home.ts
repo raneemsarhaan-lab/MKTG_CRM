@@ -2,6 +2,7 @@
  * Home (design/home.html): what's assigned to you, and your unread mentions
  * and replies. Server-only.
  */
+import { photoUrl } from '@/lib/photo'
 import { prisma } from '@/lib/prisma'
 import type { NotificationKind, NotificationMeta } from '@/types/index'
 import { renderNotification, targetPath } from '@/lib/notify/render'
@@ -69,7 +70,7 @@ export async function loadHome(member: { id: string; locale?: string | null }, t
       actors, member.locale ?? 'en', { ownParent: n.kind === 'reply' ? n.comment?.parent?.author_id === member.id : undefined },
     )
     const a = n.actor_ids[0] ? actors.get(n.actor_ids[0]) : undefined
-    return { id: n.id, html, snippet: meta?.snippet ?? null, href: targetPath(n), at: n.last_event_at.toISOString(), actor: a ? { name: a.name, avatar_url: a.avatar_url } : null }
+    return { id: n.id, html, snippet: meta?.snippet ?? null, href: targetPath(n), at: n.last_event_at.toISOString(), actor: a ? { name: a.name, avatar_url: photoUrl('member', a.id, a.avatar_url) ?? null } : null }
   })
 
   return { tasks, mentions }

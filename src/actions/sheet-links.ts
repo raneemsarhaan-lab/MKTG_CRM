@@ -8,6 +8,7 @@
  * celebrate the same way, and links and members are checked the same way
  * (research R5). This file only routes, checks the sheet, and keeps snapshots.
  */
+import { photoUrl } from '@/lib/photo'
 import { visibleTaskWhere } from '@/lib/task-visibility-server'
 import { revalidatePath } from 'next/cache'
 import { prisma } from '@/lib/prisma'
@@ -337,7 +338,7 @@ export async function linkChoices(): Promise<LinkChoices | Fail> {
   return {
     success: true,
     projects: projects.map(p => ({ id: p.id, name: p.name, isTheme: p.is_theme })),
-    people: people.map(p => ({ id: p.id, name: p.name, color: p.color, avatar: p.avatar_url })),
+    people: people.map(p => ({ id: p.id, name: p.name, color: p.color, avatar: photoUrl('member', p.id, p.avatar_url) ?? null })),
     types: types.map(t => t.label),
     pillars: pillars.map(p => ({ id: p.id, name: p.name, projectId: p.project_id })),
     // Spec 021 (FR-027a): everyone may create tasks they own; createTask checks the owner.

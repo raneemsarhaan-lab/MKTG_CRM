@@ -40,6 +40,9 @@ import { useFieldColumnDefs, useTaskFieldColumns } from '@/components/fields/tas
 import { useMakeField } from '@/components/fields/useMakeField'
 import { ROWS_COMMAND, openAddColumn, type RowsCommand } from '@/components/sheets/links/FieldsPanel'
 import { BulkBar, type BulkPatch } from '@/components/kanban/BulkBar'
+import { Chip, usePhone, usePhoneView, ViewSwitch } from '@/components/sheet/PhoneCards'
+import { ContentCards, isLatePiece } from './ContentCards'
+import { summariseContent } from './summary'
 import { useMoveError, type MoveRefusal } from '@/components/fields/moveErrors'
 import type { ContentRowRec } from '@/lib/content-rows'
 import { ThemeAdd, DestinationPick, DeleteRowPrompt, LinkTaskPick, MakeTaskDialog, destinations } from './RowDialogs'
@@ -96,6 +99,7 @@ export function ContentSheet(p: ContentSheetProps) {
 
   const ts = useTranslations('sheet')
   const ta = useTranslations('attachments')
+  const tp = useTranslations('phoneCards')
   const names = useStageNames('content')
   const videoNames = useStageNames('sheet')
   const me = p.me
@@ -135,6 +139,20 @@ export function ContentSheet(p: ContentSheetProps) {
   const recs = p.rows ?? []
   const childCount = (id: string) => recs.filter(r => r.parent_id === id).length
   const recOf = (row: ContentRow): ContentRowRec | null => (row.kind === 'line' ? row.rec : row.kind === 'piece' ? row.rec : null)
+
+  // ── phone: cards or grid (design/sheets-ux.html) ────────────────────────
+  const phone = usePhone()
+  const [phoneView, setPhoneView] = usePhoneView()
+  const cards = phone && phoneView === 'cards'
+  const [lateOnly, setLateOnly] = useState(false)
+  const [missingOnly, setMissingOnly] = useState(false)
+  /** This sheet's pieces, for the chips' counts. */
+  const sheetPieces = useMemo(() => p.themes.flatMap(th => piecesIn(p.tasks, th.id, p.rows)), [p.tasks, p.themes, p.rows])
+  const summary = useMemo(() => summariseContent(sheetPieces), [sheetPieces])
+  const lateCount = useMemo(() => {
+    const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    return sheetPieces.filter(x => isLatePiece(x, today)).length
+  }, [sheetPieces])
 
   // ── permissions ─────────────────────────────────────────────────────────
   const canEdit = useCallback((task: Task) => task.task_owner_id === me.id || task.assignee_id === me.id || !!task.assignee_ids?.includes(me.id) || admin, [me.id, admin])
@@ -829,6 +847,20 @@ export function ContentSheet(p: ContentSheetProps) {
     <div className="fx-sheet" data-content-sheet="" data-mine={mine} data-archived={showArchived} ref={sheetRootRef}>
       {/* The header's third row on the Content tab (spec 011 R2): the sheet's
           own controls. Pipeline | Content are the header's tabs now. */}
+      {/* Phones (design/sheets-ux.html): Cards or Grid, and in Cards the filter chips. */}
+      {phone && (
+        <div className="fx-sheet-bar fx-pc-bar" role="toolbar" aria-label={ts('view.label')} data-phone-bar="">
+          <ViewSwitch view={phoneView} onView={setPhoneView} />
+          {cards && (
+            <span className="fx-pc-chips" role="group" aria-label={tp('filters')}>
+              <Chip on={mine} label={t('mine')} onClick={() => setMine(v => !v)} data="mine" />
+              <Chip on={lateOnly} label={tp('late')} count={lateCount} tone="red" onClick={() => setLateOnly(v => !v)} data="late" />
+              <Chip on={missingOnly} label={tp('missingLink')} count={summary.noLink} tone="amber" onClick={() => setMissingOnly(v => !v)} data="missing" />
+              <Chip on={showArchived} label={tp('archived')} count={summary.archived} onClick={toggleArchived} data="archived" />
+            </span>
+          )}
+        </div>
+      )}
       {/* Sheet look (25 Nov 2026): + Column and + Theme sit at the end of the workbook's formula bar; on their
           own row only where there is none (outside a workbook). */}
       {sheetBar?.add && createPortal(
@@ -859,7 +891,7 @@ export function ContentSheet(p: ContentSheetProps) {
             ...(p.tab && p.api.addExistingTasks ? [{ key: 'existing', text: t('rows.addExisting'), label: t('rows.addExisting'), onSelect: () => { const el = addMenu; setAddMenu(null); setPopup({ kind: 'addExisting', anchor: el }) } }] : []),
           ] as MenuItem[]} />
       )}
-      {!sheetBar && (() => {
+      {!sheetBar && !cards && (() => {
         const buttons = (
           <>
         {/* User, 24 Nov 2026: the toolbar keeps + Column and + Theme only. The Fields button above opens
@@ -890,7 +922,24 @@ export function ContentSheet(p: ContentSheetProps) {
       {/* Spec 027: the Board tab and added tabs always show the sheet, even in a new, empty Space. */}
       {p.themes.length === 0 && !p.boardTasks && !p.tab
         ? <div className="fx-sheet-empty"><p>{admin ? t('noThemesAdmin') : t('noThemes')}</p></div>
-        : (
+        : cards ? (
+          <div className="fx-sheet-scroll fx-pc-scroll">
+            <ContentCards
+              rows={rows}
+              members={p.members}
+              filter={{ late: lateOnly, missing: missingOnly }}
+              stageName={id => names.video(id)}
+              canEdit={canEdit}
+              onOpen={onOpen}
+              onOpenTask={id => p.onOpenTask(id)}
+              onToggleTheme={id => toggle(setCollapsed, id)}
+              onAddPiece={r => addPiece(r.theme, r.pillarId, r.parentId)}
+              onCommitDraft={(r, title) => { void onCommit(r, 'title' as GridCol, title) }}
+              onCancelDraft={key => setDrafts(d => d.filter(x => x.key !== key))}
+              onDue={(task, date) => void p.api.updatePiece(task.id, { due_date: date || null }).then(r => { if (!r.success) say(t('notSaved', { reason: why(r.error) })) })}
+            />
+          </div>
+        ) : (
           <div className="fx-sheet-scroll">
             <ContentGrid
               addColumn={addColumn}

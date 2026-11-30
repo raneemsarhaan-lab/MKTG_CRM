@@ -1,3 +1,4 @@
+import { photoUrl } from '@/lib/photo'
 import { resolveSettings } from '@/lib/space-settings'
 import { orderPillars } from '@/lib/content-rows'
 import type { Member, Brand, ContentType, Task, TaskComment, TaskAttachment, SLAConfig } from '@/types/index'
@@ -26,7 +27,7 @@ export function mapMember(m: any): Member {
     status:          m.status,
     seniority:       m.seniority ?? 'mid',
     color:           m.color    ?? undefined,
-    avatar_url:      m.avatar_url ?? undefined,
+    avatar_url:      photoUrl('member', m.id, m.avatar_url),
     // A boolean, never the hash. Members created by the ClickUp import have
     // no password and cannot sign in until one is set, and nothing in the UI
     // said so — which is how "why can't this person log in?" happens.
@@ -43,7 +44,7 @@ export function mapBrand(b: any): Brand {
     id:          b.id,
     name:        b.name,
     color:       b.color,
-    logo_url:    b.logo_url    ?? undefined,
+    logo_url:    photoUrl('brand', b.id, b.logo_url),
     description: b.description ?? undefined,
     features:    (b.features && typeof b.features === 'object' ? b.features : {}) as import('@/types/index').BrandFeatures,
     nine_stage_default: b.nine_stage_default ?? null,
