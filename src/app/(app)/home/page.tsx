@@ -53,7 +53,7 @@ export default async function HomePage() {
   return (
     <div className="fx-myboard fx-home" style={{ padding: '28px 44px 44px' }}>
       <PushOffer variant="home" />
-      <GreetingHeader firstName={member.name.split(' ')[0]} today={today} hour={teamClock(now, tz).h} toggle={badges} />
+      <GreetingHeader firstName={member.name.split(' ')[0]} today={today} hour={teamClock(now, tz).h} toggle={badges} home />
 
       <div className="fx-home-grid">
         <section className="fx-home-card" aria-labelledby="home-assigned" data-home-assigned="">
