@@ -12,8 +12,8 @@ export const dynamic = 'force-dynamic'
 
 /**
  * Home (approved design `design/home.html`): the alerts bar while alerts are
- * off on this device, the greeting with three badges, what's assigned to you
- * and your unread mentions and replies.
+ * off on this device, the greeting, what's assigned to you and your unread
+ * mentions and replies.
  */
 export default async function HomePage() {
   const member = await getSessionMember()
@@ -23,7 +23,7 @@ export default async function HomePage() {
   const today = teamDay(now, tz)
   const locale = await getLocale()
   const t = await getTranslations('home')
-  const data = await loadHome({ id: member.id, role: member.role, locale }, today)
+  const data = await loadHome({ id: member.id, locale }, today)
 
   const dateFmt = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
   const ago = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'short' })
@@ -36,24 +36,10 @@ export default async function HomePage() {
   const dueText = (x: HomeTask) =>
     x.state === 'late' ? t('late', { n: x.daysLate }) : x.state === 'today' ? t('dueToday') : x.due ? dateFmt.format(new Date(`${x.due}T12:00:00Z`)) : ''
 
-  const badge = (kind: 'overdue' | 'today' | 'review', n: number, icon: React.ReactNode) => (
-    <span className={`fx-home-badge is-${kind}`} title={t(kind, { n })} aria-label={t(kind, { n })} data-home-badge={kind}>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icon}</svg>
-      {n}
-    </span>
-  )
-  const badges = (
-    <div className="fx-home-badges">
-      {badge('overdue', data.counts.overdue, <><circle cx="12" cy="12" r="9" /><path d="M12 7v5" /><path d="M12 16h.01" /></>)}
-      {badge('today', data.counts.today, <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>)}
-      {badge('review', data.counts.review, <><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>)}
-    </div>
-  )
-
   return (
     <div className="fx-myboard fx-home" style={{ padding: '28px 44px 44px' }}>
       <PushOffer variant="home" />
-      <GreetingHeader firstName={member.name.split(' ')[0]} today={today} hour={teamClock(now, tz).h} toggle={badges} home />
+      <GreetingHeader firstName={member.name.split(' ')[0]} today={today} hour={teamClock(now, tz).h} home />
 
       <div className="fx-home-grid">
         <section className="fx-home-card" aria-labelledby="home-assigned" data-home-assigned="">
