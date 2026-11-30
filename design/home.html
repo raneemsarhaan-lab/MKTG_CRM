@@ -136,8 +136,8 @@ body{margin:0;background:#E9E9EF;color:var(--text);font:14px/1.5 Inter,system-ui
 
     <div class="grid">
       <section class="card">
-        <h3>Needs you <a href="#">Open the board</a></h3>
-        <p class="sub">Your tasks, your stage and your reviews. Overdue first.</p>
+        <h3>Assigned to you <a href="#">Open the board</a></h3>
+        <p class="sub">Tasks assigned to you, overdue first.</p>
         <div id="needs"></div>
       </section>
       <div style="display:grid;gap:18px">
@@ -189,8 +189,8 @@ body{margin:0;background:#E9E9EF;color:var(--text);font:14px/1.5 Inter,system-ui
     <ul>
       <li><b>Alerts bar:</b> shown at the top of Home only while alerts are off on this device. <b>Turn on</b> asks the browser’s Allow right away; <b>Not now</b> hides it for 14 days (it’s always in Notification settings → This device). Gone once alerts are on. On an iPhone outside the Home Screen app it shows the three “Add to Home Screen” steps instead, as Notification settings does.</li>
       <li><b>Nav:</b> Home becomes the first item and the page you land on; Working Hours stays as its own page.</li>
-      <li><b>The badges</b> by the greeting: overdue, due today, and waiting for your review, as an icon and a number (the words show on hover and to screen readers). Tapping one filters Needs you to those.</li>
-      <li><b>Needs you:</b> one list, overdue first: the task title, its type and stage, when it’s due, and <b>Open</b>, which opens the task.</li>
+      <li><b>The badges</b> by the greeting: overdue, due today, and waiting for your review, as an icon and a number (the words show on hover and to screen readers). Tapping one filters Assigned to you to those.</li>
+      <li><b>Assigned to you:</b> one list, overdue first: the task title, its type and stage, when it’s due, and <b>Open</b>, which opens the task.</li>
       <li><b>Per role:</b> a Video Editor sees clips in Editing and Edit Review; a Content Creator sees writing and review; the manager section shows only to the Marketing Manager and admins.</li>
       <li><b>Content on track:</b> from each theme’s posting plan (Strategy 2 a week, Newsjacking 1 a week) and what was published this week.</li>
       <li><b>Empty days:</b> “Nothing needs you right now” with Quick actions, instead of empty cards.</li>
@@ -201,7 +201,7 @@ body{margin:0;background:#E9E9EF;color:var(--text);font:14px/1.5 Inter,system-ui
       <div class="alertbar"><div class="bell">🔔</div><div class="tx"><b>Get Momentum alerts on this phone</b><small>Even when the app is closed. You can also do it later in <em>Notification settings → This device</em>.</small></div><button class="btn lime" type="button">Turn on</button><button class="btn ghost" type="button">Not now</button></div>
       <h2>Good morning, Raneem</h2>
       <div class="chips"><span class="chip ic r" title="Overdue" aria-label="2 overdue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5"/><path d="M12 16h.01"/></svg>2</span><span class="chip ic a" title="Due today" aria-label="3 due today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>3</span><span class="chip ic p" title="Waiting for your review" aria-label="4 waiting for your review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>4</span></div>
-      <section class="card" style="padding:12px 14px"><h3 style="font-size:15px">Needs you</h3><div id="needs-phone"></div></section>
+      <section class="card" style="padding:12px 14px"><h3 style="font-size:15px">Assigned to you</h3><div id="needs-phone"></div></section>
     </div></div>
     <div class="cap">On a phone: the same order, one column.</div>
   </div>
