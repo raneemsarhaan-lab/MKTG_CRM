@@ -233,10 +233,10 @@ module.exports = (EMAIL, psql, ok) => {
           await page.waitForSelector(`[data-fields-drawer] [data-field-row="${key}"]`)
           await page.click('[data-fields-mode="default"]')
           // Shown above in my own view; the Space default shows it too.
-          await page.click(`[data-fields-drawer] [data-field-switch="${key}"]`).catch(() => {})
-          await page.waitForTimeout(1200)
+          // Turn it on once, then wait for the switch and the column (a second click while it is saving turns it off again).
           if ((await page.getAttribute(`[data-fields-drawer] [data-field-switch="${key}"]`, 'aria-checked')) !== 'true') await page.click(`[data-fields-drawer] [data-field-switch="${key}"]`)
-          await page.waitForTimeout(1200)
+          await page.waitForSelector(`[data-fields-drawer] [data-field-switch="${key}"][aria-checked="true"]`, { timeout: 20000 })
+          await page.waitForSelector(`[data-col-head="${key}"]`, { timeout: 20000 })
           await page.click(`[data-field-rename="${key}"]`)
           await page.waitForSelector('[data-column-rename] input')
           await page.fill('[data-column-rename] input', `Lab renamed ${n}`)
