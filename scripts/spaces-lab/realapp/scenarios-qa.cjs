@@ -882,5 +882,77 @@ module.exports = (EMAIL, psql, ok) => {
         }
       },
     },
+    {
+      // Owner, 30 Nov 2026 (b): a card's ⋯ menu — Archive (off the board, Undo brings it back) and Delete (asks first).
+      id: 'qa-card-menu-archive-and-delete', as: 'admin',
+      async run({ page, go }) {
+        const n = rnd(), a = task(`Lab card archive ${n}`, { owner: 'content' }), d = task(`Lab card delete ${n}`, { owner: 'content' })
+        const SHOT = '/tmp/claude-0/-home-user-MKTG-CRM/5ca3f5e0-3ecd-5807-a819-6214f8796c35/scratchpad/qa3/ev'
+        const openMenu = async id => {
+          const card = `[data-task-card="${id}"]`
+          await page.waitForSelector(card, { timeout: 60000 }); await page.locator(card).scrollIntoViewIfNeeded()
+          await page.hover(card); await page.click(`[data-card-more="${id}"]`)
+          await page.waitForSelector('[role="menu"] [data-card-archive]', { timeout: 10000 })
+        }
+        try {
+          await go('/spaces/content?view=board')
+          await openMenu(a)
+          await page.screenshot({ path: `${SHOT}/del-1-card-menu.png` }).catch(() => {})
+          ok(!(await page.$('[data-panel-sections]')), 'the ⋯ button does not open the task')
+          await page.click('[role="menu"] [data-card-archive]'); await page.waitForSelector('[data-card-note]', { timeout: 15000 })
+          await page.waitForTimeout(1500)
+          await page.screenshot({ path: `${SHOT}/del-2-archived-undo.png` }).catch(() => {})
+          ok(psql(`select (dropped_at is not null)::text from tasks where id='${a}'`) === 'true', 'Archive takes it off the board (kept, not deleted)')
+          ok(!(await page.$(`[data-task-card="${a}"]`)), 'the card is gone from the board')
+          await page.click('[data-card-note-undo]'); await page.waitForTimeout(2500)
+          ok(psql(`select (dropped_at is null)::text from tasks where id='${a}'`) === 'true', 'Undo brings it back')
+          await openMenu(d)
+          await page.click('[role="menu"] [data-card-delete]'); await page.waitForSelector('[data-card-delete-confirm]', { timeout: 10000 })
+          await page.screenshot({ path: `${SHOT}/del-3-confirm.png` }).catch(() => {})
+          ok(psql(`select count(*) from tasks where id='${d}'`) === '1', 'nothing is deleted before the confirm')
+          await page.click('[data-card-delete-confirm] [data-ok]'); await page.waitForTimeout(2500)
+          ok(psql(`select count(*) from tasks where id='${d}'`) === '0', 'Delete removes it once confirmed')
+        } finally { drop([a, d]) }
+      },
+    },
+    {
+      // Owner, 30 Nov 2026 (a, c): a member sees ⋯ only on tasks they may edit (incl. as an extra assignee); Delete in
+      // the bulk bar counts only those, is off when there are none, and says what it skipped in a notice that stays.
+      id: 'qa-delete-only-where-allowed', as: 'content',
+      async run({ page, go }) {
+        const n = rnd()
+        const notMine = task(`Lab not mine ${n}`, { owner: 'admin' }), mine = task(`Lab mine del ${n}`, { owner: 'content' }), extra = task(`Lab extra del ${n}`, { owner: 'admin' })
+        psql(`insert into task_assignees (task_id, member_id, position) values ('${extra}', '${who('content')}', 5) on conflict do nothing`)
+        const SHOT = '/tmp/claude-0/-home-user-MKTG-CRM/5ca3f5e0-3ecd-5807-a819-6214f8796c35/scratchpad/qa3/ev'
+        const tick = async (id, name) => { await page.locator(`[data-task-card="${id}"]`).scrollIntoViewIfNeeded(); await page.hover(`[data-task-card="${id}"]`); await page.click(`input[type="checkbox"][aria-label="Select ${name}"]`); await page.waitForTimeout(400) }
+        try {
+          await go('/spaces/content?view=board')
+          await page.waitForSelector(`[data-task-card="${notMine}"]`, { timeout: 60000 })
+          ok(!(await page.$(`[data-card-more="${notMine}"]`)), "no ⋯ on someone else's task")
+          ok(!!(await page.$(`[data-card-more="${mine}"]`)), '⋯ on their own task')
+          ok(!!(await page.$(`[data-card-more="${extra}"]`)), '⋯ on a task they are an extra assignee of (c)')
+          // Only someone else's task selected: Delete is off.
+          await tick(notMine, `Lab not mine ${n}`)
+          ok(await page.isDisabled('[data-bulk-remove]'), "Delete is off when none of the selected can be deleted")
+          await page.screenshot({ path: `${SHOT}/del-4-bulk-off.png` }).catch(() => {})
+          // Add an own task: "Delete 1 of 2"; the other is named in a notice that stays.
+          await tick(mine, `Lab mine del ${n}`)
+          await page.click('[data-bulk-remove]'); await page.waitForTimeout(300)
+          ok(/Delete 1 of 2/.test(await page.textContent('[data-bulk-confirm]')), 'the confirm counts only what will be deleted')
+          await page.click('[data-bulk-confirm]'); await page.waitForSelector('[data-card-note]', { timeout: 15000 })
+          await page.screenshot({ path: `${SHOT}/del-5-bulk-note.png` }).catch(() => {})
+          ok(/1 task deleted/.test(await page.textContent('[data-card-note]')) && /1 wasn't/.test(await page.textContent('[data-card-note]')), 'a notice says what was deleted and what was not')
+          ok(psql(`select count(*) from tasks where id in ('${mine}','${notMine}')`) === '1' && psql(`select count(*) from tasks where id='${notMine}'`) === '1', "their task is deleted; someone else's stays")
+          // (c) an extra assignee may delete. (The board settles after the bulk delete first.)
+          await go('/spaces/content?view=board')
+          await page.waitForSelector(`[data-task-card="${extra}"]`, { timeout: 60000 }); await page.locator(`[data-task-card="${extra}"]`).scrollIntoViewIfNeeded()
+          await page.hover(`[data-task-card="${extra}"]`); await page.click(`[data-card-more="${extra}"]`)
+          await page.waitForSelector('[role="menu"] [data-card-delete]', { timeout: 10000 })
+          await page.click('[role="menu"] [data-card-delete]'); await page.waitForSelector('[data-card-delete-confirm] [data-ok]', { timeout: 10000 })
+          await page.click('[data-card-delete-confirm] [data-ok]'); await page.waitForTimeout(2500)
+          ok(psql(`select count(*) from tasks where id='${extra}'`) === '0', 'an extra assignee can delete it, as they can edit it')
+        } finally { drop([notMine, mine, extra]) }
+      },
+    },
   ]
 }

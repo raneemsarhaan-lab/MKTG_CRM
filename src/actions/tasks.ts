@@ -795,12 +795,27 @@ async function droppable(task: { id: string; parent_task_id: string | null; proj
  * editing it. Idempotent.
  */
 export async function dropTask(taskId: string): Promise<{ success: boolean; error?: string; dropped_at?: string }> {
+  return dropImpl(taskId, false)
+}
+
+/** Owner, 30 Nov 2026: Archive from a board card — any task, for those who may edit it; Undo is unarchiveTask. */
+export async function archiveTask(taskId: string) { return dropImpl(taskId, true) }
+export async function unarchiveTask(taskId: string) { return restoreImpl(taskId, true) }
+
+/** The task with all its assignees, for the editing rule (canAct): owner, any assignee, admins, superusers. */
+async function taskWithAssignees(taskId: string) {
+  const t = await prisma.task.findUnique({ where: { id: taskId }, include: { assignees: { select: { member_id: true } } } })
+  return t ? { ...t, assignee_ids: t.assignees.map(a => a.member_id) } : null
+}
+
+async function dropImpl(taskId: string, anyTask: boolean): Promise<{ success: boolean; error?: string; dropped_at?: string }> {
   const member = await getSessionMember()
   if (!member) return { success: false, error: 'not_authenticated' }
-  const task = await prisma.task.findUnique({ where: { id: taskId } })
+  if (typeof taskId !== 'string' || !/^[0-9a-f-]{36}$/i.test(taskId)) return { success: false, error: 'not_found' }
+  const task = await taskWithAssignees(taskId)
   if (!task) return { success: false, error: 'not_found' }
   if (!canAct(task, member)) return { success: false, error: 'not_authorized' }
-  if (!(await droppable(task))) return { success: false, error: 'not_a_clip' }
+  if (!anyTask && !(await droppable(task))) return { success: false, error: 'not_a_clip' }
   if (task.dropped_at) return { success: true, dropped_at: task.dropped_at.toISOString() }
 
   const at = new Date()
@@ -821,12 +836,17 @@ export async function dropTask(taskId: string): Promise<{ success: boolean; erro
  * forward so the business days it had spent in its stage are the same again.
  */
 export async function restoreTask(taskId: string): Promise<{ success: boolean; error?: string; stage_date?: string }> {
+  return restoreImpl(taskId, false)
+}
+
+async function restoreImpl(taskId: string, anyTask: boolean): Promise<{ success: boolean; error?: string; stage_date?: string }> {
   const member = await getSessionMember()
   if (!member) return { success: false, error: 'not_authenticated' }
-  const task = await prisma.task.findUnique({ where: { id: taskId } })
+  if (typeof taskId !== 'string' || !/^[0-9a-f-]{36}$/i.test(taskId)) return { success: false, error: 'not_found' }
+  const task = await taskWithAssignees(taskId)
   if (!task) return { success: false, error: 'not_found' }
   if (!canAct(task, member)) return { success: false, error: 'not_authorized' }
-  if (!(await droppable(task))) return { success: false, error: 'not_a_clip' }
+  if (!anyTask && !(await droppable(task))) return { success: false, error: 'not_a_clip' }
   const ymd = (d: Date) => d.toISOString().slice(0, 10)
   if (!task.dropped_at) return { success: true, stage_date: ymd(task.stage_date) }
 
@@ -970,10 +990,11 @@ export async function bulkDeleteTasks(taskIds: string[]): Promise<BulkResult> {
   if (!member) return { success: false, changed: 0, refused: 0, error: 'not_authenticated' }
   if (taskIds.length === 0) return { success: true, changed: 0, refused: 0 }
 
-  const isAdmin = member.access === 'admin' || member.access === 'superuser'
-  const tasks   = await prisma.task.findMany({ where: { id: { in: taskIds } } })
+  // Owner, 30 Nov 2026 (c): the same rule as editing — owner, any assignee, admins and superusers.
+  const tasks   = (await prisma.task.findMany({ where: { id: { in: taskIds } }, include: { assignees: { select: { member_id: true } } } }))
+    .map(t => ({ ...t, assignee_ids: t.assignees.map(a => a.member_id) }))
 
-  const allowedTasks = tasks.filter(t => isAdmin || t.task_owner_id === member.id || t.assignee_id === member.id)
+  const allowedTasks = tasks.filter(t => canAct(t, member))
   const allowed = allowedTasks.map(t => t.id)
   const refused = tasks.length - allowed.length
 

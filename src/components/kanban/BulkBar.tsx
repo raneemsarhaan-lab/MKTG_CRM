@@ -44,6 +44,8 @@ interface BulkBarProps {
   note:      string
   onApply:   (patch: BulkPatch) => void
   onDelete:  () => void
+  /** Owner, 30 Nov 2026 (a): how many of the selected tasks you may delete; Delete is off at 0. */
+  deletable?: number
   onClear:   () => void
   /** What each stage is called in the list (the Video sheet's words); the board's name is shown beside it as a hint. Default: the board's names. */
   stageName?: (id: StageId) => string
@@ -150,13 +152,13 @@ function Item({ onClick, children, stage }: { onClick: () => void; children: Rea
 }
 
 export function BulkBar({
-  count, members, brands, types, busy, note, onApply, onDelete, onClear, fields: allFields = BOARD_FIELDS, labels = {}, stageName, pillars, onPillar, selectedBrands,
+  count, members, brands, types, busy, note, onApply, onDelete, onClear, deletable = count, fields: allFields = BOARD_FIELDS, labels = {}, stageName, pillars, onPillar, selectedBrands,
 }: BulkBarProps) {
   // Spec 021 (US4): a field every selected task's brand has switched off isn't offered.
   const fields = selectedBrands ? allFields.filter(f => !FIELD_FEATURE[f] || featureOnAny(selectedBrands, FIELD_FEATURE[f]!)) : allFields
   const L = {
     count: `${count} selected`, stage: 'Stage', assignee: 'Assignee', owner: 'Owner', brand: 'Brand', type: 'Type', priority: 'Priority',
-    due: 'Due date', remove: 'Delete', confirm: `Delete ${count}? Yes`, cancel: 'Cancel', clear: 'Clear selection', noBrand: 'No brand', setDue: 'Set due date', pillar: 'Pillar', noPillar: 'No pillar', pillarOff: 'Pick pieces from one theme', saving: 'Saving…', ...labels,
+    due: 'Due date', remove: 'Delete', confirm: deletable === count ? `Delete ${count}? Yes` : `Delete ${deletable} of ${count}? Yes`, cantDelete: "You can't delete these: only their owner, assignees, admins and superusers can.", cancel: 'Cancel', clear: 'Clear selection', noBrand: 'No brand', setDue: 'Set due date', pillar: 'Pillar', noPillar: 'No pillar', pillarOff: 'Pick pieces from one theme', saving: 'Saving…', ...labels,
   }
   const [menu, setMenu]       = useState<MenuKind>(null)
   const [dueDraft, setDue]    = useState('')
@@ -299,10 +301,12 @@ export function BulkBar({
             <button type="button" className="fx-hov-light fx-focus" style={BTN} onClick={() => setConf(false)}>{L.cancel}</button>
           </>
         ) : (
-          <button type="button" disabled={busy} data-bulk-remove="" onClick={() => setConf(true)} className="fx-hov-light fx-focus" style={{ ...BTN, color: '#FF9DAE' }}>
+          <button type="button" disabled={busy || deletable === 0} data-bulk-remove="" title={deletable === 0 ? L.cantDelete : undefined} aria-describedby={deletable === 0 ? 'fx-bulk-cant' : undefined}
+            onClick={() => setConf(true)} className="fx-hov-light fx-focus" style={{ ...BTN, color: '#FF9DAE', ...(deletable === 0 ? { opacity: 0.45, cursor: 'not-allowed' } : {}) }}>
             {L.remove}
           </button>
         )}
+        {deletable === 0 && !confirming && <span id="fx-bulk-cant" className="sr-only">{L.cantDelete}</span>}
 
         {/* Always mounted, so a screen reader is listening before the text
             arrives: "Saving…" while a change runs, then its result. Shown

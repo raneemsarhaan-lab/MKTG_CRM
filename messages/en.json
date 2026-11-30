@@ -4476,5 +4476,23 @@
     "dueLine": "Due {date}",
     "fieldsOf": "Fields of {name}",
     "close": "Close"
+  },
+  "cardActions": {
+    "more": "More actions for {name}",
+    "menu": "Actions for {name}",
+    "archive": "Archive",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "undo": "Undo",
+    "close": "Close",
+    "archived": "Archived “{name}”. It is off the board.",
+    "restored": "“{name}” is back on the board.",
+    "deleted": "Deleted “{name}”.",
+    "deleteTitle": "Delete “{name}”?",
+    "deleteBody": "This can't be undone: its comments and files are deleted too. To take it off the board but keep it, archive it instead.",
+    "notAllowed": "Only the task's owner, its assignees, admins and superusers can do that.",
+    "failed": "That didn't work. Try again.",
+    "bulkDeleted": "{n, plural, one {# task deleted.} other {# tasks deleted.}}",
+    "bulkNotDeleted": "{done, plural, one {# task deleted.} other {# tasks deleted.}} {n, plural, one {# wasn't} other {# weren't}}: only their owner, assignees, admins and superusers can delete them."
   }
 }

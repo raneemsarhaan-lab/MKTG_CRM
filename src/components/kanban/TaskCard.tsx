@@ -1,6 +1,7 @@
 'use client'
 
 import { CardEditTarget } from '@/components/fields/CardEditor'
+import { CardMoreMenu } from './CardActions'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useDndContext } from '@dnd-kit/core'
 import { useSortable } from '@dnd-kit/sortable'
@@ -454,6 +455,8 @@ export function TaskCard({
         </div>
       </div>
 
+      {/* Owner, 30 Nov 2026: Archive and Delete, for those who may edit the task (not while a selection runs). */}
+      {!selecting && onToggleSelect && <CardMoreMenu task={task} />}
       {onToggleSelect && (
         // A real checkbox, drawn as the round-cornered tick over the cover.
         // Its click carries shiftKey for range selection; Space on the

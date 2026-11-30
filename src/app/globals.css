@@ -1700,6 +1700,10 @@ body:has(.fx-sheet-menu, .fx-sheet-pop) .fx-sheet-tip { display: none !important
 .fx-task-card:focus-within .fx-card-check,
 .fx-card-check[data-on],
 .fx-board-selecting .fx-card-check { opacity: 1; }
+/* Owner, 30 Nov 2026: the card's ⋯ menu (Archive, Delete) shows like the checkbox. */
+.fx-card-more { opacity: 0; transition: opacity 120ms ease-out; }
+.fx-task-card:hover .fx-card-more, .fx-task-card:focus-within .fx-card-more { opacity: 1; }
+@media (hover: none) { .fx-card-more { opacity: 1; } }
 
 
 /* ── The Board Inbox (spec 006, design/board-inbox.html "Option B · Inbox button") ──

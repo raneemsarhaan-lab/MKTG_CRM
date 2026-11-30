@@ -1,5 +1,7 @@
 'use client'
 
+import { canActOn } from '@/lib/task-access'
+import { CardActionsProvider, useCardActions } from './CardActions'
 import { CardEditProvider } from '@/components/fields/CardEditor'
 import { setTaskTags } from '@/actions/tags'
 import { sendOrQueue } from '@/lib/save-queue'
@@ -178,7 +180,9 @@ export function KanbanBoard(props: KanbanBoardProps) {
     <AddLabelProvider value={sheetAddLabel}>
     <CardFieldsProvider fields={props.taskFields} links={props.typeFields} values={props.fieldValues} types={props.contentTypes} members={props.members} taskName={id => names.get(id)} tags={props.tags} spaces={props.spaces} viewSpaceId={props.spaceId ?? null} promoted={props.standardFields} themes={props.themes}>
       <CardEditProvider brands={props.brands ?? []}>
-        <KanbanBoardInner {...props} />
+        <CardActionsProvider me={{ id: props.currentUser.id, access: props.currentUser.access }}>
+          <KanbanBoardInner {...props} />
+        </CardActionsProvider>
       </CardEditProvider>
     </CardFieldsProvider>
     </AddLabelProvider>
@@ -1254,6 +1258,10 @@ function KanbanBoardInner({
    * second change can be chained onto the same set — and so the "N changed"
    * note has a bar left to sit in, since the bar disappears at zero.
    */
+  // Owner, 30 Nov 2026 (a, c): of the selected tasks, those you may delete (the editing rule).
+  const cardActions = useCardActions()
+  const tActs = useTranslations('cardActions')
+  const deletableIds = liveTasks.filter(t => selected.has(t.id) && canActOn({ ...t, assignee_id: t.assignee_id ?? null }, currentUser)).map(t => t.id)
   function runBulk(
     fn: () => Promise<{ changed: number; refused: number; handoff?: number; error?: string }>,
     clearAfter = false,
@@ -1669,7 +1677,18 @@ function KanbanBoardInner({
         busy={bulkBusy}
         note={bulkNote}
         onApply={(patch: BulkPatch) => runBulk(() => bulkUpdateTasks([...selected], patch))}
-        onDelete={() => runBulk(() => bulkDeleteTasks([...selected]), true)}
+        // Owner, 30 Nov 2026 (a): only the tasks you may delete are sent; the rest are named in a notice that stays.
+        deletable={deletableIds.length}
+        onDelete={() => {
+          const skipped = selected.size - deletableIds.length
+          runBulk(async () => {
+            const r = await bulkDeleteTasks(deletableIds)
+            const notYours = skipped + (r.refused ?? 0)
+            if (notYours) cardActions?.say(tActs('bulkNotDeleted', { done: r.changed, n: notYours }))
+            else if (r.changed) cardActions?.say(tActs('bulkDeleted', { n: r.changed }))
+            return r
+          }, true)
+        }}
         onClear={() => { setSelected(new Set()); setBulkNote('') }}
       />
 
