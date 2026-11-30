@@ -74,7 +74,7 @@ export function TaskFieldsPopover({ task, brands, at, onClose }: {
   return (
     <div ref={box} role="dialog" aria-label={t('fieldsOf', { name: task.name })} data-task-fields={task.id} tabIndex={-1}
       onKeyDown={e => { if (e.key === 'Escape' && !e.defaultPrevented) { e.stopPropagation(); onClose() } }}
-      style={{ position: 'fixed', top, left, width: W, maxHeight: maxH, overflowY: 'auto', zIndex: 250, background: '#FFFFFF', border: `1px solid ${PIPE.border}`,
+      style={{ position: 'fixed', top, left, width: W, maxHeight: maxH, overflowY: 'auto', zIndex: 55 /* under the field menus (60) it opens */, background: '#FFFFFF', border: `1px solid ${PIPE.border}`,
         borderRadius: 12, boxShadow: '0 12px 32px rgba(20,19,26,.18)', padding: 12, display: 'grid', gap: 8, outline: 'none' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <strong style={{ flex: 1, minWidth: 0, fontSize: 13, color: PIPE.ink, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{task.name}</strong>

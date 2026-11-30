@@ -848,5 +848,39 @@ module.exports = (EMAIL, psql, ok) => {
         }
       },
     },
+    {
+      // UT-07 (30 Nov 2026): after an edit, the Edit menu offers Undo — on the Board tab and on a spreadsheet tab.
+      id: 'qa-edit-menu-undo-after-edit', as: 'admin',
+      async run({ page, go }) {
+        const n = rnd(), t = task(`Lab undo menu ${n}`)
+        const before = psql(`select coalesce(string_agg(id::text, ','), '') from sheets`).split(',')
+        let tab = null
+        const undoOn = async () => {
+          await page.click('[data-mb="edit"]'); await page.waitForTimeout(500)
+          const item = page.locator('[role="menu"] [role^="menuitem"]').filter({ hasText: /^Undo/ }).first()
+          const on = await item.count() === 1 && (await item.getAttribute('aria-disabled')) !== 'true'
+          await page.keyboard.press('Escape'); await page.waitForTimeout(200)
+          return on
+        }
+        try {
+          // Board tab: rename the task in its cell.
+          await go('/spaces/content?view=sheet')
+          const cell = await page.waitForSelector(`[data-content-sheet] [data-cell="k:${t}|title"]`, { timeout: 60000 })
+          await cell.click(); await page.keyboard.press('Enter'); await page.keyboard.press('End'); await page.keyboard.type(' x'); await page.keyboard.press('Enter')
+          await page.waitForTimeout(2500); await page.keyboard.press('Escape')
+          ok(psql(`select name from tasks where id='${t}'`) === `Lab undo menu ${n} x`, 'the Board tab edit saved')
+          ok(await undoOn(), 'Edit › Undo is on after an edit on the Board tab')
+          // Spreadsheet tab: type in a cell.
+          await page.click('[data-new-sheet]'); await page.waitForSelector('[data-blank-sheet]', { timeout: 30000 })
+          tab = psql(`select id from sheets order by created_at desc limit 1`)
+          await page.locator('[data-blank-sheet] .fx-sheet-tr[data-row]').nth(1).locator('.fx-sheet-td').nth(2).click()
+          await page.keyboard.type('Undo me'); await page.keyboard.press('Enter'); await page.waitForTimeout(1500)
+          ok(await undoOn(), 'Edit › Undo is on after typing in a spreadsheet tab')
+        } finally {
+          drop([t])
+          if (tab && !before.includes(tab)) psql(`delete from sheets where id='${tab}'`)
+        }
+      },
+    },
   ]
 }
