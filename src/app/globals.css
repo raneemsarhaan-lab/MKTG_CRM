@@ -3329,3 +3329,60 @@ a.fx-sheet-open:hover { color: var(--sheet-ink); }
 .fx-nt-test-warn { background: #FFF6E0; color: #7A4F00; }
 .fx-nt-test-bad { background: #FEF0EE; color: #A3200F; }
 .fx-nt-test-at { color: var(--hd-muted); font-size: 12.5px; }
+
+/* ── Home (design/home.html) ── */
+.fx-home { display: grid; gap: 0; }
+.fx-home-alert { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: #14133C; color: #fff; border-radius: 14px; padding: 12px 16px; margin-bottom: 22px; }
+.fx-home-alert-ico { width: 38px; height: 38px; border-radius: 10px; background: rgba(200, 242, 78, .16); display: grid; place-items: center; font-size: 19px; flex-shrink: 0; }
+.fx-home-alert-tx { flex: 1 1 320px; min-width: 0; }
+.fx-home-alert-tx b { display: block; font-size: 15px; }
+.fx-home-alert-tx small { color: #C9C9DA; font-size: 13px; line-height: 1.5; }
+.fx-home-alert-tx em { font-style: normal; color: #fff; font-weight: 600; }
+.fx-home-alert-on { height: 36px; padding: 0 16px; border-radius: 10px; border: 0; background: #C8F24E; color: #14133C; font: 600 13.5px inherit; font-family: inherit; cursor: pointer; white-space: nowrap; }
+.fx-home-alert-later { height: 36px; padding: 0 12px; border-radius: 10px; border: 0; background: transparent; color: #C9C9DA; font-size: 13.5px; font-family: inherit; cursor: pointer; white-space: nowrap; }
+.fx-home-alert-on:focus-visible, .fx-home-alert-later:focus-visible { outline: 2px solid #C8F24E; outline-offset: 2px; }
+.fx-home-badges { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-bottom: 10px; }
+.fx-home-badge { display: inline-flex; align-items: center; gap: 7px; border-radius: 999px; padding: 6px 12px 6px 10px; font-weight: 700; font-size: 15px; border: 1px solid; }
+.fx-home-badge svg { width: 16px; height: 16px; flex-shrink: 0; }
+.fx-home-badge.is-overdue { background: #FDECEF; border-color: #F6C9D1; color: #B3122F; }
+.fx-home-badge.is-today { background: #FFF4E0; border-color: #F5DCAE; color: #8A4B00; }
+.fx-home-badge.is-review { background: #F1ECFE; border-color: #DDD0FB; color: #6D28D9; }
+.fx-home-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.fx-home-card { background: #fff; border: 1px solid #E2E3E3; border-radius: 14px; padding: 16px 18px; min-width: 0; }
+.fx-home-card header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.fx-home-card h2 { font-size: 16px; font-weight: 700; color: var(--ink-900, #14131A); margin: 0; }
+.fx-home-card header p { margin: 2px 0 0; color: #5B6070; font-size: 13px; }
+.fx-home-card header a { color: #6D28D9; font-weight: 600; font-size: 13px; text-decoration: none; white-space: nowrap; }
+.fx-home-card header a:hover { text-decoration: underline; }
+.fx-home-empty { color: #5B6070; font-size: 14px; margin: 10px 0 4px; }
+.fx-home-tasks, .fx-home-mentions { list-style: none; margin: 0; padding: 0; }
+.fx-home-tasks li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid #E2E3E3; }
+.fx-home-tasks li:first-child { border-top: 0; }
+.fx-home-task-main { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.fx-home-task-name { font-weight: 600; color: var(--ink-900, #14131A); font-size: 14.5px; overflow-wrap: anywhere; }
+.fx-home-folder { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; background: #F1F1F4; color: #1F2430; font-size: 12px; font-weight: 600; padding: 2px 10px 2px 8px; }
+.fx-home-folder svg { width: 13px; height: 13px; color: #5B6070; }
+.fx-home-due { font-size: 12.5px; font-weight: 700; white-space: nowrap; text-align: end; color: #5B6070; }
+.fx-home-due.is-late { color: #B3122F; }
+.fx-home-due.is-today { color: #8A4B00; }
+.fx-home-due.is-later { font-weight: 500; }
+.fx-home-open { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #F1ECFE; color: #6D28D9; flex-shrink: 0; }
+.fx-home-open svg { width: 16px; height: 16px; }
+.fx-home-open:hover { background: #E4D9FD; }
+.fx-home-open:focus-visible { outline: 2px solid #7C3AED; outline-offset: 2px; }
+.fx-home-mentions li { border-top: 1px solid #E2E3E3; }
+.fx-home-mentions li:first-child { border-top: 0; }
+.fx-home-mentions a { display: flex; gap: 10px; padding: 9px 0; color: inherit; text-decoration: none; }
+.fx-home-mentions a:hover .fx-home-men-tx { text-decoration: underline; }
+.fx-home-av { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 12px; flex-shrink: 0; object-fit: cover; }
+.fx-home-men-tx { display: block; font-size: 13.5px; line-height: 1.4; color: #1F2430; }
+.fx-home-men-q { display: block; color: #5B6070; font-size: 12.5px; }
+.fx-home-men-at { display: block; color: #6B7280; font-size: 12px; }
+@media (max-width: 900px) { .fx-home-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) {
+  .fx-home { padding: 18px 16px 28px !important; }
+  .fx-home-tasks li { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
+  .fx-home-tasks .fx-home-due { grid-column: 1; grid-row: 2; text-align: start; }
+  .fx-home-tasks .fx-home-open { grid-column: 2; grid-row: 1 / span 2; }
+  .fx-home-badges { justify-content: flex-start; }
+}
