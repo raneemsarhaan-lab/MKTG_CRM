@@ -954,5 +954,28 @@ module.exports = (EMAIL, psql, ok) => {
         } finally { drop([notMine, mine, extra]) }
       },
     },
+    {
+      // Owner, 30 Nov 2026: the phone-alerts bar shows on every page until the member answers it (Turn on or Not now).
+      id: 'qa-alerts-bar-on-every-page', as: 'admin',
+      async run({ page, go }) {
+        const bar = '[data-home-alert]'
+        const fresh = () => page.evaluate(() => { try { localStorage.removeItem('momentum.push.home') } catch {} }).catch(() => {})
+        await fresh()
+        try {
+          for (const [name, url] of [['Home', '/home'], ['a board', '/spaces/content?view=board'], ['My tasks', '/my-tasks'], ['Working Hours', '/overview'], ['a sheet', '/spaces/content?view=sheet']]) {
+            await go(url)
+            ok(await page.waitForSelector(bar, { timeout: 30000 }).then(() => true).catch(() => false), `the bar shows on ${name}`)
+            ok((await page.$$(bar)).length === 1, `once on ${name}`)
+          }
+          await page.waitForTimeout(2000)
+          ok(await page.evaluate(() => window.scrollY) === 0, 'the sheet opens at the top, with the bar in view')
+          await page.click(`${bar} [data-push-dismiss]`)
+          await page.waitForTimeout(400)
+          ok(!(await page.$(bar)), 'Not now hides it')
+          await go('/spaces/content?view=board'); await page.waitForTimeout(2500)
+          ok(!(await page.$(bar)), 'and it stays hidden on other pages')
+        } finally { await fresh() }
+      },
+    },
   ]
 }

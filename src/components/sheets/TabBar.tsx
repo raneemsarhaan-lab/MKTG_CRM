@@ -47,9 +47,15 @@ export function TabBar(p: TabBarProps) {
     return () => ro.disconnect()
   }, [p.sheets.length])
 
-  // The open tab stays in view.
+  // The open tab stays in view: the strip scrolls sideways only, never the page (scrollIntoView would also
+  // scroll the window when the strip sits below the screen, e.g. under the phone-alerts bar).
   useEffect(() => {
-    listRef.current?.querySelector<HTMLElement>(`[data-sheet-tab="${CSS.escape(p.openId)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    const list = listRef.current
+    const tab = list?.querySelector<HTMLElement>(`[data-sheet-tab="${CSS.escape(p.openId)}"]`)
+    if (!list || !tab) return
+    const l = list.getBoundingClientRect(), r = tab.getBoundingClientRect()
+    if (r.left < l.left) list.scrollLeft -= l.left - r.left
+    else if (r.right > l.right) list.scrollLeft += r.right - l.right
   }, [p.openId])
 
   const tabEl = (id: string) => listRef.current?.querySelector<HTMLElement>(`[data-sheet-tab="${CSS.escape(id)}"]`)

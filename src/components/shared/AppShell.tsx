@@ -7,6 +7,7 @@ import { TabBar } from './TabBar'
 import { CelebrationOverlay } from './CelebrationOverlay'
 import { HandoffDialog } from '@/components/handoff/HandoffDialog'
 import { NotifyProvider } from '@/components/notifications/NotifyProvider'
+import { PushOffer } from '@/components/notifications/PushOffer'
 import { notifyApi } from '@/components/notifications/api'
 import { HoursReminderApp } from '@/components/hours/pages'
 import { useEffect } from 'react'
@@ -60,7 +61,11 @@ export function AppShell({ member, pins = [], tree = null, children }: AppShellP
       <a href="#main-content" className="fx-skip" data-skip-link="">{skipText}</a>
       <Sidebar member={member} pins={pins} tree={tree} />
 
-      <main id="main-content" tabIndex={-1} style={{ flex: 1, minWidth: 0, outline: 'none' }}>{children}</main>
+      <main id="main-content" tabIndex={-1} style={{ flex: 1, minWidth: 0, outline: 'none' }}>
+        {/* Owner, 30 Nov 2026: the phone-alerts bar on every page until the member answers it. */}
+        <PushOffer variant="bar" />
+        {children}
+      </main>
 
       {/* Rendered always, shown only at phone widths. */}
       <TabBar member={member} pins={pins} tree={tree} />
