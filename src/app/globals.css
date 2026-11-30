@@ -2447,7 +2447,7 @@ body:has(.fx-sheet-menu, .fx-sheet-pop) .fx-sheet-tip { display: none !important
    The My Day card, the days form (reminder and "Log several days"), and the
    admin report. Logical properties, so Arabic mirrors. Dialogs reuse the
    Sheets modal (.fx-sh-scrim / .fx-sh-dialog), a bottom sheet on phones. */
-.fx-hr-card { border: 1px solid var(--inbox-border); border-radius: 18px; padding: 18px 20px; display: grid; gap: 12px; background: var(--inbox-panel); margin-bottom: 18px; }
+.fx-hr-card { border: 1px solid var(--inbox-border); border-radius: 18px; padding: 18px 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; background: var(--inbox-panel); margin-bottom: 18px; }
 .fx-hr-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .fx-hr-top h2 { margin: 0; font: 800 18px var(--font-heading); color: #14131A; }
 [dir="rtl"] .fx-hr-top h2 { font-family: inherit; }
@@ -2475,7 +2475,7 @@ body:has(.fx-sheet-menu, .fx-sheet-pop) .fx-sheet-tip { display: none !important
 .fx-hr-status { margin: 0; font-size: 13px; color: var(--hr-ok); font-weight: 600; min-height: 18px; }
 .fx-hr-status.is-bad { color: var(--hr-bad); }
 .fx-hr-striphead { font-size: 12px; font-weight: 600; color: #5A5F6C; }
-.fx-hr-strip { display: grid; grid-template-columns: repeat(7, minmax(62px, 1fr)); gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.fx-hr-strip { position: relative; display: grid; grid-template-columns: repeat(7, minmax(62px, 1fr)); gap: 6px; overflow-x: auto; padding-bottom: 2px; }
 .fx-hr-day { border: 1px solid var(--inbox-border); border-radius: 12px; padding: 8px 6px; display: grid; gap: 3px; justify-items: center; background: var(--inbox-panel); cursor: pointer; min-height: 60px; font: inherit; color: inherit; }
 .fx-hr-day:hover:not(:disabled) { background: var(--inbox-surface); }
 .fx-hr-day:disabled { cursor: default; }
@@ -2511,8 +2511,8 @@ body:has(.fx-sheet-menu, .fx-sheet-pop) .fx-sheet-tip { display: none !important
 [data-hours-reminder].fx-sh-dialog, [data-hours-dialog].fx-sh-dialog { width: min(480px, 100%); }
 
 /* the report */
-.fx-hr-page { padding: 32px 40px 48px; max-width: 1200px; }
-.fx-hr-report { display: grid; gap: 14px; }
+.fx-hr-page { padding: 32px 40px 48px; max-width: 1200px; min-width: 0; }
+.fx-hr-report { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .fx-hr-rep-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .fx-hr-rep-head h1, .fx-hr-rep-head h2 { margin: 0; font: 800 18px var(--font-heading); color: #14131A; }
 [dir="rtl"] .fx-hr-rep-head h1, [dir="rtl"] .fx-hr-rep-head h2 { font-family: inherit; }
@@ -2530,7 +2530,7 @@ body:has(.fx-sheet-menu, .fx-sheet-pop) .fx-sheet-tip { display: none !important
 .fx-hr-link:hover, .fx-hr-later:hover { text-decoration: underline; }
 .fx-hr-tog:hover:not([aria-pressed="true"]) { background: var(--inbox-surface); }
 .fx-hr-sum { margin: 0; font-size: 13.5px; color: #5A5F6C; }
-.fx-hr-tbl { overflow-x: auto; border: 1px solid var(--inbox-border); border-radius: 14px; }
+.fx-hr-tbl { position: relative; overflow-x: auto; border: 1px solid var(--inbox-border); border-radius: 14px; }
 .fx-hr-tbl:focus-visible { outline: 2px solid var(--inbox-purple); outline-offset: 2px; }
 .fx-hr-tbl table { border-collapse: collapse; width: 100%; min-width: 620px; font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .fx-hr-tbl caption { text-align: start; padding: 10px 14px; color: #5A5F6C; font-size: 12.5px; }
@@ -3377,3 +3377,13 @@ a.fx-sheet-open:hover { color: var(--sheet-ink); }
 @media (max-width: 600px) {
   .fx-home { padding: 18px 16px 28px !important; }
   }
+
+/* Small phones (iPhone SE, 320px): the board header's top row lets its two
+   tabs scroll, so search, the bell, the inbox and the account always fit. */
+@media (max-width: 374px) {
+  .fx-hd-top { padding-inline: 8px; gap: 2px; }
+  .fx-hd-tabs { min-width: 0; flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; }
+  .fx-hd-tabs::-webkit-scrollbar { display: none; }
+  .fx-hd-tab { padding: 0 10px; font-size: 13.5px; }
+  .fx-hd-inbox { gap: 0; }
+}

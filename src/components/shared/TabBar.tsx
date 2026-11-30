@@ -163,7 +163,8 @@ export function TabBar({ member }: { member: Member }) {
           // The home indicator sits over the last few pixels on an iPhone.
           padding: '6px 4px calc(6px + env(safe-area-inset-bottom, 0px))',
           display: 'grid',
-          gridTemplateColumns: `repeat(${tabs.length + (overflow.length ? 1 : 0)}, 1fr)`,
+          // minmax(0, 1fr): a column never grows past its share, so the bar always fits the screen.
+          gridTemplateColumns: `repeat(${tabs.length + (overflow.length ? 1 : 0)}, minmax(0, 1fr))`,
         }}
       >
         {tabs.map(({ href, key }) => {
@@ -173,24 +174,25 @@ export function TabBar({ member }: { member: Member }) {
               key={href}
               href={href}
               aria-current={active ? 'page' : undefined}
+              // Icons only: the name is for screen readers and a long-press tooltip.
+              aria-label={t(key)}
+              title={t(key)}
               style={{
-                display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3,
-                minHeight: 48, justifyContent: 'center', textDecoration: 'none',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                minHeight: 48, textDecoration: 'none',
                 color: active ? PIPE.ink : PIPE.textMuted,
-                fontSize: 10.5, fontWeight: active ? 700 : 600,
               }}
             >
               <span style={{
-                width: 30, height: 22, borderRadius: 8, display: 'grid', placeItems: 'center',
+                width: 44, height: 34, borderRadius: 11, display: 'grid', placeItems: 'center',
                 ...(active ? activeSt : null),
               }}>
-                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
                      strokeWidth={active ? 2.3 : 2} strokeLinecap="round" strokeLinejoin="round"
                      aria-hidden="true">
                   {NAV_ICON[key]}
                 </svg>
               </span>
-              {t(key)}
             </Link>
           )
         })}
@@ -201,24 +203,23 @@ export function TabBar({ member }: { member: Member }) {
             onClick={() => setMoreOpen(v => !v)}
             aria-expanded={moreOpen}
             aria-label="More"
+            title="More"
             style={{
-              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3,
-              minHeight: 48, justifyContent: 'center', border: 'none', background: 'none',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              minHeight: 48, border: 'none', background: 'none',
               cursor: 'pointer', fontFamily: 'inherit', padding: 0,
               color: moreOpen || inMore ? PIPE.ink : PIPE.textMuted,
-              fontSize: 10.5, fontWeight: moreOpen || inMore ? 700 : 600,
             }}
           >
             <span style={{
-              width: 30, height: 22, borderRadius: 8, display: 'grid', placeItems: 'center',
+              width: 44, height: 34, borderRadius: 11, display: 'grid', placeItems: 'center',
               ...(moreOpen || inMore ? activeSt : null),
             }}>
-              <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" stroke="none"
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" stroke="none"
                    aria-hidden="true">
                 {NAV_ICON.more}
               </svg>
             </span>
-            More
           </button>
         )}
       </nav>
