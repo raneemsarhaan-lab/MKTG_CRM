@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { photoUrl } from '@/lib/photo'
 import { getSessionMember } from '@/lib/authz'
 import { prisma } from '@/lib/prisma'
 import { mapMember, mapSlaConfig } from '@/lib/mappers'
@@ -45,7 +46,7 @@ export default async function SettingsPage() {
         }}
         brands={brands.map(b => ({
           id: b.id, name: b.name, color: b.color,
-          logo_url: b.logo_url ?? undefined,
+          logo_url: photoUrl('brand', b.id, b.logo_url),
           description: b.description ?? undefined,
           assets: b.assets.map(a => ({ id: a.id, filename: a.filename, url: a.url })),
         }))}

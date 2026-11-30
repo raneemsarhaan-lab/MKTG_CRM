@@ -1,5 +1,6 @@
 'use server'
 
+import { isPhotoLink } from '@/lib/photo'
 import { revalidatePath } from 'next/cache'
 import { prisma } from '@/lib/prisma'
 import { Prisma } from '@prisma/client'
@@ -51,7 +52,7 @@ export async function createBrand(
       data: {
         name:        input.name.trim(),
         color:       input.color,
-        logo_url:    input.logo_url    ?? null,
+        logo_url:    input.logo_url && !isPhotoLink(input.logo_url) ? input.logo_url : null,
         description: input.description ?? null,
       },
     })
@@ -77,7 +78,8 @@ export async function updateBrand(
     data.name = name
   }
   if (patch.color !== undefined)       data.color       = patch.color
-  if (patch.logo_url !== undefined)    data.logo_url    = patch.logo_url?.trim() || null
+  // A logo link from the page means the logo is unchanged (src/lib/photo.ts).
+  if (patch.logo_url !== undefined && !isPhotoLink(patch.logo_url)) data.logo_url    = patch.logo_url?.trim() || null
   if (patch.description !== undefined) data.description = patch.description?.trim() || null
 
   if (Object.keys(data).length === 0) return { success: true }

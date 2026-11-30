@@ -4,6 +4,7 @@
  * Notifications (spec 012 contracts/server.md). Every action acts only for
  * the signed-in member, on their own notifications, follows and settings.
  */
+import { photoUrl } from '@/lib/photo'
 import { prisma } from '@/lib/prisma'
 import { sheetTarget } from '@/lib/notify/render'
 import { getSessionMember } from '@/lib/authz'
@@ -71,7 +72,7 @@ export async function listNotifications(input: {
     success: true,
     items: page.map(shape),
     next: rows.length > limit && last ? `${last.last_event_at.toISOString()}|${last.id}` : null,
-    actors, parents,
+    actors: actors.map(a => ({ ...a, avatar_url: photoUrl('member', a.id, a.avatar_url) ?? null })), parents,
   }
 }
 
