@@ -16,6 +16,8 @@ import { SpacesSettings } from './SpacesSettings'
 type Tab = 'team' | 'spaces' | 'brands' | 'workflow' | 'due' | 'diagnostics' | 'workload' | 'sheets'
 
 interface SettingsViewProps {
+  /** Owner, 30 Nov 2026: live Spaces and their members, for Settings › Team. */
+  teamSpaces?: { id: string; key: string; name: string; color: string | null; memberIds: string[] }[]
   seniorityLevels?: { key: string; label: string }[]
   workload?: {
     settings: { hoursPerStepDay: number; capacityPeriodEnd: string | null
@@ -35,7 +37,7 @@ interface SettingsViewProps {
   dueRule?: DueRule
 }
 
-export function SettingsView({ seniorityLevels, workload, members, currentUserId, brands, contentTypes, slaConfig, workspaceSettings, brandFeatureDefaults = {}, dueRule }: SettingsViewProps) {
+export function SettingsView({ teamSpaces = [], seniorityLevels, workload, members, currentUserId, brands, contentTypes, slaConfig, workspaceSettings, brandFeatureDefaults = {}, dueRule }: SettingsViewProps) {
   const [tab, setTab] = useState<Tab>('team')
   const tDue = useTranslations('dates.settings')
 
@@ -106,7 +108,7 @@ export function SettingsView({ seniorityLevels, workload, members, currentUserId
 
         {/* Tab content */}
         {tab === 'team' && (
-          <TeamSettings members={members} currentUserId={currentUserId} seniorityLevels={seniorityLevels} />
+          <TeamSettings members={members} currentUserId={currentUserId} seniorityLevels={seniorityLevels} spaces={teamSpaces} />
         )}
         {tab === 'spaces' && <SpacesSettings members={members} />}
         {tab === 'brands' && <BrandSettings brands={brands} defaults={brandFeatureDefaults} workspaceNineStage={workspaceSettings.nine_stage_default} />}

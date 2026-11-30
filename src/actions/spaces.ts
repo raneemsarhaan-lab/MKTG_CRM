@@ -96,6 +96,26 @@ export async function setSpaceMembers(id: string, memberIds: string[]): Promise<
   return { success: true }
 }
 
+/**
+ * Owner, 30 Nov 2026: a member's Spaces, set from Settings › Team (their title ticks its Spaces there).
+ * Only live Spaces are touched; an archived Space keeps its members.
+ */
+export async function setMemberSpaces(memberId: string, spaceIds: string[]): Promise<Result> {
+  const auth = await requireAdmin()
+  if (auth.error) return { success: false, error: auth.error }
+  const member = await prisma.member.findUnique({ where: { id: memberId }, select: { id: true } })
+  if (!member) return { success: false, error: 'not_found' }
+  const live = (await prisma.teamSpace.findMany({ where: { archived_at: null }, select: { id: true, key: true } }))
+  const liveIds = new Set(live.map(sp => sp.id))
+  const ids = [...new Set(spaceIds)].filter(id => liveIds.has(id))
+  await prisma.$transaction([
+    prisma.teamSpaceMember.deleteMany({ where: { member_id: memberId, space_id: { in: [...liveIds].filter(id => !ids.includes(id)) } } }),
+    prisma.teamSpaceMember.createMany({ data: ids.map(space_id => ({ space_id, member_id: memberId })), skipDuplicates: true }),
+  ])
+  for (const sp of live) revalidateSpaces(sp.key)
+  return { success: true }
+}
+
 export async function archiveSpace(id: string): Promise<Result> {
   const auth = await requireAdmin()
   if (auth.error) return { success: false, error: auth.error }

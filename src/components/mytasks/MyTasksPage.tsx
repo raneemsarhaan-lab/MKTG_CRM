@@ -166,7 +166,7 @@ export function MyTasksPage({ data, todos: initialTodos, today: realToday }: { d
             style={{ display: 'block', border: 'none', background: 'none', padding: 0, textAlign: 'start', font: 'inherit', fontSize: 14.5, color: C.ink, fontWeight: 500, lineHeight: 1.35, cursor: 'pointer' }}>{x.name}</button>
           <span style={{ display: 'block', fontSize: 12.5, color: C.muted, marginTop: 2 }}>{[sp ? spaceLabel(sp, tSpaces) : null, stageName(x.status)].filter(Boolean).join(' · ')}</span>
         </span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12.5, whiteSpace: 'nowrap', paddingTop: 1, color: late ? C.red : C.muted, fontWeight: late ? 700 : 400, fontVariantNumeric: 'tabular-nums' }}>
+        <span className="fx-mt-side" style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12.5, whiteSpace: 'nowrap', paddingTop: 1, color: late ? C.red : C.muted, fontWeight: late ? 700 : 400, fontVariantNumeric: 'tabular-nums' }}>
           {canMove && (
             <button type="button" className="fx-mt-quick" data-mt-advance={x.id} onClick={e => { e.stopPropagation(); void advance(x) }}
               style={{ border: 'none', background: C.ink, color: C.lime, borderRadius: 8, padding: '4px 9px', font: 'inherit', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>

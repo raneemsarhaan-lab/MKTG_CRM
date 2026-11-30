@@ -91,6 +91,9 @@ export function TabBar({ member, pins = [], tree = null }: { member: Member; pin
           style={{
             position: 'relative', pointerEvents: 'auto',
             background: '#fff', borderRadius: '18px 18px 0 0',
+            // Owner, 30 Nov 2026: the whole sheet scrolls (the Spaces and Brands list had its own short box,
+            // and the brands below the first were hidden in it with nothing showing they were there).
+            maxHeight: 'calc(100dvh - 110px)', overflowY: 'auto', overscrollBehavior: 'contain',
             padding: '10px 12px 14px', boxShadow: '0 -8px 30px rgba(28,24,54,.18)',
           }}
         >
@@ -101,7 +104,7 @@ export function TabBar({ member, pins = [], tree = null }: { member: Member; pin
 
           {/* Spec 021: on a phone the More sheet is the tree's drawer. */}
           {tree && (
-            <div style={{ maxHeight: '52dvh', overflowY: 'auto', marginBottom: 8, borderBottom: '1px solid #F1EFFA', paddingBottom: 8 }}>
+            <div style={{ marginBottom: 8, borderBottom: '1px solid #F1EFFA', paddingBottom: 8 }}>
               <NavTree tree={tree} pins={pins} pathname={pathname} phone />
             </div>
           )}

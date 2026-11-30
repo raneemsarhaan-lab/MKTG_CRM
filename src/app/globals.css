@@ -3779,3 +3779,17 @@ body:has(.fx-pc-scrim) .fx-sheet-toast { z-index: 95; }
 .fx-sheet-tr:hover .fx-row-del, .fx-row-del:focus-visible { opacity: .85; }
 .fx-row-del:hover { opacity: 1; background: rgba(180, 35, 47, .1); }
 @media (pointer: coarse) { .fx-row-del { opacity: .6; } }
+
+/* Owner, 30 Nov 2026: Settings › Team — each person a card: who, what (title, access, seniority, hours), where (Spaces). */
+.fx-mem-grid { display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.fx-mem-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fx-mem-spaces { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+@media (max-width: 700px) {
+  .fx-mem-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .fx-mem-title { grid-column: 1 / -1; }
+}
+/* Owner, 30 Nov 2026: My tasks on a phone — the quick move and the date go under the task's name, not over it. */
+@media (max-width: 600px) {
+  .fx-mt-row { grid-template-columns: 22px minmax(0, 1fr) !important; row-gap: 6px !important; }
+  .fx-mt-side { grid-column: 2; justify-content: space-between; padding-top: 0 !important; }
+}

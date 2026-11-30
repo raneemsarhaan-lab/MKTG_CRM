@@ -13,13 +13,15 @@ export default async function SettingsPage() {
   if (!member) redirect('/login')
   if (member.access !== 'admin') redirect('/overview')
 
-  const [members, brands, contentTypes, slaRows, wsRow, levels] = await Promise.all([
+  const [members, brands, contentTypes, slaRows, wsRow, levels, teamSpaces] = await Promise.all([
     prisma.member.findMany({ orderBy: { name: 'asc' } }),
     prisma.brand.findMany({ orderBy: { name: 'asc' }, include: { assets: { orderBy: { uploaded_at: 'asc' } } } }),
     prisma.contentType.findMany({ orderBy: { label: 'asc' } }),
     prisma.slaConfig.findMany(),
     prisma.workspaceSettings.findUnique({ where: { id: 1 } }),
     prisma.seniorityLevel.findMany({ orderBy: { sort_order: 'asc' } }),
+    // Owner, 30 Nov 2026: Settings › Team sets each person's Spaces.
+    prisma.teamSpace.findMany({ where: { archived_at: null }, orderBy: [{ sort_order: 'asc' }, { created_at: 'asc' }], select: { id: true, key: true, name: true, color: true, members: { select: { member_id: true } } } }),
   ])
 
   const workspaceSettings: WorkspaceSettings = wsRow
@@ -32,6 +34,7 @@ export default async function SettingsPage() {
         members={members.map(mapMember)}
         currentUserId={member.id}
         seniorityLevels={levels.map(l => ({ key: l.key, label: l.label }))}
+        teamSpaces={teamSpaces.map(sp => ({ id: sp.id, key: sp.key, name: sp.name, color: sp.color ?? null, memberIds: sp.members.map(x => x.member_id) }))}
         workload={{
           settings: {
             hoursPerStepDay:         Number(wsRow?.hours_per_step_day ?? 8),
