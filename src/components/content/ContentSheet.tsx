@@ -27,6 +27,8 @@ import type { ContentSheetProps } from './types'
 import { useSheetColumns } from '@/components/sheet/useSheetColumns'
 import { openFields } from '@/components/sheets/links/FieldsPanel'
 import { BulkBar, type BulkPatch } from '@/components/kanban/BulkBar'
+import { Chip, usePhone, usePhoneView, ViewSwitch } from '@/components/sheet/PhoneCards'
+import { ContentCards, isLatePiece } from './ContentCards'
 
 type LinkCol = typeof LINK_COLS[number]
 type Popup =
@@ -59,6 +61,7 @@ export function ContentSheet(p: ContentSheetProps) {
   const t = useTranslations('content')
   const ts = useTranslations('sheet')
   const ta = useTranslations('attachments')
+  const tp = useTranslations('phoneCards')
   const names = useStageNames('content')
   const videoNames = useStageNames('sheet')
   const me = p.me
@@ -93,6 +96,17 @@ export function ContentSheet(p: ContentSheetProps) {
     mine, showArchived, me: me.id, collapsed: groupMode === 'theme' ? collapsed : noneCollapsed, expanded, drafts, query: p.query,
   }), [p.tasks, p.themes, mine, showArchived, me.id, collapsed, groupMode, noneCollapsed, expanded, drafts, p.query])
   const summary = useMemo(() => summariseContent(p.themes.flatMap(th => piecesOf(p.tasks, th.id))), [p.tasks, p.themes])
+
+  // ── phone: cards or grid (design/sheets-ux.html) ────────────────────────
+  const phone = usePhone()
+  const [phoneView, setPhoneView] = usePhoneView()
+  const cards = phone && phoneView === 'cards'
+  const [lateOnly, setLateOnly] = useState(false)
+  const [missingOnly, setMissingOnly] = useState(false)
+  const lateCount = useMemo(() => {
+    const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    return p.themes.flatMap(th => piecesOf(p.tasks, th.id)).filter(x => isLatePiece(x, today)).length
+  }, [p.tasks, p.themes])
 
   // ── permissions ─────────────────────────────────────────────────────────
   const canEdit = useCallback((task: Task) => task.task_owner_id === me.id || task.assignee_id === me.id || admin, [me.id, admin])
@@ -427,6 +441,15 @@ export function ContentSheet(p: ContentSheetProps) {
       {/* The header's third row on the Content tab (spec 011 R2): the sheet's
           own controls. Pipeline | Content are the header's tabs now. */}
       <div className="fx-sheet-bar" role="toolbar" aria-label={ts('view.label')} data-toolbar="">
+        {phone && <ViewSwitch view={phoneView} onView={setPhoneView} />}
+        {cards ? (
+          <span className="fx-pc-chips" role="group" aria-label={ts('view.label')}>
+            <Chip on={mine} label={t('mine')} onClick={() => setMine(v => !v)} data="mine" />
+            <Chip on={lateOnly} label={tp('late')} count={lateCount} tone="red" onClick={() => setLateOnly(v => !v)} data="late" />
+            <Chip on={missingOnly} label={tp('missingLink')} count={summary.noLink} tone="amber" onClick={() => setMissingOnly(v => !v)} data="missing" />
+            <Chip on={showArchived} label={tp('archived')} count={summary.archived} onClick={toggleArchived} data="archived" />
+          </span>
+        ) : <>
         <span className="fx-sheet-bar-gap" />
         {/* Spec 019 stage 2: Columns opens the Fields drawer (the same as ⚙ Fields). */}
         <button type="button" className="fx-sheet-btn" data-columns-button="" aria-haspopup="dialog" onClick={() => openFields()}>{ts('columns.button')}</button>
@@ -440,9 +463,10 @@ export function ContentSheet(p: ContentSheetProps) {
           })}>{t('addTheme')}</button>
         )}
         <button type="button" className="fx-sheet-btn is-primary" data-paste-plan="" onClick={() => setPaste({ cells: null })}>{t('pastePlan')}</button>
+        </>}
       </div>
 
-      <div className="fx-sheet-sum" data-summary="">
+      {!cards && <div className="fx-sheet-sum" data-summary="">
         <span className="fx-sheet-sum-name">{t('title')}</span>
         <span><b>{t('summary.pieces', { count: summary.pieces })}</b></span>
         <span>
@@ -451,11 +475,28 @@ export function ContentSheet(p: ContentSheetProps) {
         </span>
         <span>{t('summary.design', { n: summary.design })}</span>
         <span>{t('summary.archived', { n: summary.archived })}</span>
-      </div>
+      </div>}
 
       {p.themes.length === 0
         ? <div className="fx-sheet-empty"><p>{admin ? t('noThemesAdmin') : t('noThemes')}</p></div>
-        : (
+        : cards ? (
+          <div className="fx-sheet-scroll fx-pc-scroll">
+            <ContentCards
+              rows={rows}
+              members={p.members}
+              filter={{ late: lateOnly, missing: missingOnly }}
+              stageName={id => names.video(id)}
+              canEdit={canEdit}
+              onOpen={onOpen}
+              onOpenTask={id => p.onOpenTask(id)}
+              onToggleTheme={id => toggle(setCollapsed, id)}
+              onAddPiece={r => addPiece(r.theme, null)}
+              onCommitDraft={(r, title) => { void onCommit(r, 'title' as GridCol, title) }}
+              onCancelDraft={key => setDrafts(d => d.filter(x => x.key !== key))}
+              onDue={(task, date) => void p.api.updatePiece(task.id, { due_date: date || null }).then(r => { if (!r.success) say(t('notSaved', { reason: why(r.error) })) })}
+            />
+          </div>
+        ) : (
           <div className="fx-sheet-scroll">
             <ContentGrid
               rows={rows}

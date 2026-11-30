@@ -35,6 +35,8 @@ import { NamePrompt } from '@/components/content/ThemeEditor'
 import { BulkBar, type BulkPatch } from '@/components/kanban/BulkBar'
 import { clipLink, CLIP_LINK_COLS } from './SheetGrid'
 import type { LinkRole } from '@/types/index'
+import { Chip, usePhone, usePhoneView, ViewSwitch } from './PhoneCards'
+import { VideoCards, clipInStage } from './VideoCards'
 
 /** The Content sheet's link columns on the Video sheet (design/video-sheet-v4.html). */
 type LinkCol = typeof CLIP_LINK_COLS[number]
@@ -53,6 +55,7 @@ export function VideoSheet(p: VideoSheetProps) {
   const t = useTranslations('sheet')
   const ta = useTranslations('attachments')
   const tl = useTranslations('sheets.links')
+  const tp = useTranslations('phoneCards')
   const names = useStageNames()
   const me = p.me
 
@@ -100,6 +103,15 @@ export function VideoSheet(p: VideoSheetProps) {
   }), [p.tasks, p.videoId, mine, showDropped, me.id, collapsed, drafts, p.query])
 
   const [active, setActive] = useState<ActiveCell | null>(null)
+
+  // ── phone: cards or grid (design/sheets-ux.html) ────────────────────────
+  const phone = usePhone()
+  const [phoneView, setPhoneView] = usePhoneView()
+  const cards = phone && phoneView === 'cards'
+  const [stuckOnly, setStuckOnly] = useState(false)
+  const stuckCount = useMemo(() => p.tasks.filter(x => !x.dropped_at && x.parent_task_id && clipInStage(x, p.slaConfig)?.late
+    && p.tasks.some(v => v.id === x.parent_task_id && v.content_type_label === 'Video' && !v.parent_task_id)).length, [p.tasks, p.slaConfig])
+  const droppedCount = useMemo(() => p.tasks.filter(x => x.dropped_at && x.parent_task_id).length, [p.tasks])
   const activeRow = active ? rows.find(r => r.key === active.key) : undefined
   const focusVideo: Task | undefined = activeRow && activeRow.kind !== 'group'
     ? (activeRow.kind === 'video' ? activeRow.task : activeRow.video)
@@ -514,6 +526,14 @@ export function VideoSheet(p: VideoSheetProps) {
             <span aria-hidden="true">‹ </span>{t('backToAll')}
           </button>
         )}
+        {phone && <ViewSwitch view={phoneView} onView={setPhoneView} />}
+        {cards ? (
+          <span className="fx-pc-chips" role="group" aria-label={t('view.label')}>
+            <Chip on={mine} label={t('mine')} onClick={() => setMine(v => !v)} data="mine" />
+            <Chip on={stuckOnly} label={tp('stuck')} count={stuckCount} tone="red" onClick={() => setStuckOnly(v => !v)} data="stuck" />
+            <Chip on={showDropped} label={tp('archived')} count={droppedCount} onClick={toggleDropped} data="archived" />
+          </span>
+        ) : <>
         <span className="fx-sheet-bar-gap" />
         <ViewPair view="sheet" onView={v => p.onView(v)} />
         {p.api.addVideo && me.access !== 'user' && (
@@ -545,13 +565,33 @@ export function VideoSheet(p: VideoSheetProps) {
                 onClick={() => { const v = pasteTarget(activeRow ?? null); if (v) addClip(v) }}>
           {t('newClipButton')}
         </button>
+        </>}
       </div>
 
       {(noVideo || empty) && (
         <div className="fx-sheet-empty"><p>{t('noVideos')}</p></div>
       )}
 
-      {!empty && (
+      {!empty && cards && (
+        <div className="fx-sheet-scroll fx-pc-scroll">
+          <VideoCards
+            rows={rows}
+            members={p.members}
+            sla={p.slaConfig}
+            stuckOnly={stuckOnly}
+            stageName={id => names.video(id)}
+            canEdit={canEdit}
+            onOpen={onOpen}
+            onOpenTask={id => p.onOpenTask(id)}
+            onToggle={id => setCollapsed(c => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n })}
+            onAddClip={addClip}
+            onCommitDraft={(r, title) => { void onCommit(r, 'title' as GridCol, title) }}
+            onCancelDraft={key => setDrafts(d => d.filter(x => x.key !== key))}
+          />
+        </div>
+      )}
+
+      {!empty && !cards && (
         <div className="fx-sheet-scroll">
           <SheetGrid
             setName={t(`sets.${set}`)}
