@@ -43,10 +43,13 @@ export function useNotificationList(query: ListQuery, enabled = true): Notificat
   const sig = JSON.stringify(query)
   const gen = useRef(0)
   const busy = useRef(false)
+  // The cursor last asked for: the scroll watcher can fire again with it before the new page shows.
+  const asked = useRef<string | null>(null)
 
   const fetchPage = useCallback(async (before: string | null, replace: boolean) => {
     if (!api) return
     const mine = replace ? ++gen.current : gen.current
+    if (replace) asked.current = null
     busy.current = true
     setLoading(true)
     const r = await api.list({ ...(JSON.parse(sig) as ListQuery), before, limit: PAGE })
@@ -54,7 +57,8 @@ export function useNotificationList(query: ListQuery, enabled = true): Notificat
     if (mine !== gen.current) return
     setLoading(false)
     setLoaded(true)
-    if (!r.success) { setError(true); return }
+    // A page that failed can be asked for again.
+    if (!r.success) { asked.current = null; setError(true); return }
     setError(false)
     setItems(prev => {
       if (replace) return r.items
@@ -99,7 +103,8 @@ export function useNotificationList(query: ListQuery, enabled = true): Notificat
   }, [version])
 
   const loadMore = useCallback(() => {
-    if (busy.current || !next) return
+    if (busy.current || !next || asked.current === next) return
+    asked.current = next
     void fetchPage(next, false)
   }, [fetchPage, next])
 
