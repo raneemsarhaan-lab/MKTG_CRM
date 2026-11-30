@@ -6,6 +6,7 @@
  * pillars group pieces; every row is a task, moved by the board's own rules.
  * Paste plan brings the Content Library Google Sheet in.
  */
+import { ConfirmDialog } from '@/components/sheets/Dialogs'
 import type { Priority } from '@/types/index'
 import { PRIORITIES, priorityColor } from '@/lib/priorities'
 import { useCardFields } from '@/components/fields/CardFields'
@@ -57,6 +58,7 @@ type Popup =
   | { kind: 'dest'; anchor: HTMLElement; theme: ContentTheme; pillar?: ContentTheme['pillars'][number] | null; rows: number }
   | { kind: 'delRow'; anchor: HTMLElement; rec: ContentRowRec; name: string; linked: boolean; children: number; taskOnly?: boolean }
   | { kind: 'delTask'; anchor: HTMLElement; task: Task }
+  | { kind: 'delRows'; anchor: HTMLElement; rows: ContentRow[] }
   | { kind: 'linkTask'; anchor: HTMLElement; rec: ContentRowRec }
   | { kind: 'changeTask'; anchor: HTMLElement; rec: ContentRowRec }
   | { kind: 'makeTask'; anchor: HTMLElement; rec: ContentRowRec }
@@ -485,6 +487,22 @@ export function ContentSheet(p: ContentSheetProps) {
     say(refused ? t('bulk.deletedSome', { n, m: refused }) : t('bulk.deleted', { n }))
     setBulkIds([])
   }
+  /** Owner, 30 Nov 2026: right-click › Delete N rows — plain rows go; a task's row goes with its task (asked first). */
+  async function deleteRows(rows: ContentRow[]) {
+    setBulkBusy(true)
+    let n = 0, refused = 0
+    const loose: string[] = []
+    for (const row of rows) {
+      const rec = recOf(row)
+      if (rec && rowsOn && p.api.deleteRow) {
+        const r = await p.api.deleteRow(rec.id, rec.task_id ? { task: 'delete', children: 'up' } : { children: 'up' })
+        if (r.success) n++; else refused++
+      } else if (row.kind === 'piece') loose.push(row.task.id)
+    }
+    if (loose.length && p.api.bulkDelete) { const r = await p.api.bulkDelete(loose); n += r.changed; refused += loose.length - r.changed }
+    setBulkBusy(false)
+    say(refused ? t('rows.deletedSome', { n, m: refused }) : t('rows.deletedN', { n }))
+  }
   async function bulkArchive() {
     const list = bulkTasks.filter(canEdit)
     let n = 0
@@ -901,6 +919,7 @@ export function ContentSheet(p: ContentSheetProps) {
               rowDrag={rowDrag}
               rowDeleteLabel={row => (rowDeletable(row) ? t('rows.delete') : null)}
               onRowDelete={(row, anchor) => rowDelete(row, anchor)}
+              onRowsDelete={(rows, anchor) => { if (rows.every(r => r.kind === 'line' && !r.rec.task_id)) void deleteRows(rows); else setPopup({ kind: 'delRows', anchor, rows }) }}
               onDelete={(row, anchor) => {
                 if (row.kind === 'line') { if (canEditRec(row.rec)) askDelete(row.rec, row.rec.title, anchor); return }
                 if (row.kind === 'piece' && canEdit(row.task)) { if (row.task.dropped_at) void restore(row.task); else setPopup({ kind: 'archive', anchor, task: row.task }) }
@@ -1033,6 +1052,15 @@ export function ContentSheet(p: ContentSheetProps) {
             }} />
         </SheetPopover>
       )}
+      {popup?.kind === 'delRows' && (() => {
+        const withTask = popup.rows.filter(r => r.kind === 'piece' || (r.kind === 'line' && r.rec.task_id)).length
+        return (
+          <ConfirmDialog attr="data-delete-rows" danger title={t('rows.deleteRowsTitle', { n: popup.rows.length })}
+            body={popup.rows.length === 1 && withTask === 1 ? t('rows.deleteTaskOnly') : t('rows.deleteRowsBody', { n: withTask })} ok={t('rows.deleteRowsOk', { n: popup.rows.length })} cancel={t('editor.cancel')}
+            onCancel={() => closePopup(true)}
+            onOk={() => { const rows = popup.rows; closePopup(true); void deleteRows(rows) }} />
+        )
+      })()}
       {popup?.kind === 'delTask' && p.api.bulkDelete && (
         <SheetPopover anchor={popup.anchor} label={t('rows.delete')} onClose={closePopup}>
           <form className="fx-sheet-pop-form" data-delete-task-pop="" onSubmit={e => {

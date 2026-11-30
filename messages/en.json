@@ -1011,7 +1011,12 @@
       "spaces": "Spaces…",
       "spaceAdded": "Added to {space}.",
       "spaceRemoved": "Taken off {space}.",
-      "deleteTaskOnly": "The task is deleted for good, with its comments and files. To keep it, archive it instead."
+      "deleteTaskOnly": "The task is deleted for good, with its comments and files. To keep it, archive it instead.",
+      "deleteRowsTitle": "{n, plural, one {Delete this row?} other {Delete # rows?}}",
+      "deleteRowsBody": "{n, plural, =0 {The rows are deleted.} one {# of them is a task: it is deleted too, with its comments and files. This can't be undone. To keep tasks, archive instead.} other {# of them are tasks: they are deleted too, with their comments and files. This can't be undone. To keep tasks, archive instead.}}",
+      "deletedN": "{n, plural, one {# row deleted.} other {# rows deleted.}}",
+      "deletedSome": "{n} deleted · {m} you can't delete",
+      "deleteRowsOk": "{n, plural, one {Delete row} other {Delete # rows}}"
     },
     "themes": {
       "addTitle": "Add a theme",
@@ -1557,7 +1562,8 @@
       "newPiece": "New piece in this theme",
       "deletedRows": "{n, plural, one {Row deleted} other {# rows deleted}}",
       "deletedCols": "{n, plural, one {Column deleted} other {# columns deleted}}",
-      "cleared": "{n, plural, one {Cell cleared} other {# cells cleared}}"
+      "cleared": "{n, plural, one {Cell cleared} other {# cells cleared}}",
+      "cantDelete": "You can't delete these rows: only their tasks' owner, assignees, admins and superusers can."
     },
     "tabs": {
       "label": "Sheets in {folder}",

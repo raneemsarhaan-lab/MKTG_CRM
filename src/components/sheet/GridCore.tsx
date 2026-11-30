@@ -1583,6 +1583,9 @@ export function GridCore<R extends { key: string }>({ model: m, active: activeIn
                     if (canMove && !isNo && c >= 0 && !many && !isEditing && (e.button === 0 || e.button === 2) && !(e.target as HTMLElement).closest('[data-row-resize], a, button') && onEdge(e, e.currentTarget, i, c)) {
                       e.preventDefault(); startMove(e, i, c); return
                     }
+                    // Owner, 30 Nov 2026: a right-click inside the selection keeps it (pressing the button would focus this
+                    // cell and make it the only one selected), so the menu acts on every selected row, as in Excel.
+                    if (e.button === 2 && !isEditing && (isNo ? areas.some(q => i >= q.r0 && i <= q.r1) : c >= 0 && inAreas(i, c))) { e.preventDefault(); return }
                     if (isEditing || e.button !== 0 || (e.target as HTMLElement).closest('[data-row-resize], a, button')) return
                     if (isNo && !m.spreadsheet) return
                     if (isNo) {

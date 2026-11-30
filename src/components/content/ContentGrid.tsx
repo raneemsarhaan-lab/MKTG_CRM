@@ -124,6 +124,8 @@ export interface ContentGridProps {
   /** Owner, 30 Nov 2026: the hover 🗑 beside a row's number; null where the row can't be deleted. */
   rowDeleteLabel?(row: ContentRow): string | null
   onRowDelete?(row: ContentRow, anchor: HTMLElement): void
+  /** Owner, 30 Nov 2026: right-click › Delete N rows. */
+  onRowsDelete?(rows: ContentRow[], anchor: HTMLElement): void
   onPaste(e: React.ClipboardEvent, row: ContentRow | null, col: GridCol | null): void
   /** The shaped layout (spec 010). */
   columns: SheetColumnsHook
@@ -667,6 +669,7 @@ export function ContentGrid(p: ContentGridProps) {
     writeCells: le.writeCells, dropRows: le.dropRows, onSkipped: p.onSkipped,
     say: text => p.linked?.say(text),
     heights: p.linked?.heights, saveHeights: p.linked?.saveHeights,
+    ...(p.onRowsDelete ? { canDelete: (row: ContentRow) => !!p.rowDeleteLabel?.(row), deleteRows: (rows: ContentRow[], anchor: HTMLElement) => p.onRowsDelete!(rows, anchor) } : {}),
   })
   leRef.current = le
   // Spec 015 FR-070: number formats show here too, and a copy carries them.

@@ -46,6 +46,9 @@ export interface LinkedMenuInput<R extends { key: string }> {
   saveHeights?(entries: { taskId: string; height: number | null }[]): Promise<{ success: boolean }>
   /** Spec 017: every selected area, the newest last. */
   areas?(): GridRect[]
+  /** Owner, 30 Nov 2026: Delete N rows (as Excel) beside Archive — which rows this member may delete, and the deleting. */
+  canDelete?(row: R): boolean
+  deleteRows?(rows: R[], anchor: HTMLElement): void
 }
 
 export function useLinkedMenu<R extends { key: string }>(p: LinkedMenuInput<R>) {
@@ -142,6 +145,12 @@ export function useLinkedMenu<R extends { key: string }>(p: LinkedMenuInput<R>) 
       ...(removable.length ? {} : no(t('menu.cantRemove'))),
       onSelect: () => setConfirm({ taskIds: removable }),
     }
+    const deletableRows = p.deleteRows ? sel.filter(r => p.canDelete?.(r) ?? false) : []
+    const deleteRows: PopItem[] = p.deleteRows ? [{
+      key: 'deleteRows', danger: true, label: t('menu.deleteRow', { n: deletableRows.length || sel.length }),
+      ...(deletableRows.length ? {} : no(t('menu.cantDelete'))),
+      onSelect: () => p.deleteRows!(deletableRows, anchor),
+    }] : []
     const insertCols: PopItem[] = [
       { key: 'insertColLeft', label: t('menu.insertColLeft'), ...(col === 'title' ? no(t('menu.titleFirst')) : one), onSelect: () => p.columns.grid.insertColumn('before', col, anchor) },
       { key: 'insertColRight', label: t('menu.insertColRight'), ...one, onSelect: () => p.columns.grid.insertColumn('after', cols[cols.length - 1] ?? col, anchor) },
@@ -156,10 +165,10 @@ export function useLinkedMenu<R extends { key: string }>(p: LinkedMenuInput<R>) 
     const resizeCol: PopItem = { key: 'resizeCol', label: t('menu.resizeCol'),
       onSelect: () => setResize({ kind: 'col', keys: cols, value: p.widths[cols[0]] ?? 120 }) }
     const items: PopItem[] = target.kind === 'row'
-      ? [...clip, { kind: 'sep', key: 's1' }, insertRow, removeRows, { kind: 'sep', key: 's2' }, resizeRow]
+      ? [...clip, { kind: 'sep', key: 's1' }, insertRow, removeRows, ...deleteRows, { kind: 'sep', key: 's2' }, resizeRow]
       : target.kind === 'col'
         ? [...clip, { kind: 'sep', key: 's1' }, ...insertCols, deleteCol, { kind: 'sep', key: 's2' }, resizeCol]
-        : [...clip, { kind: 'sep', key: 's1' }, insertRow, ...insertCols, { kind: 'sep', key: 's2' }, removeRows, deleteCol]
+        : [...clip, { kind: 'sep', key: 's1' }, insertRow, ...insertCols, { kind: 'sep', key: 's2' }, removeRows, ...deleteRows, deleteCol]
     setMenu({ at, items, anchor })
   }
 
