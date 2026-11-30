@@ -2915,9 +2915,6 @@
     "retry": "Try again"
   },
   "home": {
-    "overdue": "{n} overdue",
-    "today": "{n} due today",
-    "review": "{n} waiting for your review",
     "assigned": "Assigned to you",
     "assignedSub": "Tasks assigned to you, overdue first.",
     "openBoard": "Open the board",
