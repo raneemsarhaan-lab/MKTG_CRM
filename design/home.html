@@ -34,7 +34,8 @@ body{margin:0;background:#E9E9EF;color:var(--text);font:14px/1.5 Inter,system-ui
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 12px;font-weight:600;font-size:13px;background:#fff;border:1px solid var(--line);white-space:nowrap}
 .chip.r{background:var(--redbg);border-color:#F6C9D1;color:var(--red)}.chip.a{background:var(--amberbg);border-color:#F5DCAE;color:var(--amber)}.chip.p{background:var(--soft);border-color:#DDD0FB;color:var(--purple)}
-.chip button{border:0;background:var(--ink);color:#fff;border-radius:999px;font:600 12px Inter,sans-serif;padding:3px 10px;margin-left:2px}
+.chip svg{width:16px;height:16px;flex-shrink:0}
+.chip.ic{gap:7px;padding:6px 12px 6px 10px;font-size:15px;font-weight:700}
 .grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:18px;align-items:start}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
 .card h3{font:700 16px Inter,sans-serif;color:var(--ink);margin:0 0 2px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
@@ -48,6 +49,7 @@ body{margin:0;background:#E9E9EF;color:var(--text);font:14px/1.5 Inter,system-ui
 .st{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;padding:0 8px;font-size:12px;font-weight:600;color:var(--text);background:#fff}
 .st::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--d,#9A9DA1)}
 .due{font-size:12.5px;font-weight:700;white-space:nowrap;text-align:right}.due.r{color:var(--red)}.due.a{color:var(--amber)}.due.n{color:var(--muted);font-weight:500}
+.open{display:inline-flex;align-items:center;gap:4px;border-radius:999px;background:var(--soft);color:var(--purple);font:700 12.5px Inter,sans-serif;padding:4px 12px;border:0;white-space:nowrap}
 .next{border:1px solid var(--line);background:#fff;border-radius:9px;padding:5px 10px;font:600 12.5px Inter,sans-serif;color:var(--ink);white-space:nowrap}
 .why{font-size:11.5px;color:var(--purple);font-weight:600}
 /* week */
@@ -95,7 +97,8 @@ body{margin:0;background:#E9E9EF;color:var(--text);font:14px/1.5 Inter,system-ui
 .ps h2{font:800 24px Montserrat,sans-serif;color:var(--ink);margin:4px 0 0}
 .cap{text-align:center;color:var(--muted);font-size:13px;margin-top:10px}
 @media(max-width:1000px){.app{grid-template-columns:minmax(0,1fr)}.side{display:none}.grid,.mgr{grid-template-columns:minmax(0,1fr)}.themes{grid-template-columns:minmax(0,1fr)}.week{grid-template-columns:repeat(4,minmax(0,1fr))}.notes{grid-template-columns:minmax(0,1fr);justify-items:center}}
-@media(max-width:560px){.main{padding:16px}.week{grid-template-columns:repeat(2,minmax(0,1fr))}.task{grid-template-columns:minmax(0,1fr) auto}.task .next{grid-column:1/-1;justify-self:start}.phone{width:100%;max-width:340px}}
+@media(max-width:560px){.main{padding:16px}.week{grid-template-columns:repeat(2,minmax(0,1fr))}.phone{width:100%;max-width:340px}}
+.ps .task{grid-template-columns:minmax(0,1fr) auto;row-gap:6px}.ps .task .open{grid-column:2;grid-row:2;justify-self:end}.ps .task .due{grid-column:2;grid-row:1}
 </style>
 </head>
 <body>
@@ -127,17 +130,14 @@ body{margin:0;background:#E9E9EF;color:var(--text);font:14px/1.5 Inter,system-ui
     <div class="hello">
       <div><h2>Good morning, Raneem</h2><p>Monday 30 November</p></div>
       <div class="chips">
-        <span class="chip r">2 overdue</span>
-        <span class="chip a">3 due today</span>
-        <span class="chip p">4 waiting for your review</span>
-        <span class="chip">Hours not logged yet <button type="button">Log hours</button></span>
+        <span class="chip ic r" title="Overdue" aria-label="2 overdue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5"/><path d="M12 16h.01"/></svg>2</span><span class="chip ic a" title="Due today" aria-label="3 due today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>3</span><span class="chip ic p" title="Waiting for your review" aria-label="4 waiting for your review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>4</span>
       </div>
     </div>
 
     <div class="grid">
       <section class="card">
         <h3>Needs you <a href="#">Open the board</a></h3>
-        <p class="sub">Assigned to you, in a stage you hold, or waiting for your review. Overdue first.</p>
+        <p class="sub">Your tasks, your stage and your reviews. Overdue first.</p>
         <div id="needs"></div>
       </section>
       <div style="display:grid;gap:18px">
@@ -150,7 +150,7 @@ body{margin:0;background:#E9E9EF;color:var(--text);font:14px/1.5 Inter,system-ui
           <div class="qa" style="margin-top:10px">
             <a href="#"><span>+</span>New task</a><a href="#"><span>▶</span>New video</a>
             <a href="#"><span>⇪</span>Paste plan</a><a href="#"><span>✎</span>Content sheet</a>
-            <a href="#"><span>▤</span>Video sheet</a><a href="#"><span>◷</span>Log hours</a>
+            <a href="#"><span>▤</span>Video sheet</a><a href="#"><span>▦</span>Board</a>
           </div>
         </section>
       </div>
@@ -188,8 +188,9 @@ body{margin:0;background:#E9E9EF;color:var(--text);font:14px/1.5 Inter,system-ui
     <h2>How it works</h2>
     <ul>
       <li><b>Alerts bar:</b> shown at the top of Home only while alerts are off on this device. <b>Turn on</b> asks the browser’s Allow right away; <b>Not now</b> hides it for 14 days (it’s always in Notification settings → This device). Gone once alerts are on. On an iPhone outside the Home Screen app it shows the three “Add to Home Screen” steps instead, as Notification settings does.</li>
-      <li><b>Nav:</b> Home becomes the first item and the page you land on; Working Hours stays as its own page, with today’s hours summed up in the greeting.</li>
-      <li><b>Needs you:</b> one list, overdue first. Each row says why it’s yours (assigned, your stage, your review) and has <b>Move to …</b> for the next stage, with the board’s rules; anything else opens the task.</li>
+      <li><b>Nav:</b> Home becomes the first item and the page you land on; Working Hours stays as its own page.</li>
+      <li><b>The badges</b> by the greeting: overdue, due today, and waiting for your review, as an icon and a number (the words show on hover and to screen readers). Tapping one filters Needs you to those.</li>
+      <li><b>Needs you:</b> one list, overdue first: the task title, its type and stage, when it’s due, and <b>Open</b>, which opens the task.</li>
       <li><b>Per role:</b> a Video Editor sees clips in Editing and Edit Review; a Content Creator sees writing and review; the manager section shows only to the Marketing Manager and admins.</li>
       <li><b>Content on track:</b> from each theme’s posting plan (Strategy 2 a week, Newsjacking 1 a week) and what was published this week.</li>
       <li><b>Empty days:</b> “Nothing needs you right now” with Quick actions, instead of empty cards.</li>
@@ -199,7 +200,7 @@ body{margin:0;background:#E9E9EF;color:var(--text);font:14px/1.5 Inter,system-ui
     <div class="phone"><div class="ps"><div class="isl"></div><div class="stat"><span>9:41</span><span>●●● ▮</span></div>
       <div class="alertbar"><div class="bell">🔔</div><div class="tx"><b>Get Momentum alerts on this phone</b><small>Even when the app is closed. You can also do it later in <em>Notification settings → This device</em>.</small></div><button class="btn lime" type="button">Turn on</button><button class="btn ghost" type="button">Not now</button></div>
       <h2>Good morning, Raneem</h2>
-      <div class="chips"><span class="chip r">2 overdue</span><span class="chip a">3 due today</span><span class="chip p">4 to review</span></div>
+      <div class="chips"><span class="chip ic r" title="Overdue" aria-label="2 overdue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5"/><path d="M12 16h.01"/></svg>2</span><span class="chip ic a" title="Due today" aria-label="3 due today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>3</span><span class="chip ic p" title="Waiting for your review" aria-label="4 waiting for your review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>4</span></div>
       <section class="card" style="padding:12px 14px"><h3 style="font-size:15px">Needs you</h3><div id="needs-phone"></div></section>
     </div></div>
     <div class="cap">On a phone: the same order, one column.</div>
@@ -218,9 +219,9 @@ body{margin:0;background:#E9E9EF;color:var(--text);font:14px/1.5 Inter,system-ui
     { n: 'Connecting Every Team to the Strategy', t: 'Reel', th: 'Strategy', s: 'Ready to Publish', why: 'Your stage', due: 'Today', c: 'a', next: 'Mark published' },
     { n: 'A CEO Guide to a Missed Opportunity', t: 'Article', th: 'Strategy', s: 'Content Review', why: 'Your review', due: 'Thu 3 Dec', c: 'n', next: 'Approve' },
   ]
-  const row = (x, short) => `<div class="task"><div><div class="nm">${x.n}</div><div class="meta"><span class="pill" style="background:${type[x.t]}">${x.t}</span><span class="st" style="--d:${stage[x.s]}">${x.s}</span>${short ? '' : `<span>${x.th}</span>`}<span class="why">${x.why}</span></div></div><div class="due ${x.c}">${x.due}</div>${short ? '' : `<button class="next" type="button">${x.next}</button>`}</div>`
+  const row = x => `<div class="task"><div><div class="nm">${x.n}</div><div class="meta"><span class="pill" style="background:${type[x.t]}">${x.t}</span><span class="st" style="--d:${stage[x.s]}">${x.s}</span></div></div><div class="due ${x.c}">${x.due}</div><button class="open" type="button">Open ↗</button></div>`
   document.getElementById('needs').innerHTML = needs.map(x => row(x)).join('')
-  document.getElementById('needs-phone').innerHTML = needs.slice(0, 3).map(x => row(x, true)).join('')
+  document.getElementById('needs-phone').innerHTML = needs.slice(0, 3).map(x => row(x)).join('')
   const av = (ini, c) => `<div class="av" style="background:${c}">${ini}</div>`
   document.getElementById('mentions').innerHTML = [
     ['VE', '#E4572E', '<b>Video Editor</b> mentioned you in <b>Tie Rewards to What Matters Most</b>', '“@Raneem the subtitles are in, can you check?”', '12m'],
