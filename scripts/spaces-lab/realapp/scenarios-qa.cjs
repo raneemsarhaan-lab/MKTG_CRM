@@ -977,5 +977,54 @@ module.exports = (EMAIL, psql, ok) => {
         } finally { await fresh() }
       },
     },
+    {
+      // Owner, 30 Nov 2026: a linked row's Task cell shows only the task's name (no Space or stage), with ⇄ Change
+      // and × Unlink where the row may be unlinked (added tabs); the Board tab lists the board's tasks, so not there.
+      id: 'qa-row-task-cell-change-and-unlink', as: 'admin',
+      async run({ page, go }) {
+        const n = rnd()
+        const sp = psql(`select id from team_spaces where key='content'`)
+        const tab = psql(`insert into sheets (id, folder_id, kind, name, position, linked, space_id, created_by, updated_by)
+          select gen_random_uuid(), (select id from sheet_folders where kind='content' limit 1), 'rows', 'Lab cell ${n}', 90, true, '${sp}', '${who('admin')}', '${who('admin')}' returning id`).split(/\n/)[0]
+        const a = task(`Lab cell A ${n}`, { owner: 'admin' }), b = task(`Lab cell B ${n}`, { owner: 'admin' })
+        const r = psql(`insert into content_rows (id, sheet_id, title, position, created_by, task_id) values (gen_random_uuid(), '${tab}', 'Lab cell A ${n}', 1, '${who('admin')}', '${a}') returning id`).split(/\n/)[0]
+        const linked = () => psql(`select coalesce(task_id::text,'-') from content_rows where id='${r}'`)
+        try {
+          await go(`/spaces/content?view=sheet&tab=${tab}`)
+          await page.waitForSelector(`[data-task-cell="${a}"]`, { timeout: 60000 })
+          const text = (await page.textContent(`[data-task-cell="${a}"]`)) ?? ''
+          ok(text.includes(`Lab cell A ${n}`) && !text.includes(' · ') && !/Content|C-In Progress/.test(text.replace(`Lab cell A ${n}`, '')), `the cell shows only the task's name: ${text}`)
+          ok(!!(await page.$(`[data-task-cell="${a}"] [data-row-task-change]`)) && !!(await page.$(`[data-task-cell="${a}"] [data-row-task-unlink]`)), '⇄ and × are there')
+          // × unlinks at once; Undo links it back.
+          await page.click(`[data-task-cell="${a}"] [data-row-task-unlink]`)
+          await page.waitForTimeout(2500)
+          ok(linked() === '-', '× unlinks the row')
+          ok(psql(`select count(*) from tasks where id='${a}' and dropped_at is null`) === '1', 'the task itself stays')
+          await page.click('[data-sheet-toast] button')
+          await page.waitForTimeout(2500)
+          ok(linked() === a, 'Undo links it back')
+          // ⇄ links the row to another task instead.
+          await page.waitForSelector(`[data-task-cell="${a}"] [data-row-task-change]`, { timeout: 30000 })
+          await page.click(`[data-task-cell="${a}"] [data-row-task-change]`)
+          await page.fill('[data-link-row-search]', `Lab cell B ${n}`)
+          await page.click(`[data-link-row-option="Lab cell B ${n}"]`)
+          await page.waitForTimeout(2500)
+          ok(linked() === b, `⇄ links the row to the other task: ${linked()}`)
+          ok(psql(`select count(*) from tasks where id in ('${a}','${b}') and dropped_at is null`) === '2', 'both tasks stay')
+          // The Board tab: name only, no ⇄ or × (its rows are the board's tasks).
+          await go('/spaces/content?view=sheet')
+          await page.waitForSelector('[data-sheet-tab]', { timeout: 30000 })
+          await page.locator('[data-sheet-tab]').first().click()
+          await page.waitForSelector('[data-task-cell]', { timeout: 60000 })
+          const cells = await page.$$eval('[data-task-cell]', els => els.slice(0, 20).map(e => ({ text: e.textContent ?? '', x: !!e.querySelector('[data-row-task-unlink]') })))
+          ok(cells.length > 0 && cells.every(c => !c.text.includes(' · ')), `the Board tab's cells show no Space or stage: ${cells[0]?.text}`)
+          ok(cells.every(c => !c.x), 'no × on the Board tab')
+        } finally {
+          psql(`delete from content_rows where sheet_id='${tab}'`)
+          psql(`delete from sheets where id='${tab}'`)
+          drop([a, b])
+        }
+      },
+    },
   ]
 }

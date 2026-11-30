@@ -997,7 +997,9 @@
       "taskArchived": "Task archived",
       "addExisting": "+ Add existing task",
       "addedExisting": "Task added to this tab",
-      "chooseSpace": "Choose a Space"
+      "chooseSpace": "Choose a Space",
+      "changeTask": "Change task",
+      "changedTask": "The row is linked to the other task."
     },
     "themes": {
       "addTitle": "Add a theme",

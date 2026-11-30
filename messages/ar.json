@@ -997,7 +997,9 @@
       "taskArchived": "أُرشفت المهمة",
       "addExisting": "+ إضافة مهمة موجودة",
       "addedExisting": "أُضيفت المهمة إلى هذا التبويب",
-      "chooseSpace": "اختر مساحة"
+      "chooseSpace": "اختر مساحة",
+      "changeTask": "تغيير المهمة",
+      "changedTask": "رُبط الصف بالمهمة الأخرى."
     },
     "themes": {
       "addTitle": "إضافة محور",

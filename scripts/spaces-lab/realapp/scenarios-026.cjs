@@ -58,10 +58,10 @@ module.exports = (EMAIL, psql, ok) => {
           ok(psql(`select count(*) from task_spaces where task_id='${t}' and space_id='${space('design')}'`) === '1', 'it shows in the chosen Space')
           ok(psql(`select value #>> '{}' from task_field_values where task_id='${t}' and field_id='${f('Caption')}'`) === 'Hello from the row', 'the row\'s Caption went to the task')
           ok(psql(`select values::text from content_rows where id='${r}'`) === '{}', 'the row no longer keeps its own copy')
-          // The Task cell: the task's name as a link, its Space and its stage.
+          // The Task cell: the task's name as a link (owner, 30 Nov 2026: no Space or stage after it).
           await page.waitForSelector(`[data-task-cell="${t}"]`, { timeout: 30000 })
           const cell = await page.textContent(`[data-task-cell="${t}"]`)
-          ok(cell.includes(`Lab plain row ${n}`) && cell.includes('Design'), `the Task cell names the task and its Space: ${cell}`)
+          ok(cell.includes(`Lab plain row ${n}`) && !cell.includes(' · '), `the Task cell names the task, nothing more: ${cell}`)
         } finally { cleanup([th]) }
       },
     },

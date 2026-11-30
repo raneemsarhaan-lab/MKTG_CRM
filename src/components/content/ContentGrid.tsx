@@ -109,7 +109,11 @@ export interface ContentGridProps {
   onAddRow?(row: Extract<ContentRow, { kind: 'add' }>): void
   /** Spec 026: every row of the sheet (a child row's Task cell reads its parent), and a task's Space name. */
   rowRecs?: import('@/lib/content-rows').ContentRowRec[]
-  spaceNameOf?(task: Task): string | null
+  /**
+   * Owner, 30 Nov 2026: a linked row's Task cell offers ⇄ (link it to another task) and × (unlink: the row
+   * keeps its last values). Given only where the row menu offers Unlink; null for a row that can't.
+   */
+  taskLinkActions?(row: ContentRow): { change(anchor: HTMLElement): void; unlink(): void } | null
   /** Sheet 2b: whether the member may edit a plain row (its title, date and values). */
   canEditLine?(rec: import('@/lib/content-rows').ContentRowRec): boolean
   /** Sheet 2b: Tab / Shift+Tab and other row keys. */
@@ -501,16 +505,28 @@ export function ContentGrid(p: ContentGridProps) {
         case 'doc': case 'design': case 'post': case 'published':
           return isClip ? null : linkCell(task, col, can)
         case 'task':
-          // Spec 026 (§4): a linked row's Task cell — the task's name as a link, its Space and its stage.
-          return isClip ? null : (
-            <span className="fx-sheet-ellipsis" data-task-cell={task.id} style={{ display: 'inline-flex', gap: 6, alignItems: 'baseline', minWidth: 0 }}>
-              <a className="fx-sheet-link fx-sheet-ellipsis" href={`/board?task=${task.id}`} tabIndex={-1}
-                 // Cmd/Ctrl-click (and the middle button) open the task the browser's way, in a new tab; a plain click opens it here, through the cell.
-                 onPointerDown={e => { if (e.metaKey || e.ctrlKey) e.stopPropagation() }}
-                 onClick={e => { if (e.metaKey || e.ctrlKey) e.stopPropagation(); else e.preventDefault() }}>↗ {task.name}</a>
-              <span className="fx-sheet-muted" style={{ flexShrink: 0 }}>{[p.spaceNameOf?.(task), stageOf(task)].filter(Boolean).join(' · ')}</span>
-            </span>
-          )
+          // Spec 026 (§4): a linked row's Task cell — the task's name as a link. Owner, 30 Nov 2026: no Space or
+          // stage after it (Status shows the stage), and ⇄ Change / × Unlink where the row may be unlinked.
+          if (isClip) return null
+          {
+            const acts = p.taskLinkActions?.(row) ?? null
+            return (
+              <span className="fx-tasklink fx-sheet-ellipsis" data-task-cell={task.id} style={{ display: 'inline-flex', gap: 4, alignItems: 'center', minWidth: 0, maxWidth: '100%' }}>
+                <a className="fx-sheet-link fx-sheet-ellipsis" href={`/board?task=${task.id}`} tabIndex={-1} title={task.name}
+                   // Cmd/Ctrl-click (and the middle button) open the task the browser's way, in a new tab; a plain click opens it here, through the cell.
+                   onPointerDown={e => { if (e.metaKey || e.ctrlKey) e.stopPropagation() }}
+                   onClick={e => { if (e.metaKey || e.ctrlKey) e.stopPropagation(); else e.preventDefault() }}>↗ {task.name}</a>
+                {acts && <>
+                  <button type="button" tabIndex={-1} className="fx-tasklink-ib" data-row-task-change="" aria-label={t('rows.changeTask')} title={t('rows.changeTask')}
+                          onPointerDown={e => e.stopPropagation()}
+                          onClick={e => { e.stopPropagation(); acts.change((e.currentTarget.closest('[data-cell]') as HTMLElement | null) ?? e.currentTarget) }}>⇄</button>
+                  <button type="button" tabIndex={-1} className="fx-tasklink-ib" data-row-task-unlink="" aria-label={t('rows.unlink')} title={t('rows.unlink')}
+                          onPointerDown={e => e.stopPropagation()}
+                          onClick={e => { e.stopPropagation(); acts.unlink() }}>×</button>
+                </>}
+              </span>
+            )
+          }
         case 'date':
           if (isClip) return null
           // The Date column is the publishing date; a published piece says so.

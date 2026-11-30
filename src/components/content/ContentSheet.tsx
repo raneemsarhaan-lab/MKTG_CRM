@@ -57,6 +57,7 @@ type Popup =
   | { kind: 'dest'; anchor: HTMLElement; theme: ContentTheme; pillar?: ContentTheme['pillars'][number] | null; rows: number }
   | { kind: 'delRow'; anchor: HTMLElement; rec: ContentRowRec; name: string; linked: boolean; children: number }
   | { kind: 'linkTask'; anchor: HTMLElement; rec: ContentRowRec }
+  | { kind: 'changeTask'; anchor: HTMLElement; rec: ContentRowRec }
   | { kind: 'makeTask'; anchor: HTMLElement; rec: ContentRowRec }
   | { kind: 'addExisting'; anchor: HTMLElement }
 
@@ -248,6 +249,19 @@ export function ContentSheet(p: ContentSheetProps) {
   /** Make task: a child row needs its parent row linked first. */
   function openMakeTask(rec: ContentRowRec, anchor: HTMLElement) {
     setPopup({ kind: 'makeTask', anchor, rec })
+  }
+  /** Owner, 30 Nov 2026: ⇄ and × in a linked row's Task cell — where the row menu offers Unlink. */
+  function taskLinkActions(row: ContentRow) {
+    const rec = recOf(row)
+    if (!rowsOn || !rec?.task_id || !canEditRec(rec) || !p.api.unlinkRow || p.boardTasks) return null
+    const was = rec.task_id
+    return {
+      change: (anchor: HTMLElement) => { if (p.api.linkRowTask) setPopup({ kind: 'changeTask', anchor, rec }) },
+      unlink: () => void p.api.unlinkRow!(rec.id).then(r => {
+        if (!r.success) return void why(r.error)
+        say(t('rows.unlinked'), p.api.linkRowTask ? () => void p.api.linkRowTask!(rec.id, was).then(u => { if (!u.success) why(u.error) }) : undefined)
+      }),
+    }
   }
   function rowItems(row: ContentRow, anchor: HTMLElement): MenuItem[] {
     const rec = recOf(row)
@@ -808,7 +822,7 @@ export function ContentSheet(p: ContentSheetProps) {
               media={ml}
               stages={p.stages}
               rowRecs={recs}
-              spaceNameOf={task => { const id = (task as { home_space_id?: string | null }).home_space_id; return id ? p.spaces?.find(sp => sp.id === id)?.name ?? null : null }}
+              taskLinkActions={taskLinkActions}
               rows={rows}
               me={me}
               members={p.members}
@@ -986,6 +1000,22 @@ export function ContentSheet(p: ContentSheetProps) {
         <SheetPopover anchor={popup.anchor} label={t('rows.addExisting')} onClose={closePopup}>
           <LinkTaskPick tasks={p.tasks} taken={new Set(recs.map(r => r.task_id).filter((x): x is string => !!x))} onCancel={() => closePopup(true)}
             onPick={async id => { const r = await p.api.addExistingTasks!([id]); if (!r.success) return why(r.error); closePopup(true); say(t('rows.addedExisting')); return null }} />
+        </SheetPopover>
+      )}
+      {popup?.kind === 'changeTask' && p.api.unlinkRow && p.api.linkRowTask && (
+        <SheetPopover anchor={popup.anchor} label={t('rows.changeTask')} onClose={closePopup}>
+          <LinkTaskPick tasks={p.tasks} taken={new Set(recs.map(r => r.task_id).filter((x): x is string => !!x))} onCancel={() => closePopup(true)}
+            onPick={async id => {
+              const rec = popup.rec, was = rec.task_id
+              const off = await p.api.unlinkRow!(rec.id)
+              if (!off.success) return why(off.error)
+              const r = await p.api.linkRowTask!(rec.id, id)
+              // The new task couldn't be linked: the row goes back to its task.
+              if (!r.success) { if (was) await p.api.linkRowTask!(rec.id, was); return why(r.error) }
+              closePopup(true)
+              say(t('rows.changedTask'), was ? () => void p.api.unlinkRow!(rec.id).then(u => { if (u.success) void p.api.linkRowTask!(rec.id, was) }) : undefined)
+              return null
+            }} />
         </SheetPopover>
       )}
       {popup?.kind === 'linkTask' && (
