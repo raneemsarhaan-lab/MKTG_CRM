@@ -12,7 +12,7 @@ import { getSessionMember, requireTaskCreator } from '@/lib/authz'
 import { canActOn } from '@/lib/task-access'
 import { mapTaskField } from '@/lib/mappers'
 import { ALL_STAGES } from '@/lib/stage-meta'
-import { MAX_CHOICES, MAX_FIELD_NAME, applies, convertValue, isFieldKind, newChoiceId, parseValue } from '@/lib/task-fields'
+import { MAX_CHOICES, MAX_FIELD_NAME, applies, convertValue, isFieldKind, newChoiceId, optionIdsIn, parseValue } from '@/lib/task-fields'
 import type { FieldKind, FieldOption, TaskFieldDef } from '@/types/index'
 
 type Fail = { success: false; error: string }
@@ -20,18 +20,28 @@ const revalidate = () => revalidatePath('/', 'layout')
 const cleanName = (v: unknown) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, MAX_FIELD_NAME) : '')
 const norm = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase()
 
-function cleanOptions(kind: FieldKind, raw: unknown): TaskFieldDef['options'] {
+/**
+ * QF-09 (30 Nov 2026): `before` is what the field holds now — its current option ids keep theirs (a rename),
+ * and `retired` (ids used before: its remembered ids plus any still stored on tasks) never go to a new option.
+ */
+function cleanOptions(kind: FieldKind, raw: unknown, before?: { current: string[]; retired: string[] }): TaskFieldDef['options'] {
   const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const out: TaskFieldDef['options'] = {}
   if (kind === 'choice' || kind === 'multi') {
     const list: FieldOption[] = []
+    const current = new Set(before?.current ?? [])
+    const used = new Set([...(before?.current ?? []), ...(before?.retired ?? [])])
     for (const c of (Array.isArray(o.choices) ? o.choices : []).slice(0, MAX_CHOICES) as Record<string, unknown>[]) {
       const en = typeof c?.en === 'string' ? c.en.trim().slice(0, 40) : ''
       if (!en || list.some(x => norm(x.en) === norm(en))) continue
-      const id = typeof c.id === 'string' && /^[\w-]{1,40}$/.test(c.id) && !list.some(x => x.id === c.id) ? c.id : newChoiceId(list)
+      const given = typeof c.id === 'string' && /^[\w-]{1,40}$/.test(c.id) && !list.some(x => x.id === c.id) ? c.id : null
+      // An option the field already has keeps its id; a new one never takes an id used before.
+      const id = given && (current.has(given) || !used.has(given)) ? given : newChoiceId(list, used)
       list.push({ id, en, ar: typeof c.ar === 'string' && c.ar.trim() ? c.ar.trim().slice(0, 40) : null, color: typeof c.color === 'string' && /^#[0-9A-Fa-f]{6}$/.test(c.color) ? c.color : null })
     }
     out.choices = list
+    const ever = [...new Set([...used, ...list.map(c => c.id)])]
+    if (ever.length) out.used_ids = ever
   }
   if (kind === 'money') out.currency = typeof o.currency === 'string' && /^[A-Z]{3}$/.test(o.currency) ? o.currency : 'EGP'
   if (kind === 'rating') out.max = typeof o.max === 'number' && o.max >= 3 && o.max <= 10 ? Math.trunc(o.max) : 5
@@ -89,7 +99,16 @@ export async function updateField(id: string, patch: { name_en?: string; name_ar
   }
   if (patch.name_ar !== undefined) data.name_ar = cleanName(patch.name_ar) || null
   if (patch.kind !== undefined) data.kind = kind
-  if (patch.options !== undefined || patch.kind !== undefined) data.options = cleanOptions(kind, patch.options ?? before.options) as object
+  if (patch.options !== undefined || patch.kind !== undefined) {
+    // QF-09: the ids this field has used — its current and remembered ones, and any still stored on tasks
+    // (options removed before ids were remembered).
+    const was = (before.options ?? {}) as TaskFieldDef['options']
+    const stored = (await prisma.taskFieldValue.findMany({ where: { field_id: id }, select: { value: true } })).flatMap(r => optionIdsIn(r.value))
+    data.options = cleanOptions(kind, patch.options ?? before.options, {
+      current: (was.choices ?? []).map(c => c.id),
+      retired: [...(was.used_ids ?? []), ...stored],
+    }) as object
+  }
   if (patch.on_card !== undefined) data.on_card = !!patch.on_card
   if (patch.switchable !== undefined) data.switchable = !!patch.switchable
   if (patch.position !== undefined) data.position = Math.max(0, Math.trunc(patch.position))

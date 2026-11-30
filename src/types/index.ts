@@ -259,7 +259,9 @@ export interface TaskFieldDef {
   kind: FieldKind
   /** place: where the task panel shows it — the top rows, or above / below the Description (default above). */
   /** default_on: false for a field made from a Space's "+ New field": it is on only where a Space turns it on. */
-  options: { choices?: FieldOption[]; currency?: string; max?: number; place?: 'top' | 'above' | 'below'; hint?: { en: string; ar?: string | null }; default_on?: boolean }
+  options: { choices?: FieldOption[]; currency?: string; max?: number; place?: 'top' | 'above' | 'below'; hint?: { en: string; ar?: string | null }; default_on?: boolean
+    /** QA 30 Nov 2026 (QF-09): every option id this field has ever had, so a new option never takes a removed one's id. */
+    used_ids?: string[] }
   on_card: boolean
   switchable: boolean
   position: number

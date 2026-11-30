@@ -685,5 +685,39 @@ module.exports = (EMAIL, psql, ok) => {
         } finally { drop([mine, other]); psql(`delete from content_rows where id='${idea}'`); psql(`delete from projects where id='${th}'`) }
       },
     },
+    {
+      // QF-09 (30 Nov 2026): a new option never takes a removed option's id, so tasks that had the removed option
+      // don't suddenly show the new one.
+      id: 'qa-new-option-never-reuses-an-id', as: 'admin',
+      async run({ page, go }) {
+        const n = rnd()
+        const f = first(`insert into task_fields (id, kind, name_en, options, position, switchable) values (gen_random_uuid(), 'choice', 'Lab reuse ${n}', '{"choices":[{"id":"o1","en":"Keep","color":"#3E7BEA"},{"id":"o2","en":"Gone","color":"#D6409F"}]}', 90, true) returning id`)
+        const t = task(`Lab reuse task ${n}`)
+        psql(`insert into task_field_values (task_id, field_id, value, updated_at) values ('${t}', '${f}', '"o2"', now())`)
+        const open = async () => {
+          await go('/task-types'); await page.click('[data-types-tab="fields"]')
+          await page.locator(`[data-field-row="Lab reuse ${n}"] [data-field-edit]`).click()
+          await page.waitForSelector('[data-choice-remove="o1"]', { timeout: 20000 })
+        }
+        try {
+          // Remove "Gone" (used by the task) and save.
+          await open()
+          await page.click('[data-choice-remove="o2"]'); await page.waitForTimeout(500)
+          await page.click('[data-choice-remove-confirm]'); await page.waitForTimeout(300)
+          await page.click('[data-field-save]'); await page.waitForTimeout(2500)
+          ok(!psql(`select options->'choices' from task_fields where id='${f}'`).includes('"o2"'), 'the option is removed')
+          // Add a new option and save.
+          await open()
+          await page.click('[data-choice-add]'); await page.waitForTimeout(300)
+          const last = page.locator('[data-choice-row]').last().locator('input').first()
+          await last.fill('Brand new')
+          await page.click('[data-field-save]'); await page.waitForTimeout(2500)
+          const id = psql(`select c->>'id' from task_fields, jsonb_array_elements(options->'choices') c where id='${f}' and c->>'en'='Brand new'`)
+          ok(!!id && id !== 'o2', `the new option has a fresh id: ${id}`)
+          ok(psql(`select value::text from task_field_values where task_id='${t}' and field_id='${f}'`) === '"o2"', "the task keeps its old value, untouched")
+          ok(psql(`select options->'used_ids' from task_fields where id='${f}'`).includes('"o2"'), 'the field remembers the removed id')
+        } finally { drop([t]); psql(`delete from task_fields where id='${f}'`) }
+      },
+    },
   ]
 }

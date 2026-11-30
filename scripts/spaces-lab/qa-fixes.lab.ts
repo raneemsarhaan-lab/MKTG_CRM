@@ -8,6 +8,7 @@ import { allowedStages, isApprovalStage } from '../../src/lib/stage-moves'
 import { startingSpacesFor, DEFAULT_SPACES } from '../../src/lib/spaces'
 import { readDay, readPlan } from '../../src/components/content/parse-plan'
 import { applyPersonal } from '../../src/lib/sheet-columns'
+import { newChoiceId, optionIdsIn } from '../../src/lib/task-fields'
 import { shownFields } from '../../src/lib/view-config'
 import { mayViewTask, openSpaceIds } from '../../src/lib/task-visibility'
 
@@ -109,6 +110,13 @@ const check = (name: string, ok: boolean, detail?: unknown) => {
   check('UT-09 a task in an "everyone" Space shows', mayViewTask(editor, { spaceIds: ['open'] }, open))
   check('UT-09 admins see every task', mayViewTask(boss, { spaceIds: ['content'] }, new Set()) && openSpaceIds(boss, spaces, []).length === 3)
   check('UT-09 a superuser is not an admin here (as on Space pages)', openSpaceIds(lead, spaces, []).join() === 'open')
+}
+
+// QF-09 (30 Nov 2026): a new option id is never one used before.
+{
+  check('QF-09 after removing o2, a new option is not o2', newChoiceId([{ id: 'o1' }], ['o1', 'o2']) === 'o3', newChoiceId([{ id: 'o1' }], ['o1', 'o2']))
+  check('QF-09 ids still stored on tasks are skipped too', newChoiceId([{ id: 'o1' }], optionIdsIn(['o2', 'o3'])) === 'o4')
+  check('QF-09 a value holds its ids (choice or multi)', optionIdsIn('o1').join() === 'o1' && optionIdsIn(['o1', 'o2', 3]).join() === 'o1,o2' && optionIdsIn(null).length === 0)
 }
 
 console.log(bad ? `\n${bad} failed` : '\nall passed')

@@ -197,12 +197,20 @@ export function requiredEmpty(
   return fieldsForType(task.content_type_label, links, fields).filter(x => x.link.required_from && isEmpty(value(x.field.id)))
 }
 
-/** A new option id for a choice list. */
-export const newChoiceId = (existing: { id: string }[]) => {
+/**
+ * A new option id for a choice list. QF-09 (30 Nov 2026): never one in `used` — ids of options removed
+ * earlier, still stored on tasks — so old values never come back as the new option.
+ */
+export const newChoiceId = (existing: { id: string }[], used: Iterable<string> = []) => {
+  const taken = new Set([...existing.map(c => c.id), ...used])
   let n = existing.length + 1
-  while (existing.some(c => c.id === `o${n}`)) n++
+  while (taken.has(`o${n}`)) n++
   return `o${n}`
 }
+
+/** The option ids a value holds (a choice's id, or a multi-choice's ids). */
+export const optionIdsIn = (v: unknown): string[] =>
+  typeof v === 'string' ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
 
 /** A value that didn't fit a new kind, kept as text: `{ kept: "…" }`. */
 export const keptText = (v: unknown): string | null =>
