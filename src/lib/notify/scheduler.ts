@@ -15,7 +15,8 @@
  * nothing for pages: every request queued, the proxy answered 504, and the
  * platform killed the container as unresponsive — over and over.
  *
- *   every tick   instant emails (unread for 10 minutes)
+ *   every tick   instant emails not yet sent (they normally go out as the
+ *                notification is made, from deliver(); this catches retries)
  *   hourly       due tomorrow / overdue reminders
  *   08:30 team   daily summary emails
  *   03:00 team   clean-up: read notifications over 90 days, old reminder keys
@@ -29,7 +30,8 @@ import { renderNotification, targetPath, translatorFor } from './render'
 import { emailHtml, emailReady, sendEmail } from './email'
 
 const TZ = () => process.env.NOTIFY_TZ || DEFAULT_TZ
-const INSTANT_DELAY_MS = 10 * 60_000
+/** The every-minute catch-up looks back a day, so turning email on never mails an old backlog. */
+const INSTANT_LOOKBACK_MS = 24 * 3600_000
 const MAX_TRIES = 5
 
 /** A unique-key clash: another instance got there first. */
@@ -73,13 +75,20 @@ function asItem(n: { id: string; kind: string; actor_ids: string[]; count: numbe
   return { kind: n.kind as NotificationKind, actorIds: n.actor_ids, count: n.count, meta: n.meta as NotificationMeta, stageId: n.stage_id }
 }
 
-/** Instant emails: unread for 10 minutes, kind on for email, mode Instant (FR-095). */
-export async function runInstantEmails(now = new Date()): Promise<number> {
+/**
+ * Instant emails: sent as soon as the notification is made, to members on
+ * Instant with the kind on for email (FR-095). `ids` limits it to the
+ * notifications just made (deliver()); without it, the every-minute catch-up
+ * sends whatever is still unsent from the last day (a failed try, a restart).
+ * A grown group is sent again, with its new count.
+ */
+export async function runInstantEmails(now = new Date(), ids?: string[]): Promise<number> {
   if (!emailReady()) return 0
+  if (ids && !ids.length) return 0
   const rows = await prisma.notification.findMany({
     where: {
+      ...(ids ? { id: { in: ids } } : { last_event_at: { gte: new Date(now.getTime() - INSTANT_LOOKBACK_MS) } }),
       read_at: null, emailed_at: null, email_tries: { lt: MAX_TRIES },
-      last_event_at: { lte: new Date(now.getTime() - INSTANT_DELAY_MS) },
       recipient: { email_mode: 'instant' },
     },
     include: { recipient: { select: { id: true, email: true, locale: true, notification_settings: true } }, comment: { select: { parent: { select: { author_id: true } } } } },
