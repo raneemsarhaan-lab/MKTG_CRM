@@ -219,7 +219,7 @@ module.exports = (EMAIL, psql, ok) => {
         try {
           psql(`update team_spaces set settings = settings - 'owner_id' where id='${sp}'`)
           await go('/')
-          ok(new URL(page.url()).pathname === '/overview', `with no Space of their own, the app opens on the Overview: ${page.url()}`)
+          ok(new URL(page.url()).pathname === '/home', `with no Space of their own, the app opens on Home: ${page.url()}`)
           // The owner is chosen in the Space's settings.
           await go('/spaces/planning')
           ok(!(await page.$('[data-space-rule]')) && !(await page.locator('text=/^Members:/').count()), 'no rule line and no members line under the title')

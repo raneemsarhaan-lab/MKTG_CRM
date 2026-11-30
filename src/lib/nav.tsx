@@ -21,7 +21,7 @@ export interface NavItem {
 }
 
 export const NAV: readonly NavItem[] = [
-  // Home (design/home.html): first in the sidebar. Opening the app still lands on the member's own Space, else the Overview.
+  // Home (design/home.html): first in the sidebar. Opening the app lands on the member's own Space, else here.
   { href: '/home',     key: 'home',     adminOnly: false },
   { href: '/overview', key: 'overview', adminOnly: false },
   // My tasks (user, 2026-11-23): my tasks and private to-dos, next to Hours.

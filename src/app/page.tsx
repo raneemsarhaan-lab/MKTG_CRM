@@ -4,7 +4,7 @@ import { landingFor } from '@/lib/landing'
 
 export const dynamic = 'force-dynamic'
 
-// Root / opens the member's own Space if they own one, else the Overview (middleware handles unauth → /login).
+// Root / opens the member's own Space if they own one, else Home (middleware handles unauth → /login).
 export default async function RootPage() {
   const member = await getSessionMember()
   if (!member) redirect('/login')

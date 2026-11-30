@@ -55,7 +55,7 @@ export function LoginForm({ jsFailed = false }: { jsFailed?: boolean }) {
    */
   function destination() {
     const raw = new URLSearchParams(window.location.search).get('callbackUrl')
-    // '/' picks the member's landing page: the Space they own, else the Overview.
+    // '/' picks the member's landing page: the Space they own, else Home.
     if (!raw) return '/'
     try {
       const url = new URL(raw, window.location.origin)

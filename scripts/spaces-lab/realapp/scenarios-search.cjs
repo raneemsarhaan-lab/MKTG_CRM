@@ -88,7 +88,8 @@ module.exports = (EMAIL, psql, ok) => {
           await page.keyboard.press('Escape')
           await go(`/brands/${fore}`)
           await search(page, `context brief ${n}`)
-          ok((await results(page))[0] === x || (await results(page))[0] === y, 'both found')
+          const both = await results(page)
+          ok(both.includes(x) && both.includes(y), `both found: ${both.length} results, x ${both.indexOf(x)}, y ${both.indexOf(y)}`)
           // Same level (name starts with): the Forefront task first on Forefront's page.
           await search(page, `context ${n}`)
           ok((await results(page))[0] === y, 'Forefront tasks first from the Forefront page')
