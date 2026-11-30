@@ -522,6 +522,15 @@ What needs you, behind one header button (spec 006, `specs/006-board-inbox/`). I
 - **Browser storage.** Only the pulse's "seen" list (`momentum.inbox.seen`), and the existing `momentum.board.upstream` for Columns before design.
 - **Test it.** `npm run lab:inbox`: 9 Node checks and 30 browser scenarios, no database.
 
+### Home
+
+The page everyone lands on (`/`, and after signing in), first in the nav. Design: `design/home.html`, approved.
+
+- **Alerts bar:** `PushOffer variant="home"`. It shows only while alerts are off on this device; on an iPhone outside the Home Screen app it shows the Add to Home Screen steps instead. **Turn on** asks for the browser's permission. **Not now** hides it for 14 days (`localStorage` `momentum.push.home`).
+- **Greeting:** the shared `GreetingHeader`, with three badges in its right slot: overdue, due today (both from your assigned tasks), and waiting for your review (live tasks in a stage your role holds, `STAGE_META[...].owner_role`).
+- **Assigned to you** (`loadHome` in `src/lib/home.ts`): live, unpublished tasks assigned to you, overdue first, then by due date. Each shows its folder: Video for a video or one of its clips, Content for a piece under a theme project, otherwise Board. The open icon goes to `/board?task=…`.
+- **Mentions and replies:** your five latest unread `mention`, `reply`, `sheet_mention` and `sheet_reply` notifications, each linking to its target. The board marks it read on arrival (`n=`).
+
 ### Notifications
 
 What happened on your tasks, behind the bell beside the Inbox (spec 012, `specs/012-notifications/`). Design: `design/notifications.html`.

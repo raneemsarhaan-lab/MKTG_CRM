@@ -8,7 +8,8 @@
     "projects": "Projects",
     "team": "Team",
     "sheets": "Sheets",
-    "hours": "Hours"
+    "hours": "Hours",
+    "home": "Home"
   },
   "greeting": {
     "morning": "Good morning",
@@ -1106,7 +1107,9 @@
       "ios1": "Tap the Share button at the bottom of Safari.",
       "ios2": "Choose “Add to Home Screen”.",
       "ios3": "Open Momentum from the new icon, then turn alerts on here.",
-      "notReady": "Phone alerts aren’t available right now."
+      "notReady": "Phone alerts aren’t available right now.",
+      "homeTitle": "Get Momentum alerts on this phone or computer",
+      "homeText": "Even when the app is closed. Tap <b>Turn on</b>, then <b>Allow</b>. You can also do it later in <b>Notification settings → This device → Turn on</b>."
     },
     "settingsPage": {
       "title": "Notification settings",
@@ -2910,5 +2913,26 @@
     },
     "loadError": "Today's hours didn't load. Check your connection, then try again.",
     "retry": "Try again"
+  },
+  "home": {
+    "overdue": "{n} overdue",
+    "today": "{n} due today",
+    "review": "{n} waiting for your review",
+    "assigned": "Assigned to you",
+    "assignedSub": "Tasks assigned to you, overdue first.",
+    "openBoard": "Open the board",
+    "assignedEmpty": "Nothing assigned to you right now.",
+    "folder": {
+      "content": "Content",
+      "video": "Video",
+      "board": "Board"
+    },
+    "folderTip": "Where it is",
+    "late": "{n, plural, one {# day late} other {# days late}}",
+    "dueToday": "Today",
+    "open": "Open {name}",
+    "mentions": "Mentions and replies",
+    "allNotifications": "All notifications",
+    "mentionsEmpty": "No new mentions or replies."
   }
 }

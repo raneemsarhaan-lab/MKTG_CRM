@@ -53,13 +53,13 @@ export function LoginForm({ jsFailed = false }: { jsFailed?: boolean }) {
    */
   function destination() {
     const raw = new URLSearchParams(window.location.search).get('callbackUrl')
-    if (!raw) return '/overview'
+    if (!raw) return '/home'
     try {
       const url = new URL(raw, window.location.origin)
-      if (url.origin !== window.location.origin) return '/overview'
-      return url.pathname.startsWith('/login') ? '/overview' : url.pathname + url.search
+      if (url.origin !== window.location.origin) return '/home'
+      return url.pathname.startsWith('/login') ? '/home' : url.pathname + url.search
     } catch {
-      return '/overview'
+      return '/home'
     }
   }
 

@@ -14,6 +14,9 @@ import { useTranslations } from 'next-intl'
 import { useNotify } from './NotifyProvider'
 
 const DISMISS_KEY = 'momentum.push.offer'
+/** Home's bar (design/home.html): "Not now" hides it for 14 days. */
+const HOME_KEY = 'momentum.push.home'
+const HOME_SNOOZE_MS = 14 * 24 * 3600_000
 
 type State = 'loading' | 'unsupported' | 'ios' | 'not-ready' | 'blocked' | 'off' | 'on'
 
@@ -47,7 +50,7 @@ export async function unsubscribeThisDevice(): Promise<void> {
   } catch { /* nothing to undo */ }
 }
 
-export function PushOffer({ variant }: { variant: 'panel' | 'settings' }) {
+export function PushOffer({ variant }: { variant: 'panel' | 'settings' | 'home' }) {
   const ctx = useNotify()
   const t = useTranslations('notifications')
   const [state, setState] = useState<State>('loading')
@@ -56,7 +59,12 @@ export function PushOffer({ variant }: { variant: 'panel' | 'settings' }) {
   const [key, setKey] = useState<string | null>(null)
 
   const check = useCallback(async () => {
-    try { setDismissed(window.localStorage.getItem(DISMISS_KEY) === '1') } catch { setDismissed(false) }
+    try {
+      if (variant === 'home') {
+        const at = Number(window.localStorage.getItem(HOME_KEY))
+        setDismissed(!!at && Date.now() - at < HOME_SNOOZE_MS)
+      } else setDismissed(window.localStorage.getItem(DISMISS_KEY) === '1')
+    } catch { setDismissed(false) }
     if (isIosOutsideHomeScreen()) { setState('ios'); return }
     if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) { setState('unsupported'); return }
     const k = await ctx?.api.pushKey()
@@ -66,7 +74,7 @@ export function PushOffer({ variant }: { variant: 'panel' | 'settings' }) {
     const reg = await navigator.serviceWorker.getRegistration('/push-sw.js')
     const sub = await reg?.pushManager.getSubscription()
     setState(sub && Notification.permission === 'granted' ? 'on' : 'off')
-  }, [ctx])
+  }, [ctx, variant])
 
   useEffect(() => { void check() }, [check])
 
@@ -104,7 +112,7 @@ export function PushOffer({ variant }: { variant: 'panel' | 'settings' }) {
 
   function dismiss() {
     setDismissed(true)
-    try { window.localStorage.setItem(DISMISS_KEY, '1') } catch { /* private mode */ }
+    try { window.localStorage.setItem(variant === 'home' ? HOME_KEY : DISMISS_KEY, variant === 'home' ? String(Date.now()) : '1') } catch { /* private mode */ }
   }
 
   const ios = (
@@ -115,6 +123,29 @@ export function PushOffer({ variant }: { variant: 'panel' | 'settings' }) {
       {variant === 'panel' && <button type="button" className="fx-nt-link" onClick={dismiss}>{t('push.dismiss')}</button>}
     </div>
   )
+
+  // Home's bar: only while alerts are off on this device (or, on an iPhone, until it's on the Home Screen).
+  if (variant === 'home') {
+    if (dismissed || (state !== 'off' && state !== 'ios')) return null
+    return (
+      <div className="fx-home-alert" role="region" aria-label={t('push.homeTitle')} data-home-alert={state}>
+        <span className="fx-home-alert-ico" aria-hidden="true">🔔</span>
+        {state === 'ios' ? (
+          <div className="fx-home-alert-tx">
+            <b>{t('push.iosTitle')}</b>
+            <small>{t('push.iosText')} {t('push.ios1')} {t('push.ios2')} {t('push.ios3')}</small>
+          </div>
+        ) : (
+          <div className="fx-home-alert-tx">
+            <b>{t('push.homeTitle')}</b>
+            <small>{t.rich('push.homeText', { b: c => <em>{c}</em> })}</small>
+          </div>
+        )}
+        {state === 'off' && <button type="button" className="fx-home-alert-on" disabled={busy} data-push-on="" onClick={() => void turnOn()}>{t('push.turnOn')}</button>}
+        <button type="button" className="fx-home-alert-later" data-push-dismiss="" onClick={dismiss}>{t('push.dismiss')}</button>
+      </div>
+    )
+  }
 
   if (variant === 'panel') {
     if (dismissed) return null

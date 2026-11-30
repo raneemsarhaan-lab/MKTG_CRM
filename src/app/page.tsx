@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 
-// Root / redirects to /overview (middleware handles unauth → /login)
+// Root / redirects to Home (middleware handles unauth → /login)
 export default function RootPage() {
-  redirect('/overview')
+  redirect('/home')
 }
