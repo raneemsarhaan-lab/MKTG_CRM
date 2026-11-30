@@ -274,13 +274,18 @@ export async function listSheets(folderId: string): Promise<{ success: true; she
  * open sheet, Insert places it before a tab. Named "Sheet N", the lowest N free
  * in the folder.
  */
-export async function createSheet(folderId: string, opts: { before?: string | null; after?: string | null; pattern?: string } = {}): Promise<{ success: true; sheet: SheetSummary } | Fail> {
+export async function createSheet(folderId: string, opts: { before?: string | null; after?: string | null; pattern?: string; spaceId?: string | null; brandId?: string | null } = {}): Promise<{ success: true; sheet: SheetSummary } | Fail> {
   const m = await me()
   if (!m) return fail('not_authenticated')
   // Private workbooks (My tasks, a Space's) only for those who may open them.
   if (!(await mayUseFolder(folderId, m))) return fail('not_authorized')
   const folder = await prisma.sheetFolder.findUnique({ where: { id: folderId }, select: { id: true } })
   if (!folder) return fail('gone')
+  // Owner, 30 Nov 2026: "+" on a Space, Space › Brand folder or Brand page makes a real spreadsheet tab, tagged
+  // with that Space and brand: a brand folder's tab shows only there, and its rows' tasks land on that board.
+  const UUID = /^[0-9a-f-]{36}$/i
+  const spaceId = opts.spaceId && UUID.test(opts.spaceId) && (await prisma.teamSpace.findUnique({ where: { id: opts.spaceId }, select: { id: true } })) ? opts.spaceId : null
+  const brandId = opts.brandId && UUID.test(opts.brandId) && (await prisma.brand.findUnique({ where: { id: opts.brandId }, select: { id: true } })) ? opts.brandId : null
   const sheet = await prisma.$transaction(async tx => {
     const tabs = await tx.sheet.findMany({ where: { folder_id: folderId }, orderBy: { position: 'asc' }, select: { id: true, name: true } })
     let at = tabs.length
@@ -288,7 +293,7 @@ export async function createSheet(folderId: string, opts: { before?: string | nu
     else if (opts.after) { const i = tabs.findIndex(t => t.id === opts.after); if (i >= 0) at = i + 1 }
     const name = nextSheetName(tabs.map(t => t.name ?? ''), pattern(opts.pattern))
     const created = await tx.sheet.create({
-      data: { folder_id: folderId, kind: 'blank', name, position: at, created_by: m.id, updated_by: m.id },
+      data: { folder_id: folderId, kind: 'blank', name, position: at, created_by: m.id, updated_by: m.id, space_id: spaceId, brand_id: brandId },
     })
     // Renumber the folder's tabs 0…n in their new order.
     const order = [...tabs.slice(0, at).map(t => t.id), created.id, ...tabs.slice(at).map(t => t.id)]

@@ -504,7 +504,7 @@ export function Workbook(p: WorkbookProps) {
   }
   const targets = (id: string) => (grouped.has(id) && grouped.size > 1 ? visible.filter(s => grouped.has(s.id)).map(s => s.id) : [id])
 
-  /** Spec 027 (US3): "+" adds an unlinked tab of rows after `after`. */
+  /** "+" on a Space, brand folder or Brand page: a spreadsheet tab after `after` (owner, 30 Nov 2026; was a tab of rows). */
   async function createRowsTab(after: string | null) {
     const res = await outbox.track(p.rowsTabs!.add(after, pattern))
     if (!res.success) { say(errText(res.error)); return }
@@ -549,7 +549,7 @@ export function Workbook(p: WorkbookProps) {
   }
 
   async function createSheet(where: { before?: string; after?: string }) {
-    // Spec 027: on a Space's Sheet view a new tab is a tab of rows (unlinked).
+    // On a Space's, brand folder's or Brand page's Sheet view the page makes the tab (a spreadsheet tagged with it).
     if (p.rowsTabs) { await createRowsTab(where.before ? (visible[visible.findIndex(s => s.id === where.before) - 1]?.id ?? null) : where.after ?? null); return }
     const res = await outbox.track(api.createSheet(folder.id, { ...where, pattern }))
     if (!res.success) { say(errText(res.error)); return }

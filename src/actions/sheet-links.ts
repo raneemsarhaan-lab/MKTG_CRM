@@ -272,6 +272,20 @@ export async function taskValues(sheetId: string, taskIds: string[], map: SheetT
 
 // ─── finding and creating tasks (US3, US4) ───────────────────────────────────
 
+/**
+ * Owner, 30 Nov 2026: where a spreadsheet tab's new tasks go — the tab's Space (its tag, else the Space whose
+ * workbook it sits in, else the Content or Video folder's Space) and its brand (its tag, else its brand
+ * folder's). Neither: the creator's default Spaces and no brand, as before.
+ */
+async function tabHome(sheetId: string): Promise<{ spaceId: string | null; brandId: string | null }> {
+  const s = await prisma.sheet.findUnique({ where: { id: sheetId }, select: { space_id: true, brand_id: true, folder: { select: { kind: true, linked_key: true, brand_id: true } } } })
+  if (!s) return { spaceId: null, brandId: null }
+  const key = s.folder.linked_key ?? ''
+  let spaceId = s.space_id ?? (key.startsWith('node:space:') ? key.slice('node:space:'.length) : null)
+  if (!spaceId && (s.folder.kind === 'content' || s.folder.kind === 'video')) spaceId = (await prisma.teamSpace.findFirst({ where: { key: s.folder.kind }, select: { id: true } }))?.id ?? null
+  return { spaceId, brandId: s.brand_id ?? s.folder.brand_id ?? null }
+}
+
 export interface TaskHit { id: string; name: string; stage: string; project: string; assignee: string; dropped: boolean }
 /** Tasks for Choose a task and Add tasks…: title matches first, then the rest; up to 50. */
 export async function searchTasks(query: string, filters: { stage?: string; personId?: string; projectId?: string } = {}): Promise<{ success: true; tasks: TaskHit[] } | Fail> {
@@ -347,6 +361,7 @@ export async function createTasksForRows(sheetId: string, rows: { rowId: string;
   const real = new Map((await prisma.sheetRow.findMany({ where: { sheet_id: sheetId, id: { in: list.map(r => r.rowId) } }, select: { id: true, task_id: true } })).map(r => [r.id, r.task_id]))
   const [members, types] = await Promise.all([prisma.member.findMany({ select: { id: true, name: true } }), prisma.contentType.findMany({ select: { label: true } }).then(r => r.map(x => x.label))])
   const sharedDue = readDay(shared?.due ?? '')
+  const home = await tabHome(sheetId)
   const created: { rowId: string; taskId: string; link: string }[] = []
   const problems: { rowId: string; reason: string }[] = []
   for (const row of list) {
@@ -363,8 +378,8 @@ export async function createTasksForRows(sheetId: string, rows: { rowId: string;
     const type = v.type ? types.find(x => x.toLowerCase() === v.type!.trim().toLowerCase()) : undefined
     if (v.type && !type) { problems.push({ rowId: row.rowId, reason: 'bad_type' }); continue }
     const res = await createTask({
-      name, brand_id: '', content_type_label: type ?? '', task_owner_id: owner ?? s.m.id, assignee_id: assignee ?? undefined,
-      due_date: due, platform: v.platform?.trim() || undefined, project_id: null,
+      name, brand_id: home.brandId ?? '', content_type_label: type ?? '', task_owner_id: owner ?? s.m.id, assignee_id: assignee ?? undefined,
+      due_date: due, platform: v.platform?.trim() || undefined, project_id: null, space_id: home.spaceId,
       priority: v.priority ? matchPriority(v.priority) ?? undefined : undefined,
     })
     if (!res.success || !res.id) { problems.push({ rowId: row.rowId, reason: res.error ?? 'generic' }); continue }

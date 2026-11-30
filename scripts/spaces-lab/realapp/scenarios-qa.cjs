@@ -578,5 +578,83 @@ module.exports = (EMAIL, psql, ok) => {
         } finally { drop([t]) }
       },
     },
+    {
+      // Owner, 30 Nov 2026: "+" on a Space's Sheet view makes a real spreadsheet tab — any text, bold kept,
+      // Merge on — and nothing typed in it is a task. (The app's spreadsheets have no formulas.)
+      id: 'qa-plus-makes-spreadsheet-tab', as: 'admin',
+      async run({ page, go }) {
+        const n = rnd(), t0 = psql('select count(*) from tasks'), n0 = psql('select count(*) from notifications')
+        const before = psql(`select coalesce(string_agg(id::text, ','), '') from sheets`).split(',')
+        let tab = null
+        const cell = (r, c) => page.locator('[data-blank-sheet] .fx-sheet-tr[data-row]').nth(r).locator('.fx-sheet-td').nth(c + 1)
+        try {
+          await go('/spaces/content?view=sheet')
+          await page.waitForSelector('[data-new-sheet]', { timeout: 60000 })
+          await page.click('[data-new-sheet]')
+          await page.waitForSelector('[data-blank-sheet]', { timeout: 30000 })
+          tab = psql(`select id from sheets order by created_at desc limit 1`)
+          ok(!before.includes(tab), 'one new tab')
+          ok(psql(`select kind||'|'||coalesce((select key from team_spaces where id=space_id),'-') from sheets where id='${tab}'`) === 'blank|content', 'a spreadsheet tab, tagged with the Content Space')
+          await cell(0, 0).click(); await page.keyboard.type(`Lab idea ${n} @Samaa C-Review`); await page.keyboard.press('Enter')
+          await cell(0, 1).click(); await page.keyboard.type('=1+2'); await page.keyboard.press('Enter')
+          await cell(0, 2).click(); await page.keyboard.type('Published'); await page.keyboard.press('Enter')
+          await page.waitForSelector('[data-save-status="saved"]', { timeout: 20000 }); await page.waitForTimeout(800)
+          ok((await cell(0, 1).innerText()).trim() === '=1+2' && (await cell(0, 2).innerText()).trim() === 'Published', 'any text is kept as typed')
+          await cell(0, 0).click(); await page.keyboard.press('Control+b'); await page.waitForTimeout(1500)
+          await page.waitForSelector('[data-save-status="saved"]', { timeout: 20000 })
+          ok(+psql(`select count(*) from sheet_formats where sheet_id='${tab}'`) > 0, 'bold is kept')
+          await page.click('[data-mb="format"]'); await page.waitForTimeout(500)
+          const merge = page.locator('[role="menu"] [role^="menuitem"]').filter({ hasText: /Merge/ }).first()
+          ok(await merge.count() === 1 && (await merge.getAttribute('aria-disabled')) !== 'true', 'Merge cells is on')
+          await page.keyboard.press('Escape')
+          ok(psql('select count(*) from tasks') === t0, 'nothing typed in it became a task')
+          ok(psql('select count(*) from notifications') === n0, 'no notification for the @name')
+          ok(psql(`select count(*) from tasks where name like 'Lab idea ${n}%'`) === '0', 'no task by that name')
+        } finally { if (tab && !before.includes(tab)) psql(`delete from sheets where id='${tab}'`) }
+      },
+    },
+    {
+      // Owner, 30 Nov 2026: in a Space › Brand folder, rows of the spreadsheet tab become tasks only through Board ▾
+      // (Link to board, then Create tasks), and those tasks land on the Content board with that brand.
+      id: 'qa-spreadsheet-tab-tasks-land-on-space-and-brand', as: 'admin',
+      async run({ page, go }) {
+        const n = rnd(), ff = psql(`select id from brands where name ilike 'Forefront%' order by name limit 1`)
+        const before = psql(`select coalesce(string_agg(id::text, ','), '') from sheets`).split(',')
+        const t0 = +psql('select count(*) from tasks')
+        let tab = null
+        const cell = (r, c) => page.locator('[data-blank-sheet] .fx-sheet-tr[data-row]').nth(r).locator('.fx-sheet-td').nth(c + 1)
+        const board = async item => { await page.click('[data-board-menu]'); await page.locator('[data-board-items] [role^="menuitem"]').filter({ hasText: item }).first().click() }
+        try {
+          await go(`/spaces/content/${ff}?view=sheet`)
+          await page.waitForSelector('[data-new-sheet]', { timeout: 60000 })
+          await page.click('[data-new-sheet]')
+          await page.waitForSelector('[data-blank-sheet]', { timeout: 30000 })
+          tab = psql(`select id from sheets order by created_at desc limit 1`)
+          ok(psql(`select coalesce((select key from team_spaces where id=space_id),'-')||'|'||coalesce(brand_id::text,'-') from sheets where id='${tab}'`) === `content|${ff}`, 'tagged with the Content Space and the folder brand')
+          for (const [r, v] of [[0, 'Task'], [1, `Lab sheet row ${n}`], [2, `Lab sheet other ${n}`]]) { await cell(r, 0).click(); await page.keyboard.type(v); await page.keyboard.press('Enter') }
+          await page.waitForSelector('[data-save-status="saved"]', { timeout: 20000 })
+          ok(+psql('select count(*) from tasks') === t0, 'typed rows are not tasks')
+          await board('Link to board'); await page.waitForSelector('[data-link-board]', { timeout: 10000 })
+          await page.click('[data-task-col="A"]'); await page.click('[data-link-board] [data-next]')
+          await page.click('[data-save-fields]'); await page.waitForSelector('[data-link-board] [data-ok]', { timeout: 20000 })
+          await page.click('[data-link-board] [data-ok]'); await page.waitForTimeout(1500)
+          ok(+psql('select count(*) from tasks') === t0, 'linking the column makes no task by itself')
+          // Choose the row by a plain cell of it (a Task cell may hold a button).
+          await page.locator('[data-blank-sheet] .fx-sheet-tr[data-row]').filter({ hasText: `Lab sheet row ${n}` }).first().locator('.fx-sheet-td').nth(2).click(); await page.waitForTimeout(300)
+          await board('Create tasks'); await page.waitForSelector('[data-create-tasks]', { timeout: 10000 })
+          ok(await page.locator('[data-create-tasks] [data-create-row]').count() === 1, 'the preview lists the one chosen row')
+          await page.click('[data-create-tasks] [data-ok]'); await page.waitForTimeout(3000)
+          ok(+psql('select count(*) from tasks') === t0 + 1, `exactly one task made: ${+psql('select count(*) from tasks') - t0}`)
+          const made = psql(`select id from tasks where name='Lab sheet row ${n}'`)
+          ok(!!made, `named after the row: made ${psql(`select string_agg(name, ' / ') from tasks where created_at > now() - interval '1 minute'`)}; cells ${psql(`select string_agg(c.value, ' / ' order by r.position) from sheet_cells c join sheet_rows r on r.id=c.row_id where c.sheet_id='${tab}'`)}`)
+          ok(psql(`select coalesce(brand_id::text,'-') from tasks where id='${made}'`) === ff, 'with the folder brand')
+          ok(psql(`select count(*) from task_spaces x join team_spaces s on s.id=x.space_id and s.key='content' where x.task_id='${made}'`) === '1', 'on the Content board')
+          ok(psql(`select count(*) from tasks where name='Lab sheet other ${n}'`) === '0', 'the other row stays plain')
+        } finally {
+          psql(`delete from tasks where name like 'Lab sheet % ${n}'`)
+          if (tab && !before.includes(tab)) psql(`delete from sheets where id='${tab}'`)
+        }
+      },
+    },
   ]
 }

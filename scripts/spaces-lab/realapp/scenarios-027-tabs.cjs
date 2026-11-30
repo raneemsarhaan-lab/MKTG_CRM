@@ -42,18 +42,19 @@ module.exports = (EMAIL, psql, ok) => {
 
   return [
     {
+      // Owner, 30 Nov 2026: "+" makes a real spreadsheet tab (it made a tab of rows before).
       id: '027-us3-plus-adds-unlinked-tab', as: 'admin',
       async run({ page, go }) {
-        const before = psql(`select coalesce(string_agg(id::text, ','), '') from sheets where kind='rows'`).split(',').filter(Boolean)
+        const before = psql(`select coalesce(string_agg(id::text, ','), '') from sheets`).split(',').filter(Boolean)
         let made = []
         try {
           await go('/spaces/content?view=sheet')
           await page.waitForSelector('[data-new-sheet]', { timeout: 60000 })
           await page.click('[data-new-sheet]')
-          await page.waitForSelector('[data-rows-tab][data-rows-linked="false"]', { timeout: 30000 })
-          made = psql(`select coalesce(string_agg(id::text, ','), '') from sheets where kind='rows'`).split(',').filter(x => x && !before.includes(x))
+          await page.waitForSelector('[data-blank-sheet]', { timeout: 30000 })
+          made = psql(`select coalesce(string_agg(id::text, ','), '') from sheets`).split(',').filter(x => x && !before.includes(x))
           ok(made.length === 1, `one new tab: ${made.length}`)
-          ok(psql(`select linked::text || '|' || (space_id = '${space('content')}')::text from sheets where id='${made[0]}'`) === 'false|true', 'unlinked, for the Content Space')
+          ok(psql(`select kind || '|' || (space_id = '${space('content')}')::text from sheets where id='${made[0]}'`) === 'blank|true', 'a spreadsheet tab, for the Content Space')
           ok((await page.locator('[data-sheet-tab]').first().textContent()).includes('Board'), 'the Board tab stays first')
           ok(await page.locator(`[data-sheet-tab="${made[0]}"] [data-tab-linked]`).count() === 0, 'no link icon on an unlinked tab')
         } finally { if (made.length) cleanup(made, []) }
@@ -183,15 +184,12 @@ module.exports = (EMAIL, psql, ok) => {
       id: '027-us3-folder-tab-makes-its-brand-tasks', as: 'admin',
       async run({ page, go }) {
         const n = rnd(), ff = brandId('Forefront')
-        const before = psql(`select coalesce(string_agg(id::text, ','), '') from sheets where kind='rows'`).split(',').filter(Boolean)
+        // Owner, 30 Nov 2026: "+" makes spreadsheet tabs now (qa-spreadsheet-tab-tasks-land-on-space-and-brand);
+        // a tab of rows made before still links with its brand.
         let made = []
         try {
-          await go(`/spaces/content/${ff}?view=sheet`)
-          await page.waitForSelector('[data-new-sheet]', { timeout: 60000 })
-          await page.click('[data-new-sheet]')
-          await page.waitForSelector('[data-rows-tab]', { timeout: 30000 })
-          made = psql(`select coalesce(string_agg(id::text, ','), '') from sheets where kind='rows'`).split(',').filter(x => x && !before.includes(x))
-          ok(made.length === 1 && psql(`select brand_id from sheets where id='${made[0]}'`) === ff, 'the tab is the folder brand\'s')
+          made = [newTab(`Lab ff tab ${n}`, { brand: ff })]
+          ok(psql(`select brand_id from sheets where id='${made[0]}'`) === ff, 'the tab is the folder brand\'s')
           row(made[0], `Lab ff ${n}`, 1)
           await openTab(page, go, made[0], `/spaces/content/${ff}`)
           await linkVia(page, made[0])
@@ -221,15 +219,15 @@ module.exports = (EMAIL, psql, ok) => {
       id: '027-us3-brand-page-has-the-new-sheet-and-its-tabs-ask-the-space', as: 'admin',
       async run({ page, go }) {
         const n = rnd(), ff = brandId('Forefront')
-        const before = psql(`select coalesce(string_agg(id::text, ','), '') from sheets where kind='rows'`).split(',').filter(Boolean)
         let made = []
         try {
           await go(`/brands/${ff}?view=sheet`)
           await page.waitForSelector('[data-content-sheet]', { timeout: 60000 })
           ok(await page.$('[data-board-tab-filters]'), "the brand's Board tab has the Board's own Mine / Everyone and Filters")
-          await page.click('[data-new-sheet]')
-          await page.waitForSelector('[data-rows-tab]', { timeout: 30000 })
-          made = psql(`select coalesce(string_agg(id::text, ','), '') from sheets where kind='rows'`).split(',').filter(x => x && !before.includes(x))
+          // Owner, 30 Nov 2026: "+" makes spreadsheet tabs now; a brand's tab of rows made before still asks the Space.
+          const folderOf = psql(`select id from sheet_folders where kind='brand' and brand_id='${ff}'`)
+          made = [psql(`insert into sheets (id, folder_id, kind, name, position, linked, brand_id, created_by, updated_by)
+            select gen_random_uuid(), '${folderOf}', 'rows', 'Lab brand tab ${n}', 90, false, '${ff}', id, id from members where email='${EMAIL.admin}' returning id`).split(/\n/)[0]]
           ok(made.length === 1 && psql(`select coalesce(space_id::text, 'none') || '|' || brand_id from sheets where id='${made[0]}'`) === `none|${ff}`, "a brand's tab has no Space until it is linked")
           row(made[0], `Lab brand tab ${n}`, 1)
           await go(`/brands/${ff}?view=sheet&tab=${made[0]}`)

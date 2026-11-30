@@ -19,8 +19,8 @@ import { useTranslations } from 'next-intl'
 import { useSearchParams } from 'next/navigation'
 import { Workbook } from '@/components/sheets/Workbook'
 import { sheetsApi } from '@/components/sheets/api'
-import { ensureNodeWorkbook, listFolders, listSheets } from '@/actions/sheets'
-import { addRowsTab, deleteTab, duplicateTab, unlinkTab } from '@/actions/sheet-tabs'
+import { createSheet, ensureNodeWorkbook, listFolders, listSheets } from '@/actions/sheets'
+import { deleteTab, duplicateTab, unlinkTab } from '@/actions/sheet-tabs'
 import { useRouter } from 'next/navigation'
 import type { RowsTabsHost } from '@/components/sheets/Workbook'
 import type { FolderSummary, SheetSummary } from '@/types/index'
@@ -101,7 +101,9 @@ export function NodeWorkbook({ data, node, folder, linked, brandId = null, space
   const folderId = loaded?.folder.id ?? null
   const rowsTabs = useMemo<RowsTabsHost | undefined>(() => (rowsTab && folderId ? {
     render: rowsTab,
-    add: (after, pattern) => addRowsTab(folderId, { spaceId, brandId, after, pattern }),
+    // Owner, 30 Nov 2026: "+" makes a real spreadsheet tab (any text, formats, merges); its rows become tasks only
+    // through Board ▾ (Link to board, Create tasks). Tabs of rows made before keep working as they are.
+    add: (after, pattern) => createSheet(folderId, { after, pattern, spaceId, brandId }),
     duplicate: (id, pattern) => duplicateTab(id, { pattern }),
     remove: async id => { const r = await deleteTab(id); if (r.success) router.refresh(); return r },
     unlink: async id => { const r = await unlinkTab(id); if (r.success) router.refresh(); return r },
