@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notification avatars</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ECECF2,#111116);--ink:light-dark(#14131A,#EDEDF2);--muted:light-dark(#4A5061,#A3A3AE);--card:light-dark(#FFFFFF,#1A1A21);--line:light-dark(#E2E3E3,#2A2A34);--note:light-dark(#FFF7D6,#3A3214);--note-ink:light-dark(#6B5300,#F3DE8A)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;padding:28px max(4vw,16px) 56px}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:800 clamp(24px,3vw,32px)/1.15 Montserrat,sans-serif;margin:0 0 6px;letter-spacing:-.01em}
+.lede{margin:0 0 12px;color:var(--muted);max-width:900px}
+.note{background:var(--note);color:var(--note-ink);border-radius:10px;padding:10px 14px;margin:0 0 22px;max-width:900px;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:36px;align-items:flex-start}
+.col{display:grid;gap:10px;justify-items:center;flex:0 0 auto}
+.cap{max-width:330px;text-align:center;font-size:13.5px;color:var(--muted)}.cap b{display:block;color:var(--ink);font-size:15px}
+/* the avatar: photo or initials, with the Momentum icon as a badge, as on Facebook */
+.av{position:relative;width:44px;height:44px;flex-shrink:0}
+.av .face{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 15px Inter,sans-serif;overflow:hidden}
+.av .face svg{width:100%;height:100%}
+.av .badge{position:absolute;right:-3px;bottom:-3px;width:20px;height:20px;border-radius:6px;border:2px solid #fff;background:#fff}
+.av.lg{width:52px;height:52px}.av.lg .face{width:52px;height:52px;font-size:17px}.av.lg .badge{width:22px;height:22px}
+.phone{width:350px;height:700px;border-radius:50px;background:#0B0B10;padding:11px;box-shadow:0 26px 54px rgba(20,19,60,.25)}
+.screen{position:relative;width:100%;height:100%;border-radius:40px;overflow:hidden}
+.island{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:108px;height:30px;border-radius:16px;background:#000;z-index:5}
+.status{position:absolute;top:15px;left:28px;right:24px;display:flex;justify-content:space-between;font-weight:600;font-size:13.5px;color:#fff;z-index:4}
+.wall{background:linear-gradient(160deg,#2B2A6B 0%,#14133C 55%,#3B2A6E 100%)}
+.clock{color:#fff;text-align:center;margin-top:58px}.clock .d{font-size:16px;opacity:.9}.clock .t{font-size:66px;font-weight:600;line-height:1}
+.stack{position:absolute;left:10px;right:10px;top:190px;display:grid;gap:7px}
+.hint{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);width:126px;height:5px;border-radius:3px;background:rgba(255,255,255,.8)}
+/* Android: header with the small app mark, title, text; the picture on the right */
+.and{background:#F4F3FA;color:#1B1B1F;border-radius:22px;padding:12px 14px;display:flex;gap:12px}
+.and .tx{flex:1}
+.and .hd{display:flex;align-items:center;gap:6px;font-size:12px;color:#5F5F6A}
+.and .hd img{width:14px;height:14px;border-radius:4px}
+.and .tt{font-weight:600;font-size:14.5px;margin-top:3px}
+.and .bd{font-size:13.5px;line-height:1.35;color:#2D2D33}
+/* iPhone: the app icon is always the one picture; the name leads in bold */
+.ios{display:flex;gap:10px;background:rgba(245,245,250,.82);color:#111;border-radius:20px;padding:11px 13px}
+.ios img{width:36px;height:36px;border-radius:9px;flex-shrink:0}
+.ios .tx{flex:1}.ios .hd{display:flex;justify-content:space-between;font-size:13.5px}.ios .hd span{color:#5F6068;font-size:12.5px}
+.ios .bd{font-size:13.5px;line-height:1.35}
+/* desktop alert */
+.desk{width:390px;background:#2B2B30;color:#fff;border-radius:12px;padding:14px;display:flex;gap:12px;box-shadow:0 14px 34px rgba(0,0,0,.3)}
+.desk .tx{flex:1}.desk .hd{font-size:12px;color:#B9B9C3;display:flex;gap:6px;align-items:center}.desk .hd img{width:14px;height:14px;border-radius:4px}
+.desk .tt{font-weight:600;font-size:14px;margin-top:2px}.desk .bd{font-size:13px;color:#E3E3EA;line-height:1.4}
+/* email */
+.mail{width:350px;background:#F3F3F7;border-radius:18px;overflow:hidden;border:1px solid var(--line);color:#1F2430}
+.mail .mh{background:#fff;padding:14px 16px;border-bottom:1px solid #E2E3E3;font-size:13px}
+.mail .mh b{font-size:15px;display:block;margin-bottom:2px}
+.mail .card{background:#fff;margin:14px;border-radius:14px;padding:16px}
+.mail .brand{font:800 18px Montserrat,sans-serif;color:#14133C;margin-bottom:10px}
+.mail .it{display:flex;gap:12px;padding:12px 0;border-top:1px solid #ECECF1}
+.mail .it:first-of-type{border-top:0}
+.mail .s{font-size:14px;line-height:1.45}.mail .q{font-size:13px;color:#6B7280;margin-top:3px}.mail a{display:inline-block;margin-top:6px;color:#2563EB;font-weight:600;font-size:13px;text-decoration:none}
+.mail .ft{font-size:12px;color:#6B7280;margin-top:10px}
+h2{font:700 18px Inter,sans-serif;margin:34px 0 12px}
+ul{max-width:900px;color:var(--muted);padding-left:20px}li{margin:6px 0}ul b{color:var(--ink)}
+@media(max-width:760px){.col{flex:1 1 100%}.desk,.mail{width:100%;max-width:390px}.desk .hd{flex-wrap:wrap}}
+@media(max-width:400px){.phone{width:100%;max-width:350px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Notifications with the person’s picture, like Facebook</h1>
+  <p class="lede">When someone comments, replies, mentions you, assigns you or moves a task to your stage, the alert shows <b>their photo</b> (or their coloured initials if they haven’t added one) with the <b>Momentum icon as a small badge</b> on its corner. Due-date reminders have no person, so they keep the Momentum icon.</p>
+  <p class="note">What each phone allows: Android and computers show the picture we send. iPhone always shows the app’s own icon in alerts (Apple’s rule for web apps), so on iPhone the person’s name leads the alert in bold instead.</p>
+
+  <div class="row">
+    <div class="col">
+      <div class="phone"><div class="screen wall"><div class="island"></div><div class="status"><span>9:41</span><span>●●● ▮</span></div>
+        <div class="clock" style="margin-top:52px;text-align:left;padding-left:22px"><div class="t" style="font-size:34px">9:41</div><div class="d" style="font-size:13px">Mon, 30 Nov</div></div>
+        <div class="stack" id="android" style="top:128px"></div><div class="hint"></div></div></div>
+      <div class="cap"><b>Android</b>The person’s picture with the Momentum badge; the small Momentum mark in the header.</div>
+    </div>
+    <div class="col">
+      <div class="phone"><div class="screen wall"><div class="island"></div><div class="status"><span>9:41</span><span>●●● ▮</span></div>
+        <div class="clock"><div class="d">Monday 30 November</div><div class="t">9:41</div></div>
+        <div class="stack" id="ios"></div><div class="hint"></div></div></div>
+      <div class="cap"><b>iPhone</b>Apple shows the Momentum icon; the person’s name leads in bold.</div>
+    </div>
+    <div class="col" style="gap:22px">
+      <div class="desk" id="desk"></div>
+      <div class="cap" style="margin-top:-12px"><b>Computer (Chrome, Edge)</b>The picture with the badge, as on Android.</div>
+      <div class="mail">
+        <div class="mh"><b>Raneem commented on Egypt, Saudi, Iran War Report</b>Forefront Consulting · now</div>
+        <div class="card"><div class="brand">Momentum</div><div id="mailrows"></div>
+          <div class="ft">You get this because of your notification settings. <span style="color:#2563EB;text-decoration:underline">Change notification settings</span></div></div>
+      </div>
+      <div class="cap" style="margin-top:-12px"><b>Email</b>Each item gets the same picture and badge.</div>
+    </div>
+  </div>
+
+  <h2>How it works</h2>
+  <ul>
+    <li><b>The picture:</b> the person’s profile photo from Momentum (set from their name menu); without one, their initials on their colour, the same as on the board.</li>
+    <li><b>The badge:</b> the Momentum icon on the picture’s corner, so it’s clear where the alert came from.</li>
+    <li><b>The words:</b> the person’s name first, then what happened, then the comment itself when there is one, e.g. <i>Raneem</i> · commented on Egypt, Saudi, Iran War Report: “First cut is up, please take a look.”</li>
+    <li><b>Groups:</b> “Raneem and 2 others commented…” shows the latest person’s picture.</li>
+    <li><b>Reminders:</b> Due tomorrow and Overdue show the Momentum icon, with no person.</li>
+    <li><b>Tapping</b> still opens the task at the comment, as now.</li>
+  </ul>
+</div>
+<script>
+{
+  const ICON = 'data:image/png;base64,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'
+  // Sample people: Raneem with a photo, the others with initials on their colour.
+  const photo = '<svg viewBox="0 0 44 44"><rect width="44" height="44" fill="#C9B8A6"/><circle cx="22" cy="17" r="8" fill="#5B3A29"/><path d="M8 44c2-10 8-14 14-14s12 4 14 14z" fill="#2E2A4F"/><path d="M13 20c0-9 4-13 9-13s9 4 9 13c-2-5-5-7-9-7s-7 2-9 7z" fill="#2B1B12"/></svg>'
+  const av = (who, lg) => {
+    const face = who.photo ? `<div class="face">${photo}</div>` : `<div class="face" style="background:${who.color}">${who.ini}</div>`
+    return `<div class="av${lg ? ' lg' : ''}">${face}<img class="badge" src="${ICON}" alt=""></div>`
+  }
+  const appOnly = lg => `<div class="av${lg ? ' lg' : ''}"><img src="${ICON}" alt="" style="width:100%;height:100%;border-radius:12px"></div>`
+  const R = { name: 'Raneem', photo: true }, V = { name: 'Video Editor', ini: 'VE', color: '#E4572E' }, G = { name: 'Graphic Designer', ini: 'GD', color: '#4A4F5C' }
+  const items = [
+    { who: R, t: 'now', act: 'commented on Egypt, Saudi, Iran War Report', q: 'First cut is up, please take a look.' },
+    { who: V, t: '2m', act: 'mentioned you in Strategy Deployment: The Missing Link', q: '@Raneem can you check the hook?' },
+    { who: G, t: '15m', act: 'moved Can Your Team See the Strategy? to your stage: Ready For Design' },
+    { who: null, t: '1h', act: 'Clear Roles Make Strategy Work is due tomorrow' },
+  ]
+  const txt = i => (i.who ? i.act : i.act) + (i.q ? `: “${i.q}”` : '')
+  const ago = t => (t === 'now' ? 'now' : t + ' ago')
+  document.getElementById('android').innerHTML = items.map(i => `<div class="and"><div class="tx"><div class="hd"><img src="${ICON}" alt="">Momentum · ${ago(i.t)}</div><div class="tt">${i.who ? i.who.name : 'Due tomorrow'}</div><div class="bd">${txt(i)}</div></div>${i.who ? av(i.who) : appOnly()}</div>`).join('')
+  document.getElementById('ios').innerHTML = items.map(i => `<div class="ios"><img src="${ICON}" alt=""><div class="tx"><div class="hd"><b>${i.who ? i.who.name : 'Momentum'}</b><span>${ago(i.t)}</span></div><div class="bd">${i.who ? txt(i) : i.act}</div></div></div>`).join('')
+  const d = items[1]
+  document.getElementById('desk').innerHTML = `${av(d.who, true)}<div class="tx"><div class="hd"><img src="${ICON}" alt="">Momentum · momentum.forefront.consulting</div><div class="tt">${d.who.name}</div><div class="bd">${txt(d)}</div></div>`
+  document.getElementById('mailrows').innerHTML = items.slice(0, 2).map(i => `<div class="it">${av(i.who)}<div><div class="s"><b>${i.who.name}</b> ${i.act.replace(/(Egypt, Saudi, Iran War Report|Strategy Deployment: The Missing Link)/, '<b>$1</b>')}</div>${i.q ? `<div class="q">“${i.q}”</div>` : ''}<a>Open in Momentum</a></div></div>`).join('')
+}
+</script>
+</body>
+</html>
