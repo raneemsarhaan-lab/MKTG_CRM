@@ -351,6 +351,33 @@ export const SCENARIOS = [
     },
   },
   {
+    id: 'n8-test', hash: 'page=settings&push=on',
+    async run(t) {
+      const send = t.page.locator('[data-nt-test-send]')
+      await send.waitFor()
+      t.eq((await send.innerText()).trim(), 'Send a test', 'the button')
+      await send.click()
+      await t.page.waitForSelector('[data-test-channel="email"]')
+      const states = await t.page.$$eval('[data-test-channel]', ls => ls.map(l => [l.dataset.testChannel, l.dataset.testState, l.dataset.testCode]))
+      t.eq(states, [['inApp', 'ok', 'sent'], ['push', 'ok', 'sent'], ['email', 'ok', 'sent']], 'each channel says what happened')
+      t.assert((await t.page.locator('[data-test-channel="email"]').innerText()).includes('r•••@forefront.consulting'), 'the address, masked')
+      t.eq((await send.innerText()).trim(), 'Send again', 'then Send again')
+      await send.click(); await t.idle(150)
+      t.assert(/Wait \d+ seconds/.test(await t.page.locator('[data-nt-test-note]').innerText()), 'one test every 30 seconds')
+    },
+  },
+  {
+    id: 'n8-test-fail', hash: 'page=settings&email=fail&dnd=1',
+    async run(t) {
+      await t.page.locator('[data-nt-test-send]').click()
+      await t.page.waitForSelector('[data-test-channel="email"]')
+      t.eq(await t.page.getAttribute('[data-test-channel="email"]', 'data-test-state'), 'bad', 'a refused email is a failure')
+      t.assert((await t.page.locator('[data-test-channel="email"]').innerText()).includes('domain is not verified'), 'with the service’s reason')
+      t.eq(await t.page.getAttribute('[data-test-channel="push"]', 'data-test-code'), 'dnd', 'Do not disturb says so')
+      t.eq(await t.axe('[data-nt-test]'), [], 'axe')
+    },
+  },
+  {
     id: 'n8-fail', hash: 'page=settings',
     async run(t) {
       await t.page.waitForSelector('[data-setting="reply:push"]')

@@ -194,7 +194,25 @@ const api: NotifyApi = {
   pushKey: async () => (pushMode === 'notready' ? null : 'BElabKeyBElabKeyBElabKeyBElabKey'),
   pushSave: async sub => { lab.calls.push({ fn: 'pushSave', args: [sub] }); lab.push.subscribed = true; return true },
   pushDelete: async endpoint => { lab.calls.push({ fn: 'pushDelete', args: [endpoint] }); lab.push.subscribed = false; return true },
+  // "Send a test": as the server decides each channel; `email=fail` makes the email service refuse.
+  sendTest: async () => {
+    const now = Date.now()
+    if (lastTest && now - lastTest < 30_000) return { success: false as const, error: 'too_soon' as const, wait: Math.ceil((30_000 - (now - lastTest)) / 1000) }
+    return call('sendTest', [], () => {
+      lastTest = now
+      const push = lab.dnd ? { state: 'warn' as const, code: 'dnd' }
+        : pushMode === 'notready' ? { state: 'warn' as const, code: 'not_set_up' }
+        : lab.push.subscribed ? { state: 'ok' as const, code: 'sent', sent: 1, total: 1 }
+        : { state: 'warn' as const, code: 'no_device' }
+      const email = params.get('email') === '0' ? { state: 'warn' as const, code: 'not_set_up' }
+        : lab.settings.emailMode === 'off' ? { state: 'warn' as const, code: 'off' }
+        : params.get('email') === 'fail' ? { state: 'bad' as const, code: 'failed', detail: '403 The forefront.consulting domain is not verified' }
+        : { state: 'ok' as const, code: 'sent', detail: 'r•••@forefront.consulting' }
+      return { success: true as const, at: new Date().toISOString(), inApp: { state: 'ok' as const, code: 'sent' }, push, email }
+    })
+  },
 }
+let lastTest = 0
 
 // ── the browser's push APIs, stubbed per `push=` ───────────────────────────
 if (pushMode === 'unsupported') {

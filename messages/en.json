@@ -1088,7 +1088,8 @@
       "due_soon": "<t>{task}</t> is due tomorrow",
       "overdue": "<t>{task}</t> is overdue",
       "sheet_mention": "<b>{actor}</b> mentioned you on <t>{task}</t>",
-      "sheet_reply": "<b>{actor}</b> replied in a comment thread on <t>{task}</t>"
+      "sheet_reply": "<b>{actor}</b> replied in a comment thread on <t>{task}</t>",
+      "test": "<b>Test notification</b>: it works in the app."
     },
     "push": {
       "offerTitle": "Get alerts on this phone",
@@ -1135,7 +1136,29 @@
       "genderNone": "Not set",
       "language": "Language",
       "languageHelp": "For phone alerts and emails",
-      "error": "Couldn’t save. Try again."
+      "error": "Couldn’t save. Try again.",
+      "testTitle": "Test your notifications",
+      "testHelp": "Sends you one test notification in the app, to your phone or computer, and by email, using your settings above.",
+      "testSend": "Send a test",
+      "testAgain": "Send again",
+      "testSending": "Sending…",
+      "testAt": "Tested at {time}",
+      "testTooSoon": "Wait {n} seconds before sending another test.",
+      "testError": "Couldn’t send the test. Try again.",
+      "testInApp": "In the app",
+      "testPush": "Phone alert",
+      "testEmail": "Email",
+      "test_inApp_sent": "In your bell now.",
+      "test_push_sent": "Sent to {sent} of your {total, plural, one {# device} other {# devices}} with alerts on.",
+      "test_push_no_device": "No device has alerts on yet. Turn them on under This device above.",
+      "test_push_dnd": "Do not disturb is on, so no alert was sent.",
+      "test_push_not_set_up": "Phone alerts aren’t set up yet (admin: add the VAPID keys in CranL).",
+      "test_push_failed": "The alert service refused it: “{detail}”",
+      "test_push_thisDevice": "Alerts aren’t allowed on this device. Turn them on under This device above.",
+      "test_email_sent": "Sent to {detail}. It can take a minute to arrive; check spam if it doesn’t.",
+      "test_email_off": "Email is off in your settings.",
+      "test_email_not_set_up": "Email isn’t set up yet (admin: add the email settings in CranL).",
+      "test_email_failed": "The email service refused it: “{detail}”. An admin may need to verify the sending domain with the email provider."
     },
     "history": {
       "title": "Notifications",
@@ -1160,7 +1183,14 @@
     "replySending": "Sending…",
     "replyError": "Couldn’t send your reply. It’s still here — check your connection and try again.",
     "cancel": "Cancel",
-    "back": "Back to the board"
+    "back": "Back to the board",
+    "test": {
+      "alertTitle": "Test notification",
+      "alertBody": "If you can see this, phone alerts work. Tap to open your notification settings.",
+      "emailSubject": "Test notification from Momentum",
+      "emailLine": "<b>Test notification</b>: if you can read this, email notifications work.",
+      "emailLink": "Open notification settings"
+    }
   },
   "sheets": {
     "ux": {

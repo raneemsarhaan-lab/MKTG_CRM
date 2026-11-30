@@ -4,7 +4,7 @@
  */
 import {
   listNotifications, markNotification, markAllRead, openNotification, muteTaskNotifications,
-  getFollow, setFollow, getNotificationSettings, saveNotificationSettings, setLocale, setGender,
+  getFollow, setFollow, getNotificationSettings, saveNotificationSettings, setLocale, setGender, sendTestNotification,
 } from '@/actions/notifications'
 import type { NotifyApi, Pulse } from './types'
 
@@ -31,6 +31,7 @@ export const notifyApi: NotifyApi = {
   saveSettings: input => saveNotificationSettings(input).catch(() => fail),
   setLocale: locale => setLocale(locale).catch(() => fail),
   setGender: gender => setGender(gender).catch(() => fail),
+  sendTest: () => sendTestNotification().catch(() => fail),
   async pushKey() {
     const r = await json<{ publicKey: string | null }>('/api/notifications/push/key')
     return r?.publicKey ?? null

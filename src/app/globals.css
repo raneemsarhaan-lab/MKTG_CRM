@@ -3315,3 +3315,17 @@ a.fx-sheet-open:hover { color: var(--sheet-ink); }
 .fx-slicer-items button { content-visibility: auto; contain-intrinsic-size: auto 29px; transition: border-color 120ms ease-out, color 120ms ease-out, filter 120ms ease-out; }
 .fx-slicer-items button:hover { border-color: color-mix(in srgb, var(--inbox-purple, #7C3AED) 45%, transparent); color: var(--sheet-ink); filter: brightness(0.96); }
 .fx-sh-menu[data-pick-list] > [role="none"] { content-visibility: auto; contain-intrinsic-size: auto 34px; }
+
+/* ── Notification settings: "Send a test" (design/notification-test.html) ── */
+.fx-nt-test { border-color: var(--hd-accent, #7C3AED); }
+.fx-nt-test-btn { flex-shrink: 0; height: 38px; padding: 0 16px; border-radius: 10px; border: 0; background: var(--hd-ink); color: var(--hd-panel); font: 600 13.5px inherit; font-family: inherit; cursor: pointer; white-space: nowrap; }
+.fx-nt-test-btn:disabled { opacity: .6; cursor: default; }
+.fx-nt-test-btn:focus-visible { outline: 2px solid var(--hd-accent, #7C3AED); outline-offset: 2px; }
+.fx-nt-test-res { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.fx-nt-test-res li { display: flex; gap: 10px; align-items: flex-start; border-radius: 10px; padding: 9px 12px; font-size: 13.5px; line-height: 1.45; }
+.fx-nt-test-res li i { font-style: normal; font-weight: 700; width: 16px; text-align: center; flex-shrink: 0; }
+.fx-nt-test-res li b { display: block; }
+.fx-nt-test-ok { background: #E9F7EF; color: #14653F; }
+.fx-nt-test-warn { background: #FFF6E0; color: #7A4F00; }
+.fx-nt-test-bad { background: #FEF0EE; color: #A3200F; }
+.fx-nt-test-at { color: var(--hd-muted); font-size: 12.5px; }
