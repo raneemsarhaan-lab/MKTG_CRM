@@ -82,6 +82,7 @@ export const cross = [
   {
     id: 'phone-390',
     viewport: { width: 390, height: 844 },
+    storage: { 'momentum.sheet.phoneView': 'grid' },
     async run(t) {
       const m = await t.page.evaluate(() => ({
         page: document.scrollingElement.scrollWidth, vw: window.innerWidth,

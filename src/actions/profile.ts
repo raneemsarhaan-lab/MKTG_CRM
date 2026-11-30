@@ -1,5 +1,6 @@
 'use server'
 
+import { isPhotoLink } from '@/lib/photo'
 import { revalidatePath } from 'next/cache'
 import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/prisma'
@@ -33,7 +34,8 @@ export async function updateMyProfile(
     if (!name) return { success: false, error: 'Name cannot be empty' }
     data.name = name
   }
-  if (patch.avatar_url !== undefined) data.avatar_url = patch.avatar_url?.trim() || null
+  // A photo link from the page means the photo is unchanged (src/lib/photo.ts).
+  if (patch.avatar_url !== undefined && !isPhotoLink(patch.avatar_url)) data.avatar_url = patch.avatar_url?.trim() || null
 
   if (Object.keys(data).length === 0) return { success: true }
 

@@ -1,5 +1,6 @@
 'use server'
 
+import { isPhotoLink } from '@/lib/photo'
 import { startingSpacesFor } from '@/lib/spaces'
 import { revalidatePath } from 'next/cache'
 import { prisma } from '@/lib/prisma'
@@ -57,7 +58,8 @@ export async function updateMember(
   if (patch.access !== undefined)          data.access          = patch.access
   if (patch.capacity_hrs_wk !== undefined) data.capacity_hrs_wk = patch.capacity_hrs_wk
   if (patch.status !== undefined)          data.status          = patch.status
-  if (patch.avatar_url !== undefined)      data.avatar_url      = patch.avatar_url?.trim() || null
+  // A photo link from the page means the photo is unchanged (src/lib/photo.ts).
+  if (patch.avatar_url !== undefined && !isPhotoLink(patch.avatar_url)) data.avatar_url      = patch.avatar_url?.trim() || null
   if (patch.seniority !== undefined) {
     const known = await prisma.seniorityLevel.findUnique({ where: { key: patch.seniority } })
     if (!known) return { success: false, error: 'No such seniority level' }

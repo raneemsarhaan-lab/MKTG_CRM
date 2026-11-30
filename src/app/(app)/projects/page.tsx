@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { photoUrl } from '@/lib/photo'
 import { prisma } from '@/lib/prisma'
 import { getSessionMember } from '@/lib/authz'
 import { ProjectsView } from '@/components/projects/ProjectsView'
@@ -91,11 +92,11 @@ export default async function ProjectsPage() {
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <ProjectsView
         projects={projects}
-        brands={brands}
+        brands={brands.map(b => ({ ...b, logo_url: photoUrl('brand', b.id, b.logo_url) ?? null }))}
         members={members.map(m => ({
           id: m.id, name: m.name, role: m.role,
           seniority: m.seniority, capacityHrsWk: m.capacity_hrs_wk,
-          avatarUrl: m.avatar_url,
+          avatarUrl: photoUrl('member', m.id, m.avatar_url) ?? null,
         }))}
         settings={settings}
         levels={levels}
