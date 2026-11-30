@@ -9,6 +9,7 @@
  * cells are addressed by (row id, column id), so an insert never moves
  * someone else's edit, and only filled cells are stored.
  */
+import { mayUseFolder, mayUseSheet, mayUseSheets } from '@/lib/sheet-access'
 import { randomUUID } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { Prisma } from '@prisma/client'
@@ -54,9 +55,13 @@ function pattern(p?: string | null): string {
 
 function summary(s: {
   id: string; folder_id: string; kind: string; name: string | null; position: number; tab_color: string | null
-  hidden: boolean; protected_by: string | null; row_count: number; col_count: number
+  hidden: boolean; protected_by: string | null; row_count: number; col_count: number; linked_key?: string | null; brand_id?: string | null
+  linked?: boolean; space_id?: string | null; created_by?: string | null
 }): SheetSummary {
   return {
+    ...(s.kind === 'linked_tasks' ? { linkedKey: s.linked_key ?? null } : {}),
+    ...(s.kind === 'rows' ? { linked: !!s.linked, spaceId: s.space_id ?? null, createdBy: s.created_by ?? null } : {}),
+    ...(s.brand_id ? { brandId: s.brand_id } : {}),
     id: s.id, folderId: s.folder_id, kind: s.kind as SheetKind, name: s.name, position: s.position,
     color: (TAB_COLORS as readonly string[]).includes(s.tab_color ?? '') ? (s.tab_color as TabColor) : null,
     hidden: s.hidden, protectedBy: s.protected_by, rowCount: s.row_count, colCount: s.col_count,
@@ -96,6 +101,8 @@ export async function listFolders(): Promise<{ success: true; folders: FolderSum
   await ensureLinked()
   const [rows, member] = await Promise.all([
     prisma.sheetFolder.findMany({
+      // Spec 021: a brand's own folder lives under its brand, not on the Sheets home.
+      where: { kind: { notIn: ['brand', 'node'] } },
       include: { updater: { select: { name: true } }, _count: { select: { sheets: { where: { hidden: false } } } } },
     }),
     prisma.member.findUnique({ where: { id: m.id }, select: { sheet_pins: true, sheet_pins_set: true } }),
@@ -130,6 +137,86 @@ export async function createFolder(name: string, opts: { sheetPattern?: string }
   })
   touched()
   return { success: true, ...out }
+}
+
+/**
+ * Spec 021 (research R6): a brand's own blank tabs, in one folder per brand,
+ * made on first open with a blank "Sheet 1". Idempotent. Any member may open
+ * it, as with every folder today.
+ */
+export async function ensureBrandSheetFolder(brandId: string): Promise<{ success: true; folderId: string } | Fail> {
+  const m = await me()
+  if (!m) return fail('not_authenticated')
+  const brand = await prisma.brand.findUnique({ where: { id: brandId }, select: { id: true, name: true } })
+  if (!brand) return fail('gone')
+  const existing = await prisma.sheetFolder.findUnique({ where: { brand_id: brandId }, select: { id: true } })
+  if (existing) return { success: true, folderId: existing.id }
+  try {
+    const out = await prisma.$transaction(async tx => {
+      const folder = await tx.sheetFolder.create({ data: { kind: 'brand', brand_id: brandId, name: brand.name, created_by: m.id, updated_by: m.id } })
+      const sheet = await tx.sheet.create({
+        data: { folder_id: folder.id, kind: 'blank', name: nextSheetName([], pattern(undefined)), position: 0, created_by: m.id, updated_by: m.id },
+      })
+      await seedGrid(tx, sheet.id)
+      return folder.id
+    })
+    touched()
+    return { success: true, folderId: out }
+  } catch {
+    // Two first opens at once: the unique brand_id lets one win.
+    const again = await prisma.sheetFolder.findUnique({ where: { brand_id: brandId }, select: { id: true } })
+    return again ? { success: true, folderId: again.id } : fail('generic')
+  }
+}
+
+/**
+ * Spec 021 (T081): the workbook behind a Space's, brand's or My tasks' Sheet tab —
+ * the same tabs, toolbar and formatting as /sheets. Its first tab is the live
+ * Tasks sheet (kind 'linked_tasks', linked_key 'tasks:<node>'); the team can add
+ * blank tabs beside it. 'me' means the caller's own (me:<memberId>).
+ */
+export async function ensureNodeWorkbook(nodeIn: string): Promise<{ success: true; folder: FolderSummary; sheets: SheetSummary[]; linkedKey: string } | Fail> {
+  const m = await me()
+  if (!m) return fail('not_authenticated')
+  const node = nodeIn === 'me' ? `me:${m.id}` : nodeIn
+  const ID = '[0-9a-f-]{36}'
+  if (!new RegExp(`^(space|brand|me):${ID}$`).test(node)) return fail('invalid')
+  const [kind, id] = node.split(':') as ['space' | 'brand' | 'me', string]
+  if (kind === 'me' && id !== m.id) return fail('not_authorized')
+  let name: string | null = null
+  if (kind === 'space') {
+    const space = await prisma.teamSpace.findUnique({ where: { id }, select: { name: true, settings: true } })
+    if (!space) return fail('gone')
+    const lead = m.access === 'admin' || m.access === 'superuser'
+    const open = (space.settings as { visibility?: string } | null)?.visibility === 'everyone'
+    if (!lead && !open && !(await prisma.teamSpaceMember.findFirst({ where: { space_id: id, member_id: m.id } }))) return fail('not_authorized')
+    name = space.name
+  }
+  // The folder: a brand's own (it may already hold blank tabs), or the node's.
+  let folderId: string
+  if (kind === 'brand') {
+    const f = await ensureBrandSheetFolder(id)
+    if (!f.success) return f
+    folderId = f.folderId
+  } else {
+    const key = `node:${node}`
+    const found = await prisma.sheetFolder.findUnique({ where: { linked_key: key }, select: { id: true } })
+    folderId = found?.id ?? (await prisma.sheetFolder.create({ data: { kind: 'node', linked_key: key, name: kind === 'me' ? m.name : name, created_by: m.id, updated_by: m.id } })
+      .catch(async () => prisma.sheetFolder.findUniqueOrThrow({ where: { linked_key: key } }))).id
+  }
+  const linkedKey = `tasks:${node}`
+  if (!(await prisma.sheet.findUnique({ where: { linked_key: linkedKey }, select: { id: true } }))) {
+    await prisma.$transaction(async tx => {
+      await tx.sheet.updateMany({ where: { folder_id: folderId }, data: { position: { increment: 1 } } })
+      await tx.sheet.create({ data: { folder_id: folderId, kind: 'linked_tasks', linked_key: linkedKey, position: 0, created_by: m.id, updated_by: m.id } })
+    }).catch(() => null)
+  }
+  const [f, rows] = await Promise.all([
+    prisma.sheetFolder.findUniqueOrThrow({ where: { id: folderId }, include: { updater: { select: { name: true } }, _count: { select: { sheets: { where: { hidden: false } } } } } }),
+    prisma.sheet.findMany({ where: { folder_id: folderId }, orderBy: { position: 'asc' } }),
+  ])
+  const folder: FolderSummary = { id: f.id, kind: f.kind as FolderSummary['kind'], name: f.name, sheetCount: f._count.sheets, updatedAt: f.updated_at.toISOString(), updatedBy: f.updater?.name ?? null }
+  return { success: true, folder, sheets: rows.map(summary), linkedKey }
 }
 
 export async function renameFolder(id: string, name: string): Promise<{ success: true; name: string } | Fail> {
@@ -176,6 +263,8 @@ export async function setPins(folderIds: string[]): Promise<{ success: true; pin
 export async function listSheets(folderId: string): Promise<{ success: true; sheets: SheetSummary[] } | Fail> {
   const m = await me()
   if (!m) return fail('not_authenticated')
+  // Private workbooks (My tasks, a Space's) only for those who may open them.
+  if (!(await mayUseFolder(folderId, m))) return fail('not_authorized')
   const rows = await prisma.sheet.findMany({ where: { folder_id: folderId }, orderBy: { position: 'asc' } })
   return { success: true, sheets: rows.map(summary) }
 }
@@ -185,11 +274,18 @@ export async function listSheets(folderId: string): Promise<{ success: true; she
  * open sheet, Insert places it before a tab. Named "Sheet N", the lowest N free
  * in the folder.
  */
-export async function createSheet(folderId: string, opts: { before?: string | null; after?: string | null; pattern?: string } = {}): Promise<{ success: true; sheet: SheetSummary } | Fail> {
+export async function createSheet(folderId: string, opts: { before?: string | null; after?: string | null; pattern?: string; spaceId?: string | null; brandId?: string | null } = {}): Promise<{ success: true; sheet: SheetSummary } | Fail> {
   const m = await me()
   if (!m) return fail('not_authenticated')
+  // Private workbooks (My tasks, a Space's) only for those who may open them.
+  if (!(await mayUseFolder(folderId, m))) return fail('not_authorized')
   const folder = await prisma.sheetFolder.findUnique({ where: { id: folderId }, select: { id: true } })
   if (!folder) return fail('gone')
+  // Owner, 30 Nov 2026: "+" on a Space, Space › Brand folder or Brand page makes a real spreadsheet tab, tagged
+  // with that Space and brand: a brand folder's tab shows only there, and its rows' tasks land on that board.
+  const UUID = /^[0-9a-f-]{36}$/i
+  const spaceId = opts.spaceId && UUID.test(opts.spaceId) && (await prisma.teamSpace.findUnique({ where: { id: opts.spaceId }, select: { id: true } })) ? opts.spaceId : null
+  const brandId = opts.brandId && UUID.test(opts.brandId) && (await prisma.brand.findUnique({ where: { id: opts.brandId }, select: { id: true } })) ? opts.brandId : null
   const sheet = await prisma.$transaction(async tx => {
     const tabs = await tx.sheet.findMany({ where: { folder_id: folderId }, orderBy: { position: 'asc' }, select: { id: true, name: true } })
     let at = tabs.length
@@ -197,7 +293,7 @@ export async function createSheet(folderId: string, opts: { before?: string | nu
     else if (opts.after) { const i = tabs.findIndex(t => t.id === opts.after); if (i >= 0) at = i + 1 }
     const name = nextSheetName(tabs.map(t => t.name ?? ''), pattern(opts.pattern))
     const created = await tx.sheet.create({
-      data: { folder_id: folderId, kind: 'blank', name, position: at, created_by: m.id, updated_by: m.id },
+      data: { folder_id: folderId, kind: 'blank', name, position: at, created_by: m.id, updated_by: m.id, space_id: spaceId, brand_id: brandId },
     })
     // Renumber the folder's tabs 0…n in their new order.
     const order = [...tabs.slice(0, at).map(t => t.id), created.id, ...tabs.slice(at).map(t => t.id)]
@@ -214,6 +310,8 @@ export async function createSheet(folderId: string, opts: { before?: string | nu
 export async function loadSheet(id: string): Promise<{ success: true; doc: SheetDoc; sheet: SheetSummary } | Fail> {
   const m = await me()
   if (!m) return fail('not_authenticated')
+  // Private workbooks (My tasks, a Space's) only for those who may open them.
+  if (!(await mayUseSheet(id, m))) return fail('not_authorized')
   const sheet = await prisma.sheet.findUnique({ where: { id } })
   if (!sheet) return fail('gone')
   if (sheet.kind !== 'blank') return fail('linked')
@@ -354,7 +452,7 @@ async function writeViewJson(tx: Tx, sheetId: string, v: ViewWrite) {
   // Spec 019: rows grouped by a task's theme, stage, assignee or type, or by a column.
   if ('groupBy' in v) {
     const g = v.groupBy as { by?: unknown; col?: unknown } | null | undefined
-    if (g && (g.by === 'theme' || g.by === 'stage' || g.by === 'assignee' || g.by === 'type' || g.by === 'none')) next.groupBy = { by: g.by }
+    if (g && (g.by === 'theme' || g.by === 'stage' || g.by === 'assignee' || g.by === 'type' || g.by === 'brand' || g.by === 'none')) next.groupBy = { by: g.by }
     else if (g && g.by === 'col' && typeof g.col === 'string' && /^[0-9a-f-]{36}$/i.test(g.col)) next.groupBy = { by: 'col', col: g.col }
     else delete next.groupBy
   }
@@ -535,11 +633,15 @@ const clampOrNull = (v: number | null | undefined, b: { min: number; max: number
  * positions come back so the client can adopt them.
  */
 export async function applySheetChanges(sheetId: string, changes: SheetChanges): Promise<
-  | { success: true; updatedAt: string; skipped: { rowId?: string; colId?: string; reason: 'gone' }[]; positions?: { rows?: { id: string; position: number }[]; cols?: { id: string; position: number }[] } }
+  | { success: true; updatedAt: string; skipped: { rowId?: string; colId?: string; reason: 'gone' }[]; positions?: { rows?: { id: string; position: number }[]; cols?: { id: string; position: number }[] }
+      /** UT-05: cells someone else had changed since this person saw them — their value, now replaced. */
+      replaced?: { rowId: string; colId: string; theirs: string; by: string | null }[] }
   | Fail
 > {
   const m = await me()
   if (!m) return fail('not_authenticated')
+  // Private workbooks (My tasks, a Space's) only for those who may open them.
+  if (!(await mayUseSheet(sheetId, m))) return fail('not_authorized')
   const cells = changes.cells ?? []
   if (cells.length > MAX_CELLS_PER_CALL) return fail('too_many_cells')
   if (cells.some(c => c.value.length > MAX_CELL)) return fail('too_long')
@@ -586,6 +688,7 @@ export async function applySheetChanges(sheetId: string, changes: SheetChanges):
 
       // Cells: only where the row and column still exist.
       const skipped: { rowId?: string; colId?: string; reason: 'gone' }[] = []
+      const replaced: { rowId: string; colId: string; theirs: string; by: string | null }[] = []
       if (cells.length) {
         const rowIds = [...new Set(cells.map(c => c.rowId))], colIds = [...new Set(cells.map(c => c.colId))]
         const [liveRows, liveCols] = await Promise.all([
@@ -598,6 +701,25 @@ export async function applySheetChanges(sheetId: string, changes: SheetChanges):
         for (const c of cells) {
           if (!rOk.has(c.rowId) || !cOk.has(c.colId)) { skipped.push({ rowId: c.rowId, colId: c.colId, reason: 'gone' }); continue }
           byCell.set(`${c.rowId}|${c.colId}`, c)
+        }
+        // UT-05 (30 Nov 2026): a cell someone else changed after this person saw it is still saved (the latest
+        // edit wins, as before), but the value it replaces is reported back, so nobody's edit is lost unseen.
+        const seen = new Map<string, string>()
+        for (const c of cells) { const k = `${c.rowId}|${c.colId}`; if (typeof c.before === 'string' && !seen.has(k)) seen.set(k, c.before) }
+        if (seen.size) {
+          const keys = [...seen.keys()].filter(k => byCell.has(k)).map(k => k.split('|'))
+          const now = keys.length ? await tx.sheetCell.findMany({
+            where: { sheet_id: sheetId, OR: keys.map(([row_id, col_id]) => ({ row_id, col_id })) },
+            select: { row_id: true, col_id: true, value: true, updated_by: true },
+          }) : []
+          const cur = new Map(now.map(x => [`${x.row_id}|${x.col_id}`, x]))
+          const names = new Map((await tx.member.findMany({ where: { id: { in: [...new Set(now.map(x => x.updated_by).filter((x): x is string => !!x && x !== m.id))] } }, select: { id: true, name: true } })).map(x => [x.id, x.name]))
+          for (const [k, before] of seen) {
+            const c = byCell.get(k); if (!c) continue
+            const x = cur.get(k), theirs = x?.value ?? ''
+            if (theirs === before || theirs === c.value || (x && x.updated_by === m.id)) continue
+            replaced.push({ rowId: c.rowId, colId: c.colId, theirs, by: x?.updated_by ? names.get(x.updated_by) ?? null : null })
+          }
         }
         const put = [...byCell.values()].filter(c => c.value !== '')
         const clear = [...byCell.values()].filter(c => c.value === '')
@@ -694,7 +816,7 @@ export async function applySheetChanges(sheetId: string, changes: SheetChanges):
       const now = new Date()
       await tx.sheet.update({ where: { id: sheetId }, data: { row_count: rowCount, col_count: colCount, updated_at: now, updated_by: m.id } })
       await bumpFolder(tx, sheet.folder_id, m.id)
-      return { success: true as const, updatedAt: now.toISOString(), skipped, ...(positions.rows || positions.cols ? { positions } : {}) }
+      return { success: true as const, updatedAt: now.toISOString(), skipped, ...(positions.rows || positions.cols ? { positions } : {}), ...(replaced.length ? { replaced } : {}) }
     }, { timeout: 30_000 })
   } catch (e) {
     if (e instanceof Refuse) return fail(e.code)
@@ -709,15 +831,22 @@ class Refuse extends Error {
 
 // ─── tab actions: Excel's sheet-tab menu (R9, FR-054–FR-059d) ───────────────
 
-const isLinkedKind = (k: string) => k !== 'blank'
+/** The Board tab (and the old linked sheets): not renamed, deleted, hidden or moved. Added `rows` tabs are. */
+const isLinkedKind = (k: string) => k !== 'blank' && k !== 'rows'
+/** Spec 027 (R7): an added tab is renamed and deleted by its creator, admins and superusers. */
+const mayManageTab = (s: { kind: string; created_by: string | null }, m: { id: string; access: string }) =>
+  s.kind !== 'rows' || s.created_by === m.id || m.access === 'admin' || m.access === 'superuser'
 
 /** Rename (FR-056): blank sheets only; Excel's rules; unique in the folder. */
 export async function renameSheet(id: string, name: string): Promise<{ success: true; name: string } | Fail> {
   const m = await me()
   if (!m) return fail('not_authenticated')
+  // Private workbooks (My tasks, a Space's) only for those who may open them.
+  if (!(await mayUseSheet(id, m))) return fail('not_authorized')
   const sheet = await prisma.sheet.findUnique({ where: { id } })
   if (!sheet) return fail('gone')
   if (isLinkedKind(sheet.kind)) return fail('linked')
+  if (!mayManageTab(sheet, m)) return fail('not_authorized')
   const others = await prisma.sheet.findMany({ where: { folder_id: sheet.folder_id, NOT: { id } }, select: { name: true } })
   const { validateSheetName } = await import('@/lib/sheet-names')
   const v = validateSheetName(name, others.map(o => o.name ?? ''))
@@ -740,14 +869,24 @@ async function renumberFolder(tx: Tx, folderId: string, order?: string[]) {
 export async function deleteSheets(ids: string[]): Promise<{ success: true; deleted: string[] } | Fail> {
   const m = await me()
   if (!m) return fail('not_authenticated')
+  // Private workbooks (My tasks, a Space's) only for those who may open them.
+  if (!(await mayUseSheets(ids, m))) return fail('not_authorized')
   const list = await prisma.sheet.findMany({ where: { id: { in: ids } } })
   if (!list.length) return { success: true, deleted: [] }
   if (list.some(s => isLinkedKind(s.kind))) return fail('linked')
+  if (list.some(s => !mayManageTab(s, m))) return fail('not_authorized')
   if (list.some(s => s.protected_by && s.protected_by !== m.id && !isAdmin(m))) return fail('protected')
   const folderId = list[0].folder_id
   if (list.some(s => s.folder_id !== folderId)) return fail('generic')
   try {
     await prisma.$transaction(async tx => {
+      // An added tab's rows and theme places go with it; their tasks stay (spec 027).
+      const rowsTabs = list.filter(s => s.kind === 'rows').map(s => s.id)
+      if (rowsTabs.length) {
+        await tx.contentRow.updateMany({ where: { sheet_id: { in: rowsTabs } }, data: { parent_id: null } })
+        await tx.contentRow.deleteMany({ where: { sheet_id: { in: rowsTabs } } })
+        await tx.contentSheetTheme.deleteMany({ where: { sheet_id: { in: rowsTabs } } })
+      }
       await tx.sheet.deleteMany({ where: { id: { in: list.map(s => s.id) } } })
       const visible = await tx.sheet.count({ where: { folder_id: folderId, hidden: false } })
       if (!visible) throw new Refuse('last_visible')
@@ -771,12 +910,15 @@ export async function deleteSheets(ids: string[]): Promise<{ success: true; dele
 export async function moveSheets(ids: string[], folderId: string, beforeId: string | null, copy: boolean, opts: { pattern?: string } = {}): Promise<{ success: true; sheets: SheetSummary[] } | Fail> {
   const m = await me()
   if (!m) return fail('not_authenticated')
+  // Private workbooks (My tasks, a Space's) only for those who may open them.
+  if (!((await mayUseSheets(ids, m)) && await mayUseFolder(folderId, m))) return fail('not_authorized')
   const [list, dest] = await Promise.all([
     prisma.sheet.findMany({ where: { id: { in: ids } }, orderBy: { position: 'asc' } }),
     prisma.sheetFolder.findUnique({ where: { id: folderId }, select: { id: true } }),
   ])
   if (!list.length || !dest) return fail('gone')
   if (!copy && list.some(s => isLinkedKind(s.kind) && s.folder_id !== folderId)) return fail('linked')
+  if (list.some(s => s.kind === 'rows') && (copy || list.some(s => s.folder_id !== folderId))) return fail('linked')
   const { uniqueName } = await import('@/lib/sheet-names')
   try {
     const made = await prisma.$transaction(async tx => {
@@ -842,6 +984,8 @@ export async function moveSheets(ids: string[], folderId: string, beforeId: stri
 export async function colorSheets(ids: string[], color: TabColor | null): Promise<{ success: true } | Fail> {
   const m = await me()
   if (!m) return fail('not_authenticated')
+  // Private workbooks (My tasks, a Space's) only for those who may open them.
+  if (!(await mayUseSheets(ids, m))) return fail('not_authorized')
   if (color !== null && !(TAB_COLORS as readonly string[]).includes(color)) return fail('generic')
   await prisma.sheet.updateMany({ where: { id: { in: ids } }, data: { tab_color: color, updated_by: m.id } })
   touched()
@@ -852,6 +996,8 @@ export async function colorSheets(ids: string[], color: TabColor | null): Promis
 export async function protectSheet(id: string, on: boolean): Promise<{ success: true; protectedBy: string | null } | Fail> {
   const m = await me()
   if (!m) return fail('not_authenticated')
+  // Private workbooks (My tasks, a Space's) only for those who may open them.
+  if (!(await mayUseSheet(id, m))) return fail('not_authorized')
   const s = await prisma.sheet.findUnique({ where: { id } })
   if (!s) return fail('gone')
   if (isLinkedKind(s.kind)) return fail('linked')
@@ -867,6 +1013,8 @@ export async function protectSheet(id: string, on: boolean): Promise<{ success: 
 export async function hideSheets(ids: string[], hidden: boolean): Promise<{ success: true } | Fail> {
   const m = await me()
   if (!m) return fail('not_authenticated')
+  // Private workbooks (My tasks, a Space's) only for those who may open them.
+  if (!(await mayUseSheets(ids, m))) return fail('not_authorized')
   const list = await prisma.sheet.findMany({ where: { id: { in: ids } } })
   if (!list.length) return fail('gone')
   if (hidden && list.some(s => isLinkedKind(s.kind))) return fail('linked')
@@ -890,6 +1038,8 @@ export async function hideSheets(ids: string[], hidden: boolean): Promise<{ succ
 export async function reorderSheets(folderId: string, ids: string[]): Promise<{ success: true } | Fail> {
   const m = await me()
   if (!m) return fail('not_authenticated')
+  // Private workbooks (My tasks, a Space's) only for those who may open them.
+  if (!(await mayUseFolder(folderId, m))) return fail('not_authorized')
   const tabs = await prisma.sheet.findMany({ where: { folder_id: folderId }, select: { id: true } })
   const have = new Set(tabs.map(t => t.id))
   const order = [...ids.filter(id => have.has(id)), ...tabs.map(t => t.id).filter(id => !ids.includes(id))]
@@ -929,11 +1079,13 @@ export async function setLinkedRowHeights(kind: 'linked_content' | 'linked_video
  * FR-070–FR-075): keyed by task id and column key, so they follow the task.
  */
 /** A linked sheet by id, or by its key ('linked_content', 'linked_video'), as the board's grids know it. */
-const linkedWhere = (idOrKey: string) => (idOrKey === 'linked_content' || idOrKey === 'linked_video' ? { linked_key: idOrKey } : { id: idOrKey })
+const linkedWhere = (idOrKey: string) => (idOrKey === 'linked_content' || idOrKey === 'linked_video' || idOrKey.startsWith('tasks:') ? { linked_key: idOrKey } : { id: idOrKey })
 
 export async function loadLinkedSheetExtras(sheetId: string): Promise<{ success: true; extras: SheetExtras; sheetId: string } | Fail> {
   const m = await me()
   if (!m) return fail('not_authenticated')
+  // Private workbooks (My tasks, a Space's) only for those who may open them.
+  if (!(await mayUseSheet(sheetId, m))) return fail('not_authorized')
   const sheet = await prisma.sheet.findUnique({ where: linkedWhere(sheetId), select: { id: true, kind: true } })
   if (!sheet) return fail('gone')
   if (!isLinkedKind(sheet.kind)) return fail('not_linked')
@@ -949,6 +1101,8 @@ export async function loadLinkedSheetExtras(sheetId: string): Promise<{ success:
 export async function applyLinkedFormats(sheetId: string, changes: { formats?: FormatWrite[]; merges?: unknown; rules?: SheetChanges['rules']; view?: Pick<ViewWrite, 'filter' | 'sort' | 'filterArea' | 'groupBy' | 'words' | 'show' | 'colFields'>; tables?: unknown }): Promise<{ success: true; updatedAt: string } | Fail> {
   const m = await me()
   if (!m) return fail('not_authenticated')
+  // Private workbooks (My tasks, a Space's) only for those who may open them.
+  if (!(await mayUseSheet(sheetId, m))) return fail('not_authorized')
   if (changes.merges || changes.tables) return fail('linked')
   const formats = changes.formats ?? []
   if (formats.length > MAX_FORMATS_PER_CALL) return fail('too_many_formats')

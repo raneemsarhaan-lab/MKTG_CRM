@@ -3,7 +3,6 @@ import { redirect } from 'next/navigation'
 import { getLocale, getTranslations } from 'next-intl/server'
 import { getSessionMember } from '@/lib/authz'
 import { GreetingHeader } from '@/components/myboard/GreetingHeader'
-import { PushOffer } from '@/components/notifications/PushOffer'
 import { loadHome, type HomeTask } from '@/lib/home'
 import { DEFAULT_TZ, teamClock, teamDay } from '@/lib/notify/days'
 import { avatarColor, initials } from '@/lib/utils'
@@ -38,7 +37,6 @@ export default async function HomePage() {
 
   return (
     <div className="fx-myboard fx-home" style={{ padding: '28px 44px 44px' }}>
-      <PushOffer variant="home" />
       <GreetingHeader firstName={member.name.split(' ')[0]} today={today} hour={teamClock(now, tz).h} home />
 
       <div className="fx-home-grid">

@@ -17,7 +17,7 @@ export interface SheetsApi {
   listSheets(folderId: string): Promise<Ok<{ sheets: SheetSummary[] }>>
   createSheet(folderId: string, opts?: { before?: string | null; after?: string | null; pattern?: string }): Promise<Ok<{ sheet: SheetSummary }>>
   loadSheet(id: string): Promise<Ok<{ doc: SheetDoc; sheet: SheetSummary }>>
-  applySheetChanges(id: string, changes: SheetChanges): Promise<Ok<{ updatedAt: string; skipped: { rowId?: string; colId?: string; reason: string }[]; positions?: { rows?: { id: string; position: number }[]; cols?: { id: string; position: number }[] } }>>
+  applySheetChanges(id: string, changes: SheetChanges): Promise<Ok<{ updatedAt: string; skipped: { rowId?: string; colId?: string; reason: string }[]; positions?: { rows?: { id: string; position: number }[]; cols?: { id: string; position: number }[] }; replaced?: { rowId: string; colId: string; theirs: string; by: string | null }[] }>>
   renameSheet(id: string, name: string): Promise<Ok<{ name: string }>>
   deleteSheets(ids: string[]): Promise<Ok<{ deleted: string[] }>>
   moveSheets(ids: string[], folderId: string, beforeId: string | null, copy: boolean, opts?: { pattern?: string }): Promise<Ok<{ sheets: SheetSummary[] }>>

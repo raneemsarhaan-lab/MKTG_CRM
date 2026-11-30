@@ -1,8 +1,17 @@
 'use client'
 
+import { Fragment } from 'react'
 import { useDroppable } from '@dnd-kit/core'
+import { useBrandGroup } from '@/components/spaces/brandGroup'
 import { useLocale } from 'next-intl'
-import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { SortableContext, type SortingStrategy } from '@dnd-kit/sortable'
+
+/**
+ * Cards keep the board's sort (due date by default): dragging one only moves
+ * it to another stage, never reorders it within a column, so cards don't
+ * shuffle out of the way while it is carried.
+ */
+const keepOrder: SortingStrategy = () => null
 import type { Task, Member, SLAConfig, StageMeta, StageId } from '@/types/index'
 import { PIPE, PIPE_ACCENT, PIPE_ACCENT_INK } from '@/lib/pipeline-tokens'
 import { TaskCard } from './TaskCard'
@@ -32,17 +41,23 @@ interface KanbanColumnProps {
   highlight?: boolean
   onSelectTask: (id: string) => void
   onAddTask?: () => void
+  /** Spec 024 (§3): the Space's own text for the add button. */
+  addLabel?: string
   selectedIds?: Set<string>
   selecting?: boolean
   onToggleSelect?: (id: string, shiftKey: boolean) => void
   onSelectAll?: (stageId: StageId, on: boolean) => void
+  /** Spec 021 (US5): a simple-status column, drawn dashed after the pipeline. */
+  dashed?: boolean
+  /** Spec 022 (US4): a Space stage column — its own drop id and name, the original stage underneath. */
+  spaceStage?: { id: string; name: string; named?: boolean }
 }
 
 export function KanbanColumn({
-  stage, tasks, currentUser, members, slaConfig, today, highlight, onSelectTask, onAddTask,
-  selectedIds, selecting, onToggleSelect, onSelectAll,
+  stage, tasks, currentUser, members, slaConfig, today, highlight, onSelectTask, onAddTask, addLabel,
+  selectedIds, selecting, onToggleSelect, onSelectAll, dashed = false, spaceStage,
 }: KanbanColumnProps) {
-  const { setNodeRef, isOver } = useDroppable({ id: stage.id })
+  const { setNodeRef, isOver } = useDroppable({ id: spaceStage ? `ss:${spaceStage.id}` : stage.id })
   const active = isOver || Boolean(highlight)
   const accent = PIPE_ACCENT[stage.id] ?? PIPE.purpleStroke
   const ink = PIPE_ACCENT_INK[stage.id] ?? PIPE.ink
@@ -51,6 +66,10 @@ export function KanbanColumn({
   const arabic = useLocale() === 'ar'
 
   const allSelected = tasks.length > 0 && tasks.every(t => selectedIds?.has(t.id))
+  // Spec 025: "Group by brand" — the column's cards under their brand's name, the sort kept inside each.
+  const byBrand = useBrandGroup()
+  const brandKey = (t: { brand?: { name?: string } | null }) => t.brand?.name ?? '\uffff'
+  const shownTasks = byBrand ? [...tasks].sort((a, b) => brandKey(a).localeCompare(brandKey(b))) : tasks
 
   const stageOwner = stage.owner_role
     ? members.find(m => m.role === stage.owner_role) ?? null
@@ -61,15 +80,18 @@ export function KanbanColumn({
     // holding one card would otherwise offer a 100px-tall place to aim at.
     <div
       role="region"
-      aria-label={`${stage.label_en} column`}
+      aria-label={`${spaceStage?.name ?? stage.label_en} column`}
       ref={setNodeRef}
+      data-space-stage={spaceStage?.id}
+      data-simple-column={dashed ? stage.id : undefined}
       style={{
         // One neutral grey for every column: the header alone carries the
         // stage colour, and the white cards still stand off the panel.
-        background: '#FAFAFC',
+        // Boards UI (user, 25 Nov 2026): each column carries a light tint of its stage colour.
+        background: dashed ? 'transparent' : `color-mix(in srgb, ${accent} 7%, #FFFFFF)`,
         // No outline at rest; the stage colour draws it while a card is dragged
         // over. Transparent, not none, so the column doesn't shift by a pixel.
-        border: `1px solid ${active ? accent : 'transparent'}`,
+        border: dashed ? `1.5px dashed ${active ? accent : PIPE.border}` : `1px solid ${active ? accent : 'transparent'}`,
         borderRadius: 14,
         overflow: 'hidden',
         boxShadow: active ? `0 0 0 3px ${accent}22` : 'none',
@@ -79,67 +101,60 @@ export function KanbanColumn({
         minWidth: 0,
       }}
     >
-      {/* The header: the stage's colour as a light wash, a dot in the colour
-          itself, and the titles in ink. The count and the select box carry
-          the colour too, in its darker shade where it has to be read. */}
-      <div style={{ padding: '12px 10px 10px', flexShrink: 0, background: `${accent}24`, marginBottom: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, minWidth: 0 }}>
-            {/* Level with the first line when a long title wraps. */}
-            <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: '50%', background: accent, flexShrink: 0, marginTop: 5 }} />
-            <div style={{
-              // 15px keeps "READY FOR DESIGN" on one line beside the select box
-              // and a two-digit count in 244px, with the tracking eased to suit.
-              // A longer name (the Arabic for C-Check) wraps rather than being
-              // cut off.
-              fontSize: 15, lineHeight: 1.25, fontWeight: 800, letterSpacing: arabic ? 0 : '0.01em',
-              color: PIPE.ink, textTransform: 'uppercase', overflowWrap: 'break-word', minWidth: 0,
-            }}>
-              {arabic ? stage.label_ar : stage.label_en}
-            </div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-            {onSelectAll && tasks.length > 0 && (
-              <button
-                type="button"
-                onClick={() => onSelectAll(stage.id as StageId, !allSelected)}
-                title={allSelected ? `Deselect all in ${stage.label_en}` : `Select all in ${stage.label_en}`}
-                // One name for both states; aria-pressed says which it is in.
-                aria-label={`Select all in ${stage.label_en}`}
-                aria-pressed={allSelected}
-                className="fx-focus"
-                style={{
-                  width: 18, height: 18, borderRadius: 5, cursor: 'pointer',
-                  border: `1.5px solid ${ink}`,
-                  background: allSelected ? ink : '#FFFFFF',
-                  color: '#FFFFFF', fontSize: 11, fontWeight: 900, lineHeight: '15px',
-                  padding: 0, fontFamily: 'inherit',
-                }}
-              >
-                <span aria-hidden="true">{allSelected ? '✓' : ''}</span>
-              </button>
-            )}
-            <div style={{
-              minWidth: 22, height: 22, borderRadius: 6, background: '#FFFFFF',
-              border: `1.5px solid ${accent}`, boxSizing: 'border-box',
-              fontSize: 11.5, fontWeight: 700, color: ink,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              padding: '0 5px',
-            }}>
-              {tasks.length}
-            </div>
-          </div>
+      {/* Boards UI (user, 25 Nov 2026): the header is a small pill in the stage's colour with a status icon
+          and the stage's name, and the count beside it in the same colour (no boxed count). */}
+      <div data-column-head="" style={{ padding: '12px 10px 10px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+          <span data-stage-pill="" style={{
+            display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, maxWidth: '100%',
+            padding: '4px 10px 4px 8px', borderRadius: 999, background: `color-mix(in srgb, ${accent} 20%, #FFFFFF)`, color: ink,
+            fontSize: 11.5, lineHeight: 1.25, fontWeight: 800, letterSpacing: arabic ? 0 : '0.03em', textTransform: 'uppercase',
+          }}>
+            <StageIcon stageId={stage.id} color={ink} />
+            {/* A Space's own name for the stage (spec 022), else the stage's name in the reader's language. */}
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                  title={spaceStage?.named ? (arabic ? stage.label_ar : stage.label_en) : undefined}>
+              {spaceStage?.name ?? (arabic ? stage.label_ar : stage.label_en)}
+            </span>
+          </span>
+          <span data-column-count={tasks.length} style={{ fontSize: 12.5, fontWeight: 700, color: ink, flexShrink: 0 }}>{tasks.length}</span>
         </div>
+        {onSelectAll && tasks.length > 0 && (
+          <button
+            type="button"
+            onClick={() => onSelectAll(stage.id as StageId, !allSelected)}
+            title={allSelected ? `Deselect all in ${stage.label_en}` : `Select all in ${stage.label_en}`}
+            // One name for both states; aria-pressed says which it is in.
+            aria-label={`Select all in ${stage.label_en}`}
+            aria-pressed={allSelected}
+            className="fx-focus"
+            style={{
+              width: 18, height: 18, borderRadius: 5, cursor: 'pointer', flexShrink: 0,
+              border: `1.5px solid ${ink}`,
+              background: allSelected ? ink : '#FFFFFF',
+              color: '#FFFFFF', fontSize: 11, fontWeight: 900, lineHeight: '15px',
+              padding: 0, fontFamily: 'inherit',
+            }}
+          >
+            <span aria-hidden="true">{allSelected ? '✓' : ''}</span>
+          </button>
+        )}
       </div>
 
       <div style={{
         padding: '0 6px 10px', display: 'flex', flexDirection: 'column', gap: 10,
         flex: 1, minHeight: 96, overflowY: 'auto',
       }}>
-        <SortableContext items={tasks.map(t => t.id)} strategy={verticalListSortingStrategy}>
-          {tasks.map(task => (
+        <SortableContext items={shownTasks.map(t => t.id)} strategy={keepOrder}>
+          {shownTasks.map((task, i) => (
+            <Fragment key={task.id}>
+            {byBrand && (i === 0 || brandKey(shownTasks[i - 1]) !== brandKey(task)) && (
+              <div data-brand-group={task.brand?.name ?? ''} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 4px 0', fontSize: 11.5, fontWeight: 700, color: PIPE.textMuted }}>
+                <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: task.brand?.color ?? PIPE.textFaint }} />
+                {task.brand?.name ?? '—'}
+              </div>
+            )}
             <TaskCard
-              key={task.id}
               task={task}
               currentStageOwner={stageOwner}
               currentUser={currentUser}
@@ -150,6 +165,7 @@ export function KanbanColumn({
               selecting={selecting}
               onToggleSelect={onToggleSelect}
             />
+            </Fragment>
           ))}
         </SortableContext>
 
@@ -161,20 +177,35 @@ export function KanbanColumn({
             style={{
               // The same 10px above the label as before, split between margin
               // and padding so the hover tint has a little room round the text.
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
-              marginTop: 6, padding: '4px 0', borderRadius: 8,
-              fontSize: 12.5, fontWeight: 700, color: PIPE.purple,
+              display: 'flex', alignItems: 'center', gap: 7,
+              marginTop: 'auto', padding: '6px 6px', borderRadius: 8,
+              fontSize: 12.5, fontWeight: 700, color: ink,
               background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit',
             }}
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={PIPE.purple}
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={ink}
                  strokeWidth="2.6" aria-hidden="true">
               <path d="M12 5v14M5 12h14" strokeLinecap="round" />
             </svg>
-            Add task
+            {addLabel ?? 'Add task'}
           </button>
         )}
       </div>
     </div>
+  )
+}
+
+/** The stage's status icon in its pill: an empty circle to start, a part-filled one in progress, a tick when done. */
+function StageIcon({ stageId, color }: { stageId: string; color: string }) {
+  const done = stageId === 'publish' || stageId === 'scheduled' || stageId === 'ready-publish'
+  const start = stageId === 'todo'
+  return (
+    <svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" style={{ flexShrink: 0 }}>
+      {done
+        ? <><circle cx="8" cy="8" r="7" fill={color} /><path d="m4.8 8.2 2.2 2.2 4.2-4.6" fill="none" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></>
+        : start
+          ? <circle cx="8" cy="8" r="6.2" fill="none" stroke={color} strokeWidth="1.8" strokeDasharray="2.4 1.9" />
+          : <><circle cx="8" cy="8" r="6.2" fill="none" stroke={color} strokeWidth="1.8" /><path d="M8 4.2a3.8 3.8 0 0 1 0 7.6z" fill={color} /></>}
+    </svg>
   )
 }

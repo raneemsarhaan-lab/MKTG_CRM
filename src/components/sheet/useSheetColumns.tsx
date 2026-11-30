@@ -15,14 +15,16 @@
  * A sheet passes its built-in default names and plugs the returned pieces
  * into its grid model, toolbar and popups.
  */
+import { TypePill, useTypeLook } from '@/components/types/TypePill'
 import { useCallback, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import type { ColumnKind, Member, SheetId, Task } from '@/types/index'
 import {
-  MAX_CUSTOM_COLUMNS, SHEET_SETS, applyLayout, builtInOf, checkName, defaultShownIn, formatValue, isCustomKey, normName, sheetLocale, type LaidColumn, type PasteValueColumn,
+  MAX_CUSTOM_COLUMNS, setsFor, applyLayout, applyPersonal, builtInOf, checkName, defaultShownIn, formatValue, isCustomKey, isFieldKey, normName, sheetLocale, type FieldColumn, type LaidColumn, type PasteValueColumn, type PersonalLayout,
 } from '@/lib/sheet-columns'
 import { contentTypeColor } from '@/lib/tokens'
 import { siteName } from '@/lib/content-plan'
+import { LinkTaskPicker, type TaskLinkCtx } from './LinkTaskPicker'
 import { SheetMenu, SheetPopover, type MenuItem } from './SheetMenu'
 import { SheetCombo, type ComboItem } from './SheetCombo'
 import { ColumnEditor } from './ColumnEditor'
@@ -34,10 +36,11 @@ import type { ColumnsBundle } from './types'
 type Popup =
   | { kind: 'menu'; anchor: HTMLElement; label: string; items: MenuItem[] }
   | { kind: 'rename'; anchor: HTMLElement; col: LaidColumn }
-  | { kind: 'editor'; anchor: HTMLElement; col?: LaidColumn; rel?: 'before' | 'after'; at?: string }
+  | { kind: 'editor'; anchor: HTMLElement; col?: LaidColumn; rel?: 'before' | 'after'; at?: string; preset?: ColumnKind }
   | { kind: 'panel'; anchor: HTMLElement }
   | { kind: 'delete'; anchor: HTMLElement; col: LaidColumn }
   | { kind: 'link'; anchor: HTMLElement; col: LaidColumn; task: Task; rowKey: string }
+  | { kind: 'task'; anchor: HTMLElement; col: LaidColumn; task: Task; rowKey: string; typed: string }
   | { kind: 'combo'; anchor: HTMLElement; label: string; items: ComboItem[]; current: string | null; clear?: boolean
       add?: { label(text: string): string; hint: string; allowed: boolean; deniedHint: string }
       onPick(key: string): void; onAdd?(text: string): void }
@@ -56,21 +59,51 @@ export interface UseSheetColumns {
   onNote(cellKey: string, note: string | null): void
   /** More items for a column's menu (the Video sheet's "Link to a board field…"). */
   extraMenu?(key: string, anchor: HTMLElement): MenuItem[]
+  /** Spec 021: what Task link fields pick from and create in. */
+  taskLinks?: TaskLinkCtx
+  /** Spec 023: "Make it a task field" on a team column (admins and superusers; rows are tasks). */
+  makeField?: { label: string; run(key: string): void }
+  /** Spec 026 (§6): the field library as columns of a sheet of rows — shown, hidden, moved and renamed like the others. */
+  fields?: (FieldColumn & { name: string })[]
+  /** Spec 024 (§5): the Space's default sheet columns (built-in keys); empty = all of them. */
+  defaultShown?: string[]
+  /**
+   * Fields (25 Nov 2026): each person's own columns in this view. Hide, show, move and resize change
+   * only their view; in 'default' mode (admins) they change the Space's default for everyone.
+   */
+  personal?: { viewKey: string; layout: PersonalLayout | null; mode: 'me' | 'default'; save(layout: PersonalLayout | null): Promise<{ success: boolean; error?: string }> }
 }
 
-export function useSheetColumns(o: UseSheetColumns) {
+export function useSheetColumns(given: UseSheetColumns) {
+  const typeLook = useTypeLook()
+  const fieldNames = useMemo(() => new Map((given.fields ?? []).map(f => [f.key, f.name])), [given.fields])
+  const o: UseSheetColumns = {
+    ...given,
+    taskLinks: given.taskLinks ?? given.bundle.taskLinks,
+    // A task field's default name is its name in the library.
+    defaultName: key => fieldNames.get(key) ?? given.defaultName(key),
+  }
   const t = useTranslations('sheet.columns')
   const locale = useLocale()
   const { sheet, set, bundle, me } = o
   const api = bundle.api
 
-  const laid = useMemo(() => applyLayout(sheet, bundle.records, set), [sheet, bundle.records, set])
+  // A field's record outlives the field (retired, or a sheet that has no field library): only fields at hand are laid.
+  const base = useMemo(() => applyLayout(sheet, bundle.records, set, given.fields, given.defaultShown).filter(c => !isFieldKey(c.key) || fieldNames.has(c.key)),
+    [sheet, bundle.records, set, given.fields, given.defaultShown, fieldNames])
+  // Fields (25 Nov 2026): this person's own view, saved per view; optimistic here.
+  const pv = given.personal
+  const [mine, setMine] = useState<{ key: string; layout: PersonalLayout | null } | null>(null)
+  const myLayout = pv ? (mine && mine.key === pv.viewKey ? mine.layout : pv.layout) : null
+  const personalMode = !!pv && pv.mode === 'me'
+  const laid = useMemo(() => (pv && pv.mode === 'me' ? applyPersonal(base, myLayout) : base), [base, pv, myLayout])
   const shown = useMemo(() => laid.filter(c => c.shown), [laid])
   const byKey = useMemo(() => new Map(laid.map(c => [c.key, c])), [laid])
-  const nameOf = useCallback((key: string) => byKey.get(key)?.name ?? (isCustomKey(key) ? '' : o.defaultName(key)), [byKey, o])
+  const nameOf = useCallback((key: string) => byKey.get(key)?.name ?? (isCustomKey(key) ? '' : fieldNames.get(key) ?? given.defaultName(key)), [byKey, fieldNames, given])
   const valuesOf = (key: string) => bundle.values[key.slice(2)] ?? {}
   const valueOf = (task: Task, key: string) => bundle.values[key.slice(2)]?.[task.id] ?? ''
-  const ctxFor = (c: LaidColumn) => ({ members: o.members, options: c.options })
+  const ctxFor = (c: LaidColumn) => ({ members: o.members, options: c.options, tasks: o.taskLinks?.tasks })
+  const taskName = (id: string) => o.taskLinks?.tasks.find(x => x.id === id)?.name ?? null
 
   // ── popups ──────────────────────────────────────────────────────────────
   const [popup, setPopup] = useState<Popup | null>(null)
@@ -115,6 +148,32 @@ export function useSheetColumns(o: UseSheetColumns) {
     if (!r.success) o.say(err(r.error)); else if (ok) o.say(ok)
     return r.success
   }
+  /** Fields (25 Nov 2026): in a person's own view, hide, show, move and resize change only their layout. */
+  function saveMine(next: PersonalLayout | null) {
+    if (!pv) return Promise.resolve({ success: true })
+    setMine({ key: pv.viewKey, layout: next })
+    return pv.save(next)
+  }
+  const current = (): PersonalLayout => ({ cols: laid.filter(c => c.shown).map(c => c.key), widths: myLayout?.widths ?? {}, known: laid.map(c => c.key) })
+  function doShown(key: string, on: boolean) {
+    if (!personalMode) return api.setShown(sheet, key, set, on)
+    const cur = current()
+    const cols = on ? (cur.cols.includes(key) ? cur.cols : [...cur.cols, key]) : cur.cols.filter(k => k !== key)
+    return saveMine({ ...cur, cols })
+  }
+  function doMove(key: string, before: string | null) {
+    if (!personalMode) return api.move(sheet, key, before)
+    const cur = current()
+    const cols = cur.cols.filter(k => k !== key)
+    const i = before ? cols.indexOf(before) : -1
+    if (i >= 0) cols.splice(i, 0, key); else if (laid.find(c => c.key === key)?.shown) cols.push(key)
+    return saveMine({ ...cur, cols })
+  }
+  function doResize(key: string, width: number) {
+    if (!personalMode) return api.resize(sheet, key, width)
+    const cur = current()
+    return saveMine({ ...cur, widths: { ...(cur.widths ?? {}), [key]: width } })
+  }
   function moveBy(key: string, d: -1 | 1) {
     const vis = shown.map(c => c.key)
     const i = vis.indexOf(key)
@@ -122,7 +181,7 @@ export function useSheetColumns(o: UseSheetColumns) {
     if (!target || target === 'title') return
     // Before the one to the left; or before the one after the next to the right.
     const before = d < 0 ? target : vis[i + 2] ?? null
-    void run(api.move(sheet, key, before), t('movedCol', { name: nameOf(key) }))
+    void run(doMove(key, before), t('movedCol', { name: nameOf(key) }))
   }
 
   function columnMenu(key: string, anchor: HTMLElement) {
@@ -143,13 +202,16 @@ export function useSheetColumns(o: UseSheetColumns) {
       if (i > 1) items.push({ key: 'left', group: '  ', text: t('moveLeft'), label: t('moveLeft'), onSelect: pick(() => moveBy(key, -1)) })
       if (i < vis.length - 1) items.push({ key: 'right', group: '  ', text: t('moveRight'), label: t('moveRight'), onSelect: pick(() => moveBy(key, 1)) })
       items.push({ key: 'hide', group: '  ', text: t('hide'), label: t('hide'), hint: sheet === 'video' ? t('hideIn', { set: setName(set) }) : undefined,
-        onSelect: pick(() => void run(api.setShown(sheet, key, set, false), t('hidden', { name: nameOf(key) }))) })
+        onSelect: pick(() => void run(doShown(key, false), t('hidden', { name: nameOf(key) }))) })
     }
     items.push(...(o.extraMenu?.(key, anchor) ?? []).map(it => ({ ...it, onSelect: () => { close(false); it.onSelect() } })))
     if (c.kind) {
       items.push({ key: 'edit', group: '   ', text: t('edit'), label: t('edit'), onSelect: () => setPopup({ kind: 'editor', anchor, col: c }) })
+      // Spec 023 (D5): a team column becomes a task field, keeping its values (admins, superusers).
+      if (o.makeField && c.kind !== 'task') items.push({ key: 'make-field', group: '   ', text: o.makeField.label, label: <span data-make-field="">{o.makeField.label}</span>, onSelect: pick(() => o.makeField!.run(key)) })
       items.push({ key: 'delete', group: '   ', text: t('delete'), label: t('delete'), tone: 'danger', onSelect: () => setPopup({ kind: 'delete', anchor, col: c }) })
-    } else if (!title) {
+    } else if (!title && !personalMode) {
+      // Taking a built-in column off the sheet for everyone is the Space default (admins); in your own view, Hide.
       items.push({ key: 'delete', group: '   ', text: t('delete'), label: t('delete'), tone: 'danger', onSelect: () => void removeBuiltIn(key) })
     }
     setPopup({ kind: 'menu', anchor, label: t('menuFor', { name: nameOf(key) || o.defaultName(key) }), items })
@@ -165,7 +227,7 @@ export function useSheetColumns(o: UseSheetColumns) {
     if (!c || key === 'title') return
     close(false)
     const was = c.record && !c.record.shownDefault ? c.record.shownIn : defaultShownIn(sheet, key)
-    for (const s of SHEET_SETS[sheet]) {
+    for (const s of setsFor(sheet)) {
       const r = await api.setShown(sheet, key, s, false)
       if (!r.success) { o.say(err(r.error)); return }
     }
@@ -192,8 +254,8 @@ export function useSheetColumns(o: UseSheetColumns) {
       // Spec 013 R8 (FR-060): team columns are open to every member on a live task.
       return !!c && ['text', 'number', 'date'].includes(c.kind ?? '') && !gone(task)
     },
-    isMenu: (key: string) => ['link', 'person', 'choice'].includes(byKey.get(key)?.kind ?? ''),
-    textValue: (task: Task, key: string) => valueOf(task, key),
+    isMenu: (key: string) => ['link', 'person', 'choice', 'task'].includes(byKey.get(key)?.kind ?? ''),
+    textValue: (task: Task, key: string) => (byKey.get(key)?.kind === 'task' ? taskName(valueOf(task, key)) ?? '' : valueOf(task, key)),
     cellClass: (key: string) => (byKey.get(key)?.kind === 'number' ? 'fx-sheet-num' : ''),
     readOnlyNote: (task: Task, key: string) => (gone(task) ? t('err.archived') : null),
     render: (task: Task, key: string): ReactNode => {
@@ -210,6 +272,7 @@ export function useSheetColumns(o: UseSheetColumns) {
         case 'date': return <span className="fx-sheet-ellipsis">{formatValue('date', v, { lang: locale })}</span>
         case 'link': return <a className="fx-sheet-link fx-sheet-ellipsis" href={v} target="_blank" rel="noopener noreferrer" tabIndex={-1} onClick={e => e.stopPropagation()}>{siteName(v) || v}</a>
         case 'person': return <PersonChip member={o.members.find(m => m.id === v)} />
+        case 'task': return taskChip(task, c, v)
         case 'choice': {
           const op = c.options.find(x => x.id === v)
           return op ? <span className="fx-sheet-pill" style={{ background: op.color }}>{op.name}</span> : null
@@ -233,6 +296,7 @@ export function useSheetColumns(o: UseSheetColumns) {
       const note = custom.readOnlyNote(task, key)
       if (note) { o.onNote(`${rowKey}|${key}`, note); return }
       if (c.kind === 'link') { setPopup({ kind: 'link', anchor, col: c, task, rowKey }); return }
+      if (c.kind === 'task') { setPopup({ kind: 'task', anchor, col: c, task, rowKey, typed: '' }); return }
       if (c.kind === 'person') {
         const cur = valueOf(task, key)
         const items: MenuItem[] = [
@@ -262,6 +326,7 @@ export function useSheetColumns(o: UseSheetColumns) {
     clear: async (task: Task, key: string, rowKey: string, onCleared?: (before: string) => void) => {
       const note = custom.readOnlyNote(task, key)
       if (note) { o.onNote(`${rowKey}|${key}`, note); return }
+      if (byKey.get(key)?.kind === 'task') { unlink(task, key, rowKey); return }
       const before = valueOf(task, key)
       if (!before) return
       const r = await api.setValue(key.slice(2), task.id, '')
@@ -272,6 +337,14 @@ export function useSheetColumns(o: UseSheetColumns) {
     /** A letter typed on a Choice cell opens its type-ahead with that letter. */
     typeAhead: (task: Task, key: string, ch: string, anchor: HTMLElement, rowKey: string) => {
       const c = byKey.get(key)
+      // Spec 021: typing in a Task link cell opens Link task, already searching for it.
+      if (c?.kind === 'task') {
+        const note = custom.readOnlyNote(task, key)
+        if (note) { o.onNote(`${rowKey}|${key}`, note); return true }
+        if (popupRef.current?.kind === 'task') return true
+        setPopup({ kind: 'task', anchor, col: c, task, rowKey, typed: ch })
+        return true
+      }
       if (c?.kind !== 'choice') return false
       if (popupRef.current?.kind === 'combo') { typed.current += ch; return true }
       const note = custom.readOnlyNote(task, key)
@@ -280,6 +353,40 @@ export function useSheetColumns(o: UseSheetColumns) {
       choiceCombo(task, c, anchor, rowKey)
       return true
     },
+  }
+
+  /** × Unlink: removed at once, with Undo. The linked task itself is untouched. */
+  function unlink(task: Task, key: string, rowKey: string) {
+    const prev = valueOf(task, key)
+    if (!prev) return
+    const name = taskName(prev) ?? t('taskLink.missing')
+    void custom.set(task, key, '', rowKey)
+    o.say(t('taskLink.unlinked', { name }), () => void custom.set(task, key, prev, rowKey))
+  }
+
+  /** A linked task: its name (opens it), ⇄ Change and × Unlink (approved 2026-11-22). */
+  function taskChip(task: Task, c: LaidColumn, id: string): ReactNode {
+    const name = taskName(id)
+    const cellOf = (el: HTMLElement) => (el.closest('[data-cell]') as HTMLElement | null) ?? el
+    const rowKeyOf = (el: HTMLElement) => cellOf(el).getAttribute('data-row-key') ?? ''
+    const can = !gone(task)
+    return (
+      <span className="fx-tasklink" data-task-link={id}>
+        <button type="button" tabIndex={-1} className={`fx-tasklink-name${name ? '' : ' is-missing'}`} data-tasklink-open=""
+                title={name ? t('taskLink.open', { name }) : undefined}
+                onClick={e => { e.stopPropagation(); if (name) o.taskLinks?.openTask(id) }}>
+          <span>{name ? `↗ ${name}` : t('taskLink.missing')}</span>
+        </button>
+        {can && (
+          <>
+            <button type="button" tabIndex={-1} className="fx-tasklink-ib" data-tasklink-change="" aria-label={t('taskLink.change')} title={t('taskLink.change')}
+                    onClick={e => { e.stopPropagation(); const cell = cellOf(e.currentTarget); setPopup({ kind: 'task', anchor: cell, col: c, task, rowKey: rowKeyOf(e.currentTarget), typed: '' }) }}>⇄</button>
+            <button type="button" tabIndex={-1} className="fx-tasklink-ib" data-tasklink-unlink="" aria-label={t('taskLink.unlink')} title={t('taskLink.unlink')}
+                    onClick={e => { e.stopPropagation(); unlink(task, c.key, rowKeyOf(e.currentTarget)) }}>×</button>
+          </>
+        )}
+      </span>
+    )
   }
 
   function choiceCombo(task: Task, c: LaidColumn, anchor: HTMLElement, rowKey: string) {
@@ -311,8 +418,8 @@ export function useSheetColumns(o: UseSheetColumns) {
     }
     setPopup({
       kind: 'combo', anchor, label: o.defaultName('type'), current: task.content_type_label || null,
-      items: types.map(x => ({ key: x.label, text: x.label, render: hl => <span className="fx-content-type" style={{ background: contentTypeColor(x.label) }}>{hl(x.label)}</span> })),
-      add: { label: name => t('combo.addType', { name }), hint: t('combo.typeHint'), allowed: me.access === 'admin', deniedHint: t('combo.askAdmin') },
+      items: types.map(x => ({ key: x.label, text: x.label, render: hl => <TypePill label={x.label} look={typeLook} highlight={hl} /> })),
+      add: { label: name => t('combo.addType', { name }), hint: t('combo.typeHint'), allowed: me.access === 'admin' || me.access === 'superuser', deniedHint: t('combo.askAdmin') },
       onPick: label => { close(true); onPick(label) },
       onAdd: async name => {
         close(true)
@@ -327,8 +434,8 @@ export function useSheetColumns(o: UseSheetColumns) {
   // ── grid hooks ──────────────────────────────────────────────────────────
   const grid = {
     headerMenu: (col: string, anchor: HTMLElement) => columnMenu(col, anchor),
-    onReorder: (col: string, before: string | null) => { void run(api.move(sheet, col, before), t('movedCol', { name: nameOf(col) })) },
-    onResize: (col: string, width: number) => { void run(api.resize(sheet, col, width)) },
+    onReorder: (col: string, before: string | null) => { void run(doMove(col, before), t('movedCol', { name: nameOf(col) })) },
+    onResize: (col: string, width: number) => { void run(doResize(col, width)) },
     headerName: (col: string) => t('menuButton', { name: nameOf(col) || o.defaultName(col) }),
     // Spec 013 (FR-042): the grid's own menus reach spec 010's add and delete flows.
     /** Insert column: the add-column form, beside this column. Title has nothing before it. */
@@ -342,6 +449,7 @@ export function useSheetColumns(o: UseSheetColumns) {
     deleteColumn: (key: string, anchor: HTMLElement) => {
       const c = byKey.get(key)
       if (c?.kind) setPopup({ kind: 'delete', anchor, col: c })
+      else if (c && personalMode) void run(doShown(key, false), t('hidden', { name: nameOf(key) || o.defaultName(key) }))
       else if (c) void removeBuiltIn(key)
     },
   }
@@ -352,9 +460,10 @@ export function useSheetColumns(o: UseSheetColumns) {
   }
   const customCount = laid.filter(c => c.kind).length
 
-  const openAdd = (anchor: HTMLElement) => {
+  /** ＋ Field: a new column, optionally of a kind chosen already (Task link). */
+  const openAdd = (anchor: HTMLElement, preset?: ColumnKind) => {
     if (customCount >= MAX_CUSTOM_COLUMNS) { o.say(t('err.limit')); return }
-    setPopup({ kind: 'editor', anchor })
+    setPopup({ kind: 'editor', anchor, preset })
   }
   const toolbar = (
     <>
@@ -394,6 +503,7 @@ export function useSheetColumns(o: UseSheetColumns) {
       <SheetPopover anchor={popup.anchor} label={heading} onClose={close}>
         <ColumnEditor
           initial={c?.kind ? { name: c.name ?? '', kind: c.kind, options: c.options } : undefined}
+          preset={popup.preset}
           values={c ? valuesOf(c.key) : {}}
           members={o.members}
           heading={heading}
@@ -430,15 +540,15 @@ export function useSheetColumns(o: UseSheetColumns) {
               <div key={c.key} className="fx-col-prow" data-panel-col={c.key}>
                 <input type="checkbox" id={`fx-colshow-${c.key}`} name={`show-${c.key}`} checked={c.shown} disabled={c.key === 'title'} aria-describedby={`fx-colwho-${c.key}`}
                        data-autofocus={i === 1 ? '' : undefined}
-                       onChange={e => void run(api.setShown(sheet, c.key, set, e.target.checked), t(e.target.checked ? 'shownCol' : 'hidden', { name: label }))} />
+                       onChange={e => void run(doShown(c.key, e.target.checked), t(e.target.checked ? 'shownCol' : 'hidden', { name: label }))} />
                 <label htmlFor={`fx-colshow-${c.key}`}>
                   <span className="fx-sheet-ellipsis">{label}{c.kind ? <span className="fx-sheet-muted"> · {t(`kinds.${c.kind}`)}</span> : null}</span>
                   <span className="fx-col-who" id={`fx-colwho-${c.key}`}>{changedBy(c)}</span>
                 </label>
                 <button type="button" className="fx-col-ib" aria-label={t('moveUp', { name: label })} disabled={i <= 1}
-                        onClick={() => void run(api.move(sheet, c.key, laid[i - 1].key), t('movedCol', { name: label }))}>↑</button>
+                        onClick={() => void run(doMove(c.key, laid[i - 1].key), t('movedCol', { name: label }))}>↑</button>
                 <button type="button" className="fx-col-ib" aria-label={t('moveDown', { name: label })} disabled={c.key === 'title' || i === laid.length - 1}
-                        onClick={() => void run(api.move(sheet, c.key, laid[i + 2]?.key ?? null), t('movedCol', { name: label }))}>↓</button>
+                        onClick={() => void run(doMove(c.key, laid[i + 2]?.key ?? null), t('movedCol', { name: label }))}>↓</button>
                 <button type="button" className="fx-col-ib" aria-label={t('more', { name: label })} aria-haspopup="menu"
                         onClick={e => columnMenu(c.key, e.currentTarget)}>⋯</button>
               </div>
@@ -478,6 +588,23 @@ export function useSheetColumns(o: UseSheetColumns) {
                     }} />
       </SheetPopover>
     )
+  } else if (popup?.kind === 'task' && o.taskLinks) {
+    const { col: c, task, rowKey, typed: first } = popup
+    const ctx = o.taskLinks
+    layer = (
+      <SheetPopover anchor={popup.anchor} label={t('taskLink.dialog', { name: nameOf(c.key) })} onClose={close}>
+        <LinkTaskPicker ctx={ctx} typed={first} current={valueOf(task, c.key) || null} exclude={task.id}
+                        brandId={task.brand_id || null} onClose={() => close(true)}
+                        onPick={async (id, name) => {
+                          close(true)
+                          const prev = valueOf(task, c.key)
+                          const r = await api.setValue(c.key.slice(2), task.id, id)
+                          if (!r.success) { o.onNote(`${rowKey}|${c.key}`, err(r.error)); return }
+                          o.onNote(`${rowKey}|${c.key}`, null)
+                          o.say(t('taskLink.linked', { name }), () => void custom.set(task, c.key, prev, rowKey))
+                        }} />
+      </SheetPopover>
+    )
   } else if (popup?.kind === 'combo') {
     const pc = popup
     layer = (
@@ -493,13 +620,19 @@ export function useSheetColumns(o: UseSheetColumns) {
     laid, shown,
     /** Spec 019 stage 2: the Fields drawer and ＋ drive the same layout actions as the Columns panel. */
     openAdd,
-    setShown: (key: string, on: boolean) => run(api.setShown(sheet, key, set, on), t(on ? 'shownCol' : 'hidden', { name: nameOf(key) || o.defaultName(key) })),
-    move: (key: string, before: string | null) => run(api.move(sheet, key, before), t('movedCol', { name: nameOf(key) || o.defaultName(key) })),
+    /** The rename box for a column, opened from outside the grid (the Fields drawer). */
+    openRename: (key: string, anchor: HTMLElement) => { const c = byKey.get(key); if (c) setPopup({ kind: 'rename', anchor, col: c }) },
+    setShown: (key: string, on: boolean) => run(doShown(key, on), t(on ? 'shownCol' : 'hidden', { name: nameOf(key) || o.defaultName(key) })),
+    move: (key: string, before: string | null) => run(doMove(key, before), t('movedCol', { name: nameOf(key) || o.defaultName(key) })),
+    /** Fields (25 Nov 2026): whether this person sees their own view, and putting the Space's default back. */
+    personalMode,
+    hasOwnView: personalMode && !!myLayout,
+    resetToDefault: () => run(saveMine(null), t('resetView')),
     changedBy,
     cols: shown.map(c => c.key),
     widths: Object.fromEntries(laid.map(c => [c.key, c.width])) as Record<string, number>,
     nameOf, header, grid, custom, typeCombo, toolbar, layer,
-    sets: SHEET_SETS[sheet],
+    sets: setsFor(sheet),
     /** The column's current names, for paste matching (R9). */
     pasteNames: laid.map(c => ({ key: c.key, kind: c.kind, names: [nameOf(c.key), c.builtIn ? o.defaultName(c.key) : '', builtInOf(sheet, c.key)?.en ?? ''].filter(Boolean) })),
     /** Custom columns a paste can fill (FR-050, FR-051). */

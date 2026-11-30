@@ -24,7 +24,10 @@
     "lab:header": "bash scripts/header-lab/build.sh && node scripts/header-lab/scenarios.mjs",
     "lab:notify": "bash scripts/notify-lab/build.sh && node scripts/notify-lab/scenarios.mjs",
     "lab:spreadsheet": "bash scripts/spreadsheet-lab/build.sh && node scripts/spreadsheet-lab/scenarios.mjs",
-    "lab:hours": "bash scripts/hours-lab/build.sh && node scripts/hours-lab/scenarios.mjs"
+    "lab:hours": "bash scripts/hours-lab/build.sh && node scripts/hours-lab/scenarios.mjs",
+    "lab:spaces": "bash scripts/spaces-lab/build.sh && node scripts/spaces-lab/scenarios.mjs",
+    "lab:tablink": "tsx scripts/spaces-lab/tab-link.lab.ts",
+    "lab:qa": "tsx scripts/spaces-lab/qa-fixes.lab.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1114.0",
@@ -52,7 +55,7 @@
     "github-slugger": "^2.0.0",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
-    "next": "^16.2.10",
+    "next": "^16.4.6",
     "next-auth": "^4.24.14",
     "next-intl": "^4.13.2",
     "nodemailer": "7.0.13",

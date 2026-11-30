@@ -10,15 +10,20 @@
  * apply on screen, push on the stack, queue for the server (R5, R6). The
  * linked tab is the board's own sheet, passed in by the page.
  */
+import { useSaveQueue } from '@/lib/save-queue'
+import { applyCommentOps } from '@/actions/sheet-comments'
+import { COMMENT_RECORD, reloadComments } from './format/bus'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
+import { createPortal } from 'react-dom'
+import { useViewChrome, SheetBarContext } from '@/components/views/view-chrome'
 import { useLocale, useTranslations } from 'next-intl'
 import type { FolderSummary, SheetChanges, SheetDoc, SheetSummary, TabColor } from '@/types/index'
 import { TAB_COLORS } from '@/types/index'
 import type { BlankChange } from '@/lib/sheet-undo'
 import { canRedo, canUndo, emptyStack, makeStep, push, redo, undo, type Stack } from '@/lib/sheet-undo'
 import { BLANK_COL_LIMIT, BLANK_ROW_LIMIT, applyAll, growTo, toServer } from '@/lib/sheet-doc'
-import { validateSheetName, SHEET_NAME_MAX } from '@/lib/sheet-names'
+import { validateSheetName, SHEET_NAME_MAX, shownSheetName } from '@/lib/sheet-names'
 import type { SheetsApi } from './types'
 import { useOutbox } from './useOutbox'
 import { BlankSheet } from './BlankSheet'
@@ -48,6 +53,7 @@ import type { FillList } from '@/lib/sheet-fill'
 import { STATUS_EVENT, ZOOM_EVENT, tipsBus, zoomBus } from '@/components/sheet/GridCore'
 import { LINKED_SPECIAL } from '@/components/sheet/useGridTips'
 import { intlLocale } from '@/lib/sheet-format'
+import { LinkTabDialog } from './LinkTabDialog'
 import { useRovingToolbar } from './a11y'
 
 export interface WorkbookProps {
@@ -61,13 +67,36 @@ export interface WorkbookProps {
   names: Record<string, string>
   /** The board's sheet, for a linked folder's linked tab. */
   linked?: ReactNode
+  /** Spec 026: shown inside a Space, brand or My tasks page (no Sheets section to go back to). */
+  inPage?: boolean
+  /** Spec 027 (US2): the first, linked tab's name on a Space or brand page ("Board"). */
+  boardTabName?: string
   initialSheetId?: string | null
   /** Spec 015: a notification's cell to open, `rowKey:colKey`. */
   initialCell?: string | null
+  /** Spec 027 (US3): added tabs of grouped rows — "+" adds one; the page renders each. */
+  rowsTabs?: RowsTabsHost
+}
+
+type Res<T = object> = Promise<({ success: true } & T) | { success: false; error: string }>
+/** What a page gives the workbook for its added tabs (spec 027, US3). */
+export interface RowsTabsHost {
+  render(sheet: SheetSummary): ReactNode
+  add(after: string | null, pattern: string): Res<{ sheet: SheetSummary }>
+  duplicate(id: string, pattern: string): Res<{ sheet: SheetSummary }>
+  remove(id: string): Res
+  unlink(id: string): Res
+  /** The creator, admins and superusers link, unlink and delete a tab. */
+  mayManage(sheet: SheetSummary): boolean
+  /** After the tab's rows changed on the server (linked). */
+  refresh(): void
 }
 
 type Dialog =
   | { kind: 'delete'; ids: string[] }
+  | { kind: 'link'; id: string }
+  | { kind: 'unlink'; id: string }
+  | { kind: 'deleteTab'; id: string }
   | { kind: 'protect'; id: string }
   | { kind: 'moveCopy'; ids: string[] }
   | { kind: 'unhide' }
@@ -86,6 +115,7 @@ const SB_KEY = 'momentum.sheet.stats'
 export function Workbook(p: WorkbookProps) {
   const t = useTranslations('sheets')
   const { api, folder } = p
+  const inPage = !!p.inPage
   const [sheets, setSheets] = useState<SheetSummary[]>(() => [...p.initialSheets].sort(byPos))
   const visible = useMemo(() => sheets.filter(s => !s.hidden), [sheets])
   const hidden = useMemo(() => sheets.filter(s => s.hidden), [sheets])
@@ -130,11 +160,14 @@ export function Workbook(p: WorkbookProps) {
   const [toast, setToast] = useState<string | null>(null)
   // Spec 020: a cleanup's note offers Undo, as the design's toasts do.
   const [toastUndo, setToastUndo] = useState(false)
+  // UT-05: a note can offer its own action instead (Put theirs back).
+  const [toastAct, setToastAct] = useState<{ label: string; run(): void } | null>(null)
   const toastTimer = useRef<number | undefined>(undefined)
-  const say = useCallback((text: string, undo = false) => {
-    setToast(text); setToastUndo(undo)
+  const applyRef = useRef<(id: string, label: string, forward: BlankChange[]) => void>(() => {})
+  const say = useCallback((text: string, undo = false, act: { label: string; run(): void } | null = null) => {
+    setToast(text); setToastUndo(undo); setToastAct(act)
     window.clearTimeout(toastTimer.current)
-    toastTimer.current = window.setTimeout(() => setToast(null), 6000)
+    toastTimer.current = window.setTimeout(() => setToast(null), act ? 15000 : 6000)
   }, [])
   const errText = useCallback((e: string) => (t.has(`err.${e}`) ? t(`err.${e}`, { max: SHEET_NAME_MAX }) : t('err.generic')), [t])
 
@@ -172,11 +205,26 @@ export function Workbook(p: WorkbookProps) {
       }
       // A row or column someone else removed: show the sheet as it is now (FR-086).
       if (res.skipped.length) { say(t('grid.reason.gone', { n: res.skipped.length })); void reload(id) }
+      // UT-05 (30 Nov 2026): this save replaced what someone else had just typed there: say so, and offer it back.
+      else if (res.replaced?.length) {
+        const r = res.replaced
+        const who = r.find(x => x.by)?.by ?? null
+        say(who ? t('conflict.replacedBy', { n: r.length, name: who, value: r[0].theirs || t('conflict.empty') }) : t('conflict.replaced', { n: r.length, value: r[0].theirs || t('conflict.empty') }), false, {
+          label: t('conflict.putBack'),
+          run: () => {
+            const doc = docsRef.current[id]
+            if (!doc) return
+            applyRef.current(id, t('conflict.putBack'), [{ kind: 'cells', cells: r.map(x => ({ rowId: x.rowId, colId: x.colId, before: doc.cells[x.rowId]?.[x.colId] ?? '', after: x.theirs })) }])
+          },
+        })
+      }
     },
   })
 
   const open = sheets.find(s => s.id === openId)
   const openBlank = open?.kind === 'blank'
+  /** Spec 027 (US3): an added tab of rows is open (the page renders it). */
+  const openRows = open?.kind === 'rows' && !!p.rowsTabs
 
   const loadDoc = useCallback((id: string) => {
     if (docsRef.current[id] || loading.current.has(id)) return
@@ -207,6 +255,8 @@ export function Workbook(p: WorkbookProps) {
     setStacks(s => ({ ...s, [id]: push(s[id] ?? emptyStack(), makeStep(label, forward)) }))
     outbox.enqueue(id, toServer(forward))
   }, [outbox])
+  // UT-05: the outbox's save handler (made above) puts a replaced value back through the same path.
+  applyRef.current = apply
 
   const doUndo = useCallback(() => {
     const id = openRef.current
@@ -217,6 +267,7 @@ export function Workbook(p: WorkbookProps) {
     setStacks(s => ({ ...s, [id]: u.stack }))
     outbox.enqueue(id, toServer(back))
     replayFields(id, back)
+    replayComments(back)
   }, [outbox]) // eslint-disable-line react-hooks/exhaustive-deps
   const doRedo = useCallback(() => {
     const id = openRef.current
@@ -227,7 +278,25 @@ export function Workbook(p: WorkbookProps) {
     setStacks(s => ({ ...s, [id]: r.stack }))
     outbox.enqueue(id, toServer(fwd))
     replayFields(id, fwd)
+    replayComments(fwd)
   }, [outbox]) // eslint-disable-line react-hooks/exhaustive-deps
+  /** Spec 015 FR-048: comment actions undo and redo through the comments panel's actions. */
+  function replayComments(changes: BlankChange[]) {
+    const ops = changes.flatMap(ch => (ch.kind === 'comments' ? ch.ops : []))
+    if (!ops.length) return
+    void applyCommentOps(ops).then(r => { if (!r.success) say(t('grid.reason.commentUndo')); reloadComments('blank') }).catch(() => reloadComments('blank'))
+  }
+  // A comment action on the open blank sheet is a step of its undo stack (not re-applied: it's done).
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ source: string; sheet: string; label: string; ops: import('@/lib/sheet-undo').CommentOp[] }>).detail
+      if (d.source !== 'blank' || d.sheet !== openRef.current || !d.ops.length) return
+      const id = d.sheet
+      setStacks(s => ({ ...s, [id]: push(s[id] ?? emptyStack(), makeStep(d.label, [{ kind: 'comments', ops: d.ops }])) }))
+    }
+    document.addEventListener(COMMENT_RECORD, on)
+    return () => document.removeEventListener(COMMENT_RECORD, on)
+  }, [])
 
   // The linked tab's history, from its grid (it lives in the board's sheet, not here).
   const [linkedHist, setLinkedHist] = useState({ canUndo: false, canRedo: false })
@@ -307,16 +376,35 @@ export function Workbook(p: WorkbookProps) {
   // ── toolbar state ───────────────────────────────────────────────────────
   /** Spec 018: where the title row ends on screen, so the comments panel opens below the Comments button. */
   const topRef = useRef<HTMLDivElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+  // Sheet look (25 Nov 2026): inside a page with views, "Saved" sits by the page's title and the tools
+  // (Fields, Comments) at the end of its view tabs row, so the sheet doesn't repeat the page's title.
+  const chrome = useViewChrome()
+  // Simple sheet header (user, 25 Nov 2026): one toolbar row here — Theme · Comments, Search, Filters,
+  // Mine, Aa · + Post ▾ — and "Aa" shows or hides the menus, formatting toolbar and formula bar together.
+  const simple = inPage && !phone && !!chrome?.simple && !!chrome?.status
+  const inChrome = inPage && !phone && !!chrome?.status && (!!chrome?.tools || simple)
+  const barRef = useRef<HTMLDivElement>(null)
+  const [barTools, setBarTools] = useState<HTMLElement | null>(null)
+  const [barAdd, setBarAdd] = useState<HTMLElement | null>(null)
+  const sheetBar = useMemo(() => (simple ? { tools: barTools, add: barAdd } : null), [simple, barTools, barAdd])
+  /** "Aa": the full spreadsheet tools shown, each person's own choice (on this device). */
+  const aaKey = `momentum.sheet.aa.${p.me.id}`
+  const [aa, setAa] = useState(true)
+  useEffect(() => { try { const v = localStorage.getItem(aaKey); if (v === '0') setAa(false) } catch { /* private mode */ } }, [aaKey])
+  const toggleAa = () => setAa(v => { try { localStorage.setItem(aaKey, v ? '0' : '1') } catch { /* private mode */ } return !v })
   useEffect(() => {
-    const el = topRef.current
-    if (!el) return
-    const put = () => el.parentElement?.style.setProperty('--fx-sh-top-h', `${Math.max(0, Math.round(el.getBoundingClientRect().bottom))}px`)
+    // The comments panel opens below whatever holds the Comments button: this title row, the toolbar row, or the page's tabs row.
+    const el = simple ? barRef.current : inChrome ? (chrome!.tools!.closest('header') as HTMLElement | null) ?? chrome!.tools! : topRef.current
+    const root = rootRef.current
+    if (!el || !root) return
+    const put = () => root.style.setProperty('--fx-sh-top-h', `${Math.max(0, Math.round(el.getBoundingClientRect().bottom))}px`)
     put()
     const ro = new ResizeObserver(put)
     ro.observe(el)
     window.addEventListener('scroll', put, true)
     return () => { ro.disconnect(); window.removeEventListener('scroll', put, true) }
-  }, [])
+  }, [inChrome, chrome, simple])
   const [sel, setSel] = useState<{ cell: string; count: number; areas?: number; label?: string; more?: number; adding?: boolean; stats?: SelStats } | null>(null)
   // ── spec 020: zoom per sheet, the status bar's mode, the custom lists, the Go To / Series / Validation dialogs ──
   const tt = useTranslations('sheets.tips')
@@ -398,8 +486,11 @@ export function Workbook(p: WorkbookProps) {
 
   // ── names ───────────────────────────────────────────────────────────────
   const folderName = folder.kind === 'content' ? t('folder.content') : folder.kind === 'video' ? t('folder.video') : folder.name ?? ''
-  const nameOf = useCallback((s: SheetSummary) => (s.kind === 'linked_content' ? t('sheet.content') : s.kind === 'linked_video' ? t('sheet.video') : s.name ?? ''), [t])
+  const boardTabName = p.boardTabName
   const pattern = t.raw('sheet.defaultName') as string
+  // UT-08: a tab still called by its default name reads in the reader's language.
+  const nameOf = useCallback((s: SheetSummary) => (boardTabName && (s.kind === 'linked_content' || s.kind === 'linked_video' || s.kind === 'linked_tasks') ? boardTabName
+    : s.kind === 'linked_content' ? t('sheet.content') : s.kind === 'linked_video' ? t('sheet.video') : s.kind === 'linked_tasks' ? t('sheet.tasks') : shownSheetName(s.name, pattern)), [t, boardTabName, pattern])
 
   // ── tabs ────────────────────────────────────────────────────────────────
   const [grouped, setGrouped] = useState<Set<string>>(() => new Set([openId]))
@@ -432,7 +523,53 @@ export function Workbook(p: WorkbookProps) {
   }
   const targets = (id: string) => (grouped.has(id) && grouped.size > 1 ? visible.filter(s => grouped.has(s.id)).map(s => s.id) : [id])
 
+  /** "+" on a Space, brand folder or Brand page: a spreadsheet tab after `after` (owner, 30 Nov 2026; was a tab of rows). */
+  async function createRowsTab(after: string | null) {
+    const res = await outbox.track(p.rowsTabs!.add(after, pattern))
+    if (!res.success) { say(errText(res.error)); return }
+    const made = res.sheet
+    setSheets(list => {
+      const vis = [...list].sort(byPos)
+      const i = after ? vis.findIndex(s => s.id === after) : -1
+      const at = i >= 0 ? i + 1 : vis.length
+      return renumber([...vis.slice(0, at), made, ...vis.slice(at)])
+    })
+    setGrouped(new Set([made.id]))
+    openSheet(made.id)
+  }
+  async function duplicateRowsTab(id: string) {
+    const res = await outbox.track(p.rowsTabs!.duplicate(id, pattern))
+    if (!res.success) { say(errText(res.error)); return }
+    const made = res.sheet
+    setSheets(list => {
+      const vis = [...list].sort(byPos)
+      const i = vis.findIndex(s => s.id === id)
+      return renumber([...vis.slice(0, i + 1), made, ...vis.slice(i + 1)])
+    })
+    setGrouped(new Set([made.id]))
+    openSheet(made.id)
+    p.rowsTabs!.refresh()
+  }
+  async function deleteRowsTab(id: string) {
+    const prev = sheets
+    const left = visible.filter(s => s.id !== id)
+    if (id === openRef.current) { const i = visible.findIndex(s => s.id === id); const next = left[Math.min(i, left.length - 1)]; if (next) setOpenId(next.id) }
+    setSheets(list => renumber(list.filter(s => s.id !== id)))
+    setGrouped(new Set([left[0]?.id ?? '']))
+    const res = await outbox.track(p.rowsTabs!.remove(id))
+    if (!res.success) { setSheets(prev); say(errText(res.error)); return }
+    say(t('rowsTab.deleted'))
+  }
+  async function unlinkRowsTab(id: string) {
+    const res = await outbox.track(p.rowsTabs!.unlink(id))
+    if (!res.success) { say(errText(res.error)); return }
+    setSheets(list => list.map(s => (s.id === id ? { ...s, linked: false } : s)))
+    say(t('rowsTab.unlinked'))
+  }
+
   async function createSheet(where: { before?: string; after?: string }) {
+    // On a Space's, brand folder's or Brand page's Sheet view the page makes the tab (a spreadsheet tagged with it).
+    if (p.rowsTabs) { await createRowsTab(where.before ? (visible[visible.findIndex(s => s.id === where.before) - 1]?.id ?? null) : where.after ?? null); return }
     const res = await outbox.track(api.createSheet(folder.id, { ...where, pattern }))
     if (!res.success) { say(errText(res.error)); return }
     const made = res.sheet
@@ -600,7 +737,7 @@ export function Workbook(p: WorkbookProps) {
     if (!grouped.has(id)) { setGrouped(new Set([id])); if (id !== openRef.current) openSheet(id) }
     const ids = grouped.has(id) ? targets(id) : [id]
     const list = sheets.filter(x => ids.includes(x.id))
-    const anyLinked = list.some(x => x.kind !== 'blank')
+    const anyLinked = list.some(x => x.kind !== 'blank' && x.kind !== 'rows')
     const wouldEmpty = visible.filter(x => !ids.includes(x.id)).length === 0
     const lockedByOther = list.some(x => !mayUnprotect(x))
     const no = (why: string) => ({ disabled: true, why })
@@ -629,13 +766,37 @@ export function Workbook(p: WorkbookProps) {
     const protectItem: PopItem = s.protectedBy
       ? { key: 'unprotect', label: t('tabMenu.unprotect'), ...(single && mayUnprotect(s) ? {} : no(t('tabMenu.why.notProtector'))), onSelect: () => void protect(id, false) }
       : { key: 'protect', label: t('tabMenu.protect'), ...(s.kind !== 'blank' ? no(t('tabMenu.why.linked')) : !single ? { disabled: true } : {}), onSelect: () => setDialog({ kind: 'protect', id }) }
+    // Spec 027 (US3): an added tab's menu — link or unlink, rename, duplicate, delete (asks first).
+    if (s.kind === 'rows' && p.rowsTabs) {
+      const manage = p.rowsTabs.mayManage(s)
+      const notYours = no(t('tabMenu.why.notCreator'))
+      const rowsItems: PopItem[] = [
+        s.linked
+          ? { key: 'unlink', label: t('tabMenu.unlink'), ...(manage ? {} : notYours), onSelect: () => setDialog({ kind: 'unlink', id }) }
+          : { key: 'link', label: t('tabMenu.link'), ...(manage ? {} : notYours), onSelect: () => setDialog({ kind: 'link', id }) },
+        { kind: 'sep', key: 'sl' },
+        { key: 'rename', label: t('tabMenu.rename'), kbd: 'F2', ...(manage ? {} : notYours), onSelect: () => setRenaming(id) },
+        { key: 'duplicate', label: t('tabMenu.duplicate'), onSelect: () => void duplicateRowsTab(id) },
+        { key: 'delete', label: t('tabMenu.delete'), danger: true, ...(!manage ? notYours : wouldEmpty ? no(t('tabMenu.why.lastVisible')) : {}), onSelect: () => setDialog({ kind: 'deleteTab', id }) },
+        { key: 'insert', label: t('tabMenu.insert'), onSelect: () => void createRowsTab(id) },
+        { kind: 'node', key: 'color', node: swatches },
+        { kind: 'sep', key: 's1' },
+        { key: 'hide', label: t('tabMenu.hide'), ...hide, onSelect: () => void hideSheets(ids) },
+        { key: 'unhide', label: t('tabMenu.unhide'), ...(hidden.length ? {} : no(t('tabMenu.why.noHidden'))), onSelect: () => setDialog({ kind: 'unhide' }) },
+      ]
+      setTabMenu({ at, items: rowsItems, anchor, attr: 'data-tab-menu', label: t('tabMenu.label') })
+      return
+    }
+    // Spec 027 (US2): the Board tab is always linked, first and fixed.
+    const isBoardTab = !!boardTabName && s.kind !== 'blank'
     const items: PopItem[] = [
+      ...(isBoardTab ? [{ key: 'alwaysLinked', label: t('tabMenu.alwaysLinked'), disabled: true, onSelect: () => {} } as PopItem, { kind: 'sep', key: 'sb' } as PopItem] : []),
       // Spec 020 stage C: File › Print (the open sheet).
       ...(id === openId ? [{ key: 'print', label: `${tt('print.title')}…`, kbd: 'Ctrl+P', onSelect: () => sendFormat(open?.kind === 'blank' ? 'blank' : 'linked', { kind: 'print' }) } as PopItem, { kind: 'sep', key: 'sp' } as PopItem] : []),
       { key: 'insert', label: t('tabMenu.insert'), onSelect: () => void createSheet({ before: id }) },
       { key: 'delete', label: t('tabMenu.delete'), danger: true, ...del, onSelect: () => setDialog({ kind: 'delete', ids }) },
       { key: 'rename', label: t('tabMenu.rename'), kbd: 'F2', ...(s.kind !== 'blank' ? no(t('tabMenu.why.linked')) : !single ? { disabled: true } : {}), onSelect: () => setRenaming(id) },
-      { key: 'moveCopy', label: t('tabMenu.moveCopy'), onSelect: () => setDialog({ kind: 'moveCopy', ids }) },
+      { key: 'moveCopy', label: t('tabMenu.moveCopy'), ...(isBoardTab ? no(t('tabMenu.alwaysLinked')) : {}), onSelect: () => setDialog({ kind: 'moveCopy', ids }) },
       protectItem,
       { kind: 'node', key: 'color', node: swatches },
       { kind: 'sep', key: 's1' },
@@ -746,13 +907,16 @@ export function Workbook(p: WorkbookProps) {
   const readOnly = open?.protectedBy && open.protectedBy !== p.me.id && !p.me.admin
     ? t('protect.blocked', { name: p.names[open.protectedBy] ?? '…' })
     : null
-  const status = outbox.status
-  const linkedFolder = folder.kind !== 'team'
-  const statusText = status === 'retrying' ? t('status.retrying', { n: outbox.pending }) : status === 'saving' ? t('status.saving') : t('status.saved')
+  // QA 26 Nov 2026 (F07): task rows' edits too — kept while offline, never "Saved" before the server has them.
+  const queue = useSaveQueue()
+  const status = queue.waiting ? 'retrying' : queue.sending && outbox.status === 'saved' ? 'saving' : outbox.status
+  // Spec 021: a brand's or a Space's workbook isn't "linked" as a folder; only its Tasks tab is.
+  const linkedFolder = folder.kind === 'content' || folder.kind === 'video'
+  const statusText = queue.waiting ? t('status.offlineQueue', { n: queue.waiting }) : status === 'retrying' ? t('status.retrying', { n: outbox.pending }) : status === 'saving' ? t('status.saving') : t('status.saved')
   const dialogSheet = (id: string) => sheets.find(s => s.id === id)
 
   // Spec 019: ⚙ Fields on team sheets and (stage 2) the Content sheet.
-  const fieldsHere = (openBlank && !!doc) || open?.kind === 'linked_content' || open?.kind === 'linked_video'
+  const fieldsHere = (openBlank && !!doc) || open?.kind === 'linked_content' || open?.kind === 'linked_video' || open?.kind === 'linked_tasks' || openRows
   // Spec 018: on a computer these sit in the title row; on a phone, in the tools row as before.
   const headTools = (
     <>
@@ -780,18 +944,24 @@ export function Workbook(p: WorkbookProps) {
     </>
   )
   return (
-    <div className="fx-sh-workbook" data-workbook={folder.id} onKeyDownCapture={onKeyDownCapture}>
-      <div className="fx-sh-top" ref={topRef}>
+    <div className={`fx-sh-workbook${inChrome ? ' is-in-chrome' : ''}`} data-workbook={folder.id} onKeyDownCapture={onKeyDownCapture} ref={rootRef}>
+      {inChrome ? <>
+        {createPortal(
+          <span className={`fx-sh-status is-${status}`} data-save-status={status} role="status" aria-live="polite"
+                title={status === 'retrying' ? t('status.offline') : undefined}>{statusText}</span>, chrome!.status!)}
+        {!simple && createPortal(<div className="fx-sh-top-tools is-in-tabs">{headTools}</div>, chrome!.tools!)}
+      </> : <div className="fx-sh-top" ref={topRef}>
         <nav className="fx-sh-crumbs" aria-label={t('crumb')} data-crumb="">
-          <Link href="/sheets">{t('crumb')}</Link>
-          <span aria-hidden="true">›</span>
-          <h1>{folderName}</h1>
-          {linkedFolder && <span className="fx-sh-linked"><span aria-hidden="true">🔗 </span>{t('home.linkedBadge')}</span>}
+          {/* Spec 026: inside a Space, brand or My tasks page there is no Sheets section to go back to. */}
+          {!inPage && <><Link href="/sheets">{t('crumb')}</Link><span aria-hidden="true">›</span></>}
+          {/* Simple sheet header: on a phone the page's breadcrumb already names it. */}
+          {!(inPage && chrome?.simple) && <h1>{folderName}</h1>}
+          {/* User, 24 Nov 2026: no "Linked" tag — every sheet is the same kind of sheet. */}
         </nav>
         <span className={`fx-sh-status is-${status}`} data-save-status={status} role="status" aria-live="polite"
               title={status === 'retrying' ? t('status.offline') : undefined}>{statusText}</span>
         {!phone && <div className="fx-sh-top-tools">{headTools}</div>}
-      </div>
+      </div>}
       {phone && <div className="fx-sh-tools" role="toolbar" aria-label={folderName} ref={toolsRef}>
         <button type="button" className="fx-sh-ib" data-undo="" aria-label={t('toolbar.undoKey')} title={t('toolbar.undoKey')}
                 disabled={openBlank ? !stack || !canUndo(stack) : !linkedHist.canUndo}
@@ -818,14 +988,42 @@ export function Workbook(p: WorkbookProps) {
           <button type="button" className="fx-sh-ib is-text" data-format-open="" aria-expanded={phoneFormat} onClick={() => setPhoneFormat(v => !v)}>{t('format.phone.open')}</button>
         )}
       </div>}
-      {!phone && open && (!openBlank || doc) && (
+      {simple && (
+        <div className="fx-sheetbar" role="toolbar" aria-label={t('bar.label')} data-sheet-bar="" ref={barRef}>
+          {/* The sheet groups by theme only. */}
+          {!openBlank && <span className="fx-sheetbar-chip" data-group-chip="">
+            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 3 8l9 5 9-5-9-5z" /><path d="m3 13 9 5 9-5" /></svg>
+            {t('bar.theme')}
+          </span>}
+          <span className="fx-sheetbar-gap" />
+          {readOnly && <span className="fx-sh-lock" data-readonly=""><span aria-hidden="true">🔒 </span>{readOnly}</span>}
+          <span className="fx-sh-skip-live" role="status">{skip && <span className="fx-sh-skip" data-skip-note="">{skip}</span>}</span>
+          {openBlank && doc && (
+            <button type="button" className="fx-sh-ib is-text" data-board-menu="" aria-haspopup="menu" aria-expanded={!!boardMenu}
+                    title={tl('boardTip')} onClick={ev => { const el = ev.currentTarget, r = el.getBoundingClientRect(), x = getComputedStyle(el).direction === 'rtl' ? r.left : r.right; setBoardMenu(m => (m ? null : { x, y: r.bottom + 4, el })) }}>
+              {tl('board')} <span aria-hidden="true">▾</span>
+            </button>
+          )}
+          <button type="button" className="fx-sheetbar-icon fx-cmt-btn" data-comments-btn="" aria-pressed={commentsOpen}
+                  aria-label={t('comments.button', { n: openThreads })} title={t('comments.button', { n: openThreads })} onClick={() => setCommentsOpen(v => !v)}>
+            <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
+            {openThreads > 0 && <span className="fx-cmt-badge">{openThreads}</span>}
+          </button>
+          <span ref={setBarTools} className="fx-sheetbar-tools" data-sheet-bar-tools="" />
+          <button type="button" className={`fx-sheetbar-icon is-aa${aa ? ' is-on' : ''}`} data-format-toggle="" aria-pressed={aa}
+                  aria-label={t('bar.formatting')} title={t('bar.formatting')} onClick={toggleAa}>Aa</button>
+          <span aria-hidden="true" className="fx-sheetbar-sep" />
+          <span ref={setBarAdd} className="fx-sheetbar-add" data-sheet-bar-add="" />
+        </div>
+      )}
+      {!phone && open && (!openBlank || doc) && (!simple || aa) && (
         <FormatToolbar state={fmtState} target={fmtTarget} onFormatCells={() => setFormatCells(true)}
           painter={!!painter}
           onPainter={sticky => setPainter(pt => (pt && !sticky ? null : { style: fmtState?.style ?? null, sticky }))}
           onPaste={async mode => {
             const clip = await readClipboard()
             if (!clip || !clip.grid.length) { say(t('format.edit.noClip')); return }
-            sendFormat(fmtTarget, { kind: 'pasteSpecial', mode, transpose: false, grid: clip.grid, styles: clip.styles })
+            sendFormat(fmtTarget, { kind: 'pasteSpecial', mode, transpose: false, grid: clip.grid, styles: clip.styles, keys: clip.keys })
           }}
           onPasteSpecial={() => setPasteSpecial(true)}
           onFind={replace => setFind({ replace })}
@@ -839,8 +1037,11 @@ export function Workbook(p: WorkbookProps) {
       )}
       <div role="status">{painter && <p className="fx-painter-note" data-painter-on="">{t(painter.sticky ? 'format.edit.painterOn' : 'format.edit.painterOnce')}</p>}</div>
 
+      <SheetBarContext.Provider value={sheetBar}>
       <div className={`fx-sh-panel${painter ? ' is-painting' : ''}`} id="fx-sh-panel" role="tabpanel" aria-labelledby={openId ? `sheet-tab-${openId}` : undefined}>
-        {p.linked && <div className="fx-sh-linkedpane" hidden={openBlank} data-linked-pane=""><LinkedFormatsContext.Provider value={api}>{p.linked}</LinkedFormatsContext.Provider></div>}
+        {/* Spec 027: while an added tab is open the Board tab's sheet is set aside, so one sheet answers the toolbar. */}
+        {p.linked && !openRows && <div className="fx-sh-linkedpane" hidden={openBlank} data-linked-pane=""><LinkedFormatsContext.Provider value={api}>{p.linked}</LinkedFormatsContext.Provider></div>}
+        {openRows && open && <div className="fx-sh-linkedpane" key={open.id} data-rows-tab={open.id} data-rows-linked={open.linked ? 'true' : 'false'}>{p.rowsTabs!.render(open)}</div>}
         {openBlank && (doc
           ? <BlankSheet key={doc.id} doc={doc} name={nameOf(open)} readOnly={readOnly}
                         apply={(label, ch) => apply(doc.id, label, ch)} onUndo={doUndo} onRedo={doRedo}
@@ -856,6 +1057,8 @@ export function Workbook(p: WorkbookProps) {
             : <div className="fx-sh-skeleton" data-sheet-loading="" role="status" aria-busy="true"><span className="sr-only">{t('ux.loading')}</span></div>)}
       </div>
 
+      </SheetBarContext.Provider>
+
       <TabBar
         sheets={visible}
         openId={openId}
@@ -867,7 +1070,7 @@ export function Workbook(p: WorkbookProps) {
         onNew={() => void createSheet({ after: openId })}
         onAll={allSheetsMenu}
         onMenu={tabMenuFor}
-        onRenameStart={id => { const s = sheets.find(x => x.id === id); if (s?.kind === 'blank') setRenaming(id) }}
+        onRenameStart={id => { const s = sheets.find(x => x.id === id); if (s?.kind === 'blank' || (s?.kind === 'rows' && p.rowsTabs?.mayManage(s))) setRenaming(id) }}
         onRename={onRename}
         onDrop={(id, before, copy) => void onDrop(id, before, copy)}
       />
@@ -925,7 +1128,7 @@ export function Workbook(p: WorkbookProps) {
 
       {open && (
         <SheetComments
-          sheetRef={openBlank ? open.id : open.kind === 'linked_video' ? 'linked_video' : 'linked_content'}
+          sheetRef={openBlank ? open.id : open.kind === 'linked_tasks' ? open.linkedKey ?? open.id : open.kind === 'linked_video' ? 'linked_video' : 'linked_content'}
           source={fmtTarget}
           state={fmtState}
           names={p.names}
@@ -976,6 +1179,28 @@ export function Workbook(p: WorkbookProps) {
                        title={t('deleteSheet.title', { n: dialog.ids.length, name: nameOf(dialogSheet(dialog.ids[0]) ?? sheets[0]) })}
                        body={t('deleteSheet.body')} ok={t('deleteSheet.ok')} cancel={t('deleteSheet.cancel')}
                        onCancel={() => setDialog(null)} onOk={() => { const ids = dialog.ids; setDialog(null); void deleteSheets(ids) }} />
+      )}
+      {dialog?.kind === 'link' && (
+        <LinkTabDialog sheetId={dialog.id} name={nameOf(dialogSheet(dialog.id) ?? sheets[0])} onCancel={() => setDialog(null)}
+          onDone={r => {
+            const id = dialog.id
+            setDialog(null)
+            setSheets(list => list.map(s => (s.id === id ? { ...s, linked: true } : s)))
+            say(t('rowsTab.linked', { created: r.created, reconnected: r.reconnected }))
+            p.rowsTabs?.refresh()
+          }} />
+      )}
+      {dialog?.kind === 'unlink' && (
+        <ConfirmDialog attr="data-unlink-tab"
+                       title={t('rowsTab.unlinkTitle', { name: nameOf(dialogSheet(dialog.id) ?? sheets[0]) })}
+                       body={t('rowsTab.unlinkBody')} ok={t('rowsTab.unlinkOk')} cancel={t('deleteSheet.cancel')}
+                       onCancel={() => setDialog(null)} onOk={() => { const id = dialog.id; setDialog(null); void unlinkRowsTab(id) }} />
+      )}
+      {dialog?.kind === 'deleteTab' && (
+        <ConfirmDialog attr="data-delete-tab" danger
+                       title={t('rowsTab.deleteTitle', { name: nameOf(dialogSheet(dialog.id) ?? sheets[0]) })}
+                       body={t('rowsTab.deleteBody')} ok={t('deleteSheet.ok')} cancel={t('deleteSheet.cancel')}
+                       onCancel={() => setDialog(null)} onOk={() => { const id = dialog.id; setDialog(null); void deleteRowsTab(id) }} />
       )}
       {dialog?.kind === 'protect' && (
         <ConfirmDialog attr="data-protect-sheet"
@@ -1064,7 +1289,8 @@ export function Workbook(p: WorkbookProps) {
       {/* The live region stays mounted; the note in it comes and goes, so screen readers hear each one. */}
       <div className="fx-sh-live" role="status">
         {toast && <div className="fx-sh-toast" data-sheets-toast="">{toast}
-          {toastUndo && <button type="button" className="fx-sh-toast-undo" data-toast-undo="" onClick={() => { setToast(null); if (openBlank) doUndo() }}>{t('undo')}</button>}</div>}
+          {toastUndo && <button type="button" className="fx-sh-toast-undo" data-toast-undo="" onClick={() => { setToast(null); if (openBlank) doUndo() }}>{t('undo')}</button>}
+          {toastAct && <button type="button" className="fx-sh-toast-undo" data-toast-act="" onClick={() => { const a = toastAct; setToast(null); setToastAct(null); a.run() }}>{toastAct.label}</button>}</div>}
       </div>
     </div>
   )

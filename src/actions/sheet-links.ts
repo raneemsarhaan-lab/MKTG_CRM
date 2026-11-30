@@ -9,6 +9,7 @@
  * (research R5). This file only routes, checks the sheet, and keeps snapshots.
  */
 import { photoUrl } from '@/lib/photo'
+import { visibleTaskWhere } from '@/lib/task-visibility-server'
 import { revalidatePath } from 'next/cache'
 import { prisma } from '@/lib/prisma'
 import { getSessionMember } from '@/lib/authz'
@@ -272,6 +273,20 @@ export async function taskValues(sheetId: string, taskIds: string[], map: SheetT
 
 // ─── finding and creating tasks (US3, US4) ───────────────────────────────────
 
+/**
+ * Owner, 30 Nov 2026: where a spreadsheet tab's new tasks go — the tab's Space (its tag, else the Space whose
+ * workbook it sits in, else the Content or Video folder's Space) and its brand (its tag, else its brand
+ * folder's). Neither: the creator's default Spaces and no brand, as before.
+ */
+async function tabHome(sheetId: string): Promise<{ spaceId: string | null; brandId: string | null }> {
+  const s = await prisma.sheet.findUnique({ where: { id: sheetId }, select: { space_id: true, brand_id: true, folder: { select: { kind: true, linked_key: true, brand_id: true } } } })
+  if (!s) return { spaceId: null, brandId: null }
+  const key = s.folder.linked_key ?? ''
+  let spaceId = s.space_id ?? (key.startsWith('node:space:') ? key.slice('node:space:'.length) : null)
+  if (!spaceId && (s.folder.kind === 'content' || s.folder.kind === 'video')) spaceId = (await prisma.teamSpace.findFirst({ where: { key: s.folder.kind }, select: { id: true } }))?.id ?? null
+  return { spaceId, brandId: s.brand_id ?? s.folder.brand_id ?? null }
+}
+
 export interface TaskHit { id: string; name: string; stage: string; project: string; assignee: string; dropped: boolean }
 /** Tasks for Choose a task and Add tasks…: title matches first, then the rest; up to 50. */
 export async function searchTasks(query: string, filters: { stage?: string; personId?: string; projectId?: string } = {}): Promise<{ success: true; tasks: TaskHit[] } | Fail> {
@@ -284,8 +299,9 @@ export async function searchTasks(query: string, filters: { stage?: string; pers
     ...(filters.personId ? { OR: [{ assignee_id: filters.personId }, { task_owner_id: filters.personId }] } : {}),
     ...(filters.projectId ? { project_id: filters.projectId } : {}),
   }
+  // UT-09 (28 Nov 2026): only tasks this member may see (src/lib/task-visibility.ts).
   const rows = await prisma.task.findMany({
-    where, take: 50, orderBy: [{ dropped_at: { sort: 'asc', nulls: 'first' } }, { updated_at: 'desc' }],
+    where: { AND: [where, await visibleTaskWhere(m)] }, take: 50, orderBy: [{ dropped_at: { sort: 'asc', nulls: 'first' } }, { updated_at: 'desc' }],
     select: { id: true, name: true, status: true, dropped_at: true, project: { select: { name: true } }, assignee: { select: { name: true } } },
   })
   const exact = (n: string) => (q && n.toLowerCase() === q.toLowerCase() ? 0 : 1)
@@ -325,7 +341,8 @@ export async function linkChoices(): Promise<LinkChoices | Fail> {
     people: people.map(p => ({ id: p.id, name: p.name, color: p.color, avatar: photoUrl('member', p.id, p.avatar_url) ?? null })),
     types: types.map(t => t.label),
     pillars: pillars.map(p => ({ id: p.id, name: p.name, projectId: p.project_id })),
-    teamCols, canCreate: m.access !== 'user', me: m.id, canAddTheme: m.access === 'admin' || m.access === 'superuser',
+    // Spec 021 (FR-027a): everyone may create tasks they own; createTask checks the owner.
+    teamCols, canCreate: true, me: m.id, canAddTheme: m.access === 'admin' || m.access === 'superuser',
   }
 }
 
@@ -337,13 +354,15 @@ export async function linkChoices(): Promise<LinkChoices | Fail> {
 export async function createTasksForRows(sheetId: string, rows: { rowId: string; values: TaskFieldValues }[], shared: { due?: string }): Promise<{ success: true; created: { rowId: string; taskId: string; link: string }[]; problems: { rowId: string; reason: string }[]; tasks: Record<string, LinkedTask> } | Fail> {
   const s = await sheetFor(sheetId)
   if (!s.ok) return fail(s.error)
-  if (s.m.access === 'user') return fail('not_authorized')
+  // Spec 021 (R10): users may create rows' tasks for themselves; createTask
+  // refuses any other owner or assignee, row by row.
   if (!s.map) return fail('not_linked')
   const list = (Array.isArray(rows) ? rows : []).filter(r => r && isId(r.rowId))
   if (list.length > MAX_CREATE) return fail('too_many')
   const real = new Map((await prisma.sheetRow.findMany({ where: { sheet_id: sheetId, id: { in: list.map(r => r.rowId) } }, select: { id: true, task_id: true } })).map(r => [r.id, r.task_id]))
   const [members, types] = await Promise.all([prisma.member.findMany({ select: { id: true, name: true } }), prisma.contentType.findMany({ select: { label: true } }).then(r => r.map(x => x.label))])
   const sharedDue = readDay(shared?.due ?? '')
+  const home = await tabHome(sheetId)
   const created: { rowId: string; taskId: string; link: string }[] = []
   const problems: { rowId: string; reason: string }[] = []
   for (const row of list) {
@@ -360,8 +379,8 @@ export async function createTasksForRows(sheetId: string, rows: { rowId: string;
     const type = v.type ? types.find(x => x.toLowerCase() === v.type!.trim().toLowerCase()) : undefined
     if (v.type && !type) { problems.push({ rowId: row.rowId, reason: 'bad_type' }); continue }
     const res = await createTask({
-      name, brand_id: '', content_type_label: type ?? '', task_owner_id: owner ?? s.m.id, assignee_id: assignee ?? undefined,
-      due_date: due, platform: v.platform?.trim() || undefined, project_id: null,
+      name, brand_id: home.brandId ?? '', content_type_label: type ?? '', task_owner_id: owner ?? s.m.id, assignee_id: assignee ?? undefined,
+      due_date: due, platform: v.platform?.trim() || undefined, project_id: null, space_id: home.spaceId,
       priority: v.priority ? matchPriority(v.priority) ?? undefined : undefined,
     })
     if (!res.success || !res.id) { problems.push({ rowId: row.rowId, reason: res.error ?? 'generic' }); continue }

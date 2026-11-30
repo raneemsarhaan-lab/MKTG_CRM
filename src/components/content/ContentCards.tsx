@@ -60,7 +60,11 @@ export function ContentCards({ rows, members, filter, stageName, canEdit, onOpen
 
   // The filters keep a heading only while it still has a card under it.
   const shown = useMemo(() => {
-    const keep = (r: ContentRow) => r.kind !== 'piece' || ((!filter.late || isLatePiece(r.task, today)) && (!filter.missing || isMissingLink(r.task)))
+    const keep = (r: ContentRow) => {
+      if (r.kind === 'line') return !filter.late && !filter.missing
+      if (r.kind !== 'piece') return true
+      return (!filter.late || isLatePiece(r.task, today)) && (!filter.missing || isMissingLink(r.task))
+    }
     const list = rows.filter(r => r.kind !== 'clip' && keep(r))
     if (!filter.late && !filter.missing) return list
     return list.filter((r, i) => {
@@ -123,6 +127,11 @@ export function ContentCards({ rows, members, filter, stageName, canEdit, onOpen
           case 'pillar': return <div key={r.key} className="fx-pc-sub">{r.pillar.name} · {r.count}</div>
           case 'group': return <CardGroup key={r.key} name={r.label} sub={String(r.count)} />
           case 'piece': return card(r)
+          case 'line': return (
+            <div key={r.key} className="fx-pc-card is-line" data-line={r.rec.id}>
+              <span className="fx-pc-title">{r.rec.title || '–'}</span>
+            </div>
+          )
           case 'draft': return <DraftCard key={r.key} onCommit={title => onCommitDraft(r, title)} onCancel={() => onCancelDraft(r.key.slice(2))} />
           case 'add': return <button key={r.key} type="button" className="fx-pc-add" onClick={() => onAddPiece(r)}>{t('addPiece')}</button>
           default: return null

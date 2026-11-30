@@ -13,9 +13,13 @@ import type { ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import type { Brand } from '@/types/index'
 import { BrandMenu } from './BrandMenu'
-import { ViewPair } from './ViewPair'
+import { SheetBarMine } from '@/components/views/SheetBarControls'
 
-export function BoardToolbar({ scope, onScope, brands, brandIds, onBrandIds, noProject, filters, sort, view, onView, display }: {
+export function BoardToolbar({ me, scope, onScope, brands, brandIds, onBrandIds, noProject, filters, sort, display, hideBrands = false, noViewPair = false }: {
+  /** QA 26 Nov 2026 (F12): who "Mine" is — the avatar button replaces Mine / Everyone. */
+  me?: { name: string; color?: string; avatar_url?: string }
+  /** Spec 025: the page has its own brand filter (a Space) or is one brand (a folder, a brand page). */
+  hideBrands?: boolean
   scope: 'me' | 'team'
   onScope(s: 'me' | 'team'): void
   brands: Brand[]
@@ -29,21 +33,27 @@ export function BoardToolbar({ scope, onScope, brands, brandIds, onBrandIds, noP
   sort: ReactNode
   view: 'board' | 'sheet'
   onView(v: 'board' | 'sheet'): void
+  /** Spec 027: on a Space page the pair is Cards | List (the same board), not Board | Sheet. */
+  layoutToggle?: boolean
+  /** Spec 027 (US2): above the sheet's Board tab — the filters only, no layout pair or display menu. */
+  noViewPair?: boolean
   /** Display options (the View menu). */
   display: ReactNode
 }) {
   const t = useTranslations('header')
   return (
     <div className="fx-hd-tools" data-toolbar="">
-      <div className="fx-hd-pair" role="group" aria-label={t('scopeLabel')}>
-        {(['me', 'team'] as const).map(v => (
-          <button key={v} type="button" aria-pressed={scope === v} data-scope={v} onClick={() => onScope(v)}>
-            {t(v === 'me' ? 'mine' : 'team')}
-          </button>
-        ))}
-      </div>
+      {me
+        ? <SheetBarMine me={me} on={scope === 'me'} onToggle={() => onScope(scope === 'me' ? 'team' : 'me')} />
+        : <div className="fx-hd-pair" role="group" aria-label={t('scopeLabel')}>
+            {(['me', 'team'] as const).map(v => (
+              <button key={v} type="button" aria-pressed={scope === v} data-scope={v} onClick={() => onScope(v)}>
+                {t(v === 'me' ? 'mine' : 'team')}
+              </button>
+            ))}
+          </div>}
       <span className="fx-hd-vr" aria-hidden="true" />
-      <BrandMenu brands={brands} selected={brandIds} onChange={onBrandIds} />
+      {!hideBrands && <BrandMenu brands={brands} selected={brandIds} onChange={onBrandIds} />}
       {filters}
       {sort}
       {noProject !== null && (
@@ -52,9 +62,8 @@ export function BoardToolbar({ scope, onScope, brands, brandIds, onBrandIds, noP
         </span>
       )}
       <div className="fx-hd-end">
-        <ViewPair view={view} onView={onView} />
-        <span className="fx-hd-vr" aria-hidden="true" />
-        {display}
+        {/* Owner, 26 Nov 2026: no Cards | List (or Board | Sheet) pair on any view — the view tabs switch views. */}
+        {!noViewPair && display}
       </div>
     </div>
   )

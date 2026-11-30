@@ -4,7 +4,8 @@
  * Phone alerts for this device (spec 012 US11, FR-090–FR-095).
  *
  * In the panel it's an offer at the top, until alerts are on or the member
- * says "Not now". In settings it's the device row: on, off, blocked, or not
+ * says "Not now". The bar sits at the top of every page (owner, 30 Nov 2026;
+ * it was Home only) until the member answers: Turn on, or Not now. In settings it's the device row: on, off, blocked, or not
  * possible here. Permission is only asked after a tap. An iPhone only gets
  * alerts from the Home Screen app, so outside it the steps to add it show
  * instead.
@@ -14,9 +15,8 @@ import { useTranslations } from 'next-intl'
 import { useNotify } from './NotifyProvider'
 
 const DISMISS_KEY = 'momentum.push.offer'
-/** Home's bar (design/home.html): "Not now" hides it for 14 days. */
+/** The bar (design/home.html), on every page: "Not now" hides it for good on this device (owner, 30 Nov 2026; it was 14 days). */
 const HOME_KEY = 'momentum.push.home'
-const HOME_SNOOZE_MS = 14 * 24 * 3600_000
 
 type State = 'loading' | 'unsupported' | 'ios' | 'not-ready' | 'blocked' | 'off' | 'on'
 
@@ -50,7 +50,7 @@ export async function unsubscribeThisDevice(): Promise<void> {
   } catch { /* nothing to undo */ }
 }
 
-export function PushOffer({ variant }: { variant: 'panel' | 'settings' | 'home' }) {
+export function PushOffer({ variant }: { variant: 'panel' | 'settings' | 'bar' }) {
   const ctx = useNotify()
   const t = useTranslations('notifications')
   const [state, setState] = useState<State>('loading')
@@ -60,9 +60,8 @@ export function PushOffer({ variant }: { variant: 'panel' | 'settings' | 'home' 
 
   const check = useCallback(async () => {
     try {
-      if (variant === 'home') {
-        const at = Number(window.localStorage.getItem(HOME_KEY))
-        setDismissed(!!at && Date.now() - at < HOME_SNOOZE_MS)
+      if (variant === 'bar') {
+        setDismissed(!!window.localStorage.getItem(HOME_KEY))
       } else setDismissed(window.localStorage.getItem(DISMISS_KEY) === '1')
     } catch { setDismissed(false) }
     if (isIosOutsideHomeScreen()) { setState('ios'); return }
@@ -112,7 +111,7 @@ export function PushOffer({ variant }: { variant: 'panel' | 'settings' | 'home' 
 
   function dismiss() {
     setDismissed(true)
-    try { window.localStorage.setItem(variant === 'home' ? HOME_KEY : DISMISS_KEY, variant === 'home' ? String(Date.now()) : '1') } catch { /* private mode */ }
+    try { window.localStorage.setItem(variant === 'bar' ? HOME_KEY : DISMISS_KEY, variant === 'bar' ? String(Date.now()) : '1') } catch { /* private mode */ }
   }
 
   const ios = (
@@ -124,11 +123,11 @@ export function PushOffer({ variant }: { variant: 'panel' | 'settings' | 'home' 
     </div>
   )
 
-  // Home's bar: only while alerts are off on this device (or, on an iPhone, until it's on the Home Screen).
-  if (variant === 'home') {
+  // The bar: only while alerts are off on this device (or, on an iPhone, until it's on the Home Screen).
+  if (variant === 'bar') {
     if (dismissed || (state !== 'off' && state !== 'ios')) return null
     return (
-      <div className="fx-home-alert" role="region" aria-label={t('push.homeTitle')} data-home-alert={state}>
+      <div className="fx-push-bar"><div className="fx-home-alert" role="region" aria-label={t('push.homeTitle')} data-home-alert={state}>
         <span className="fx-home-alert-ico" aria-hidden="true">🔔</span>
         {state === 'ios' ? (
           <div className="fx-home-alert-tx">
@@ -143,7 +142,7 @@ export function PushOffer({ variant }: { variant: 'panel' | 'settings' | 'home' 
         )}
         {state === 'off' && <button type="button" className="fx-home-alert-on" disabled={busy} data-push-on="" onClick={() => void turnOn()}>{t('push.turnOn')}</button>}
         <button type="button" className="fx-home-alert-later" data-push-dismiss="" onClick={dismiss}>{t('push.dismiss')}</button>
-      </div>
+      </div></div>
     )
   }
 

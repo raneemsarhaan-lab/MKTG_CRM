@@ -8,6 +8,7 @@
  * - Values: this sheet's own words for a stage, a type or a priority;
  * - Match the values: turning a regular column into one of those fields.
  */
+import { FieldGlyph } from '@/components/sheet/AddColumnPanel'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import type { GroupBy, SheetTaskMap, StageId, TaskField, WordField } from '@/types/index'
@@ -22,10 +23,17 @@ import { Modal } from '../Dialogs'
 /** The workbook's ⚙ Fields button and Data › Task fields open the drawer of the sheet on screen. */
 export const FIELDS_OPEN = 'momentum:fields-open'
 export const openFields = () => document.dispatchEvent(new CustomEvent(FIELDS_OPEN))
+/** A sheet of rows' own commands, from the workbook's Data menu: Paste plan, only my rows, show archived. */
+export const ROWS_COMMAND = 'momentum:rows-command'
+export type RowsCommand = 'pastePlan' | 'mine' | 'archived'
+export const rowsCommand = (c: RowsCommand) => document.dispatchEvent(new CustomEvent(ROWS_COMMAND, { detail: c }))
+/** Spec 026 (§6): a sheet of rows' "+ Column" opens its add menu (Task field or Sheet only) at the button. */
+export const ADD_COLUMN_OPEN = 'momentum:add-column-open'
+export const openAddColumn = (anchor: HTMLElement) => document.dispatchEvent(new CustomEvent(ADD_COLUMN_OPEN, { detail: anchor }))
 
 export interface ColRef { id: string; letter: string; name: string; field: TaskField | null; task: boolean }
 const STAGES = Object.keys(STAGE_META) as StageId[]
-const PRIORITIES = ['High', 'Medium', 'Low']
+const PRIORITIES = ['Urgent', 'High', 'Normal', 'Low', 'None']
 
 /** The board's values a word field takes, with their names. */
 export function boardValues(field: WordField, types: string[], locale: string): { value: string; name: string }[] {
@@ -56,7 +64,7 @@ export function FieldsDrawer({ map, cols, teamCols, groupBy, groupCols, readOnly
   const [q, setQ] = useState('')
   const ref = useRef<HTMLElement>(null)
   useEffect(() => { ref.current?.querySelector<HTMLElement>('button, input, select')?.focus() }, [])
-  const all: TaskField[] = [...TASK_FIELDS.filter(f => f !== 'title'), ...teamCols.map(c => `col:${c.id}` as TaskField)]
+  const all: TaskField[] = [...TASK_FIELDS.filter(f => f !== 'title' && f !== 'platform' /* QF-07 */), ...teamCols.map(c => `col:${c.id}` as TaskField)]
   const name = (f: TaskField) => (f.startsWith('col:') ? teamCols.find(c => `col:${c.id}` === f)?.name ?? f : t(`names.${f}`))
   const colOf = new Map(cols.filter(c => c.field).map(c => [c.field!, c]))
   const taskCol = cols.find(c => c.task)
@@ -157,7 +165,7 @@ export function AddFieldMenu({ anchor, shown, teamCols, linked, onField, onRegul
   onClose(restore: boolean): void
 }) {
   const t = useTranslations('sheets.fields')
-  const fields: TaskField[] = [...TASK_FIELDS.filter(f => f !== 'title'), ...teamCols.map(c => `col:${c.id}` as TaskField)].filter(f => !shown.has(f))
+  const fields: TaskField[] = [...TASK_FIELDS.filter(f => f !== 'title' && f !== 'platform' /* QF-07 */), ...teamCols.map(c => `col:${c.id}` as TaskField)].filter(f => !shown.has(f))
   const name = (f: TaskField) => (f.startsWith('col:') ? teamCols.find(c => `col:${c.id}` === f)?.name ?? f : t(`names.${f}`))
   const items: MenuItem[] = [
     ...fields.map(f => ({ key: f, text: name(f), group: t('fieldsTitle'), label: <span className="fx-fd-mi"><FieldIcon field={f} />{name(f)}</span>, onSelect: () => onField(f) })),
@@ -283,14 +291,18 @@ export function MatchDialog({ field, colName, values, map, types, linkedRows, on
 }
 
 /** One row of the Content sheet's drawer: a column, who changed it last, ↑ ↓, and its switch. */
-export interface PresetRow { key: string; name: string; icon: TaskField | 'taskcol' | 'regular' | null; shown: boolean; who: string; locked?: boolean; values?: WordField; up: boolean; down: boolean; upLabel: string; downLabel: string }
+export interface PresetRow { key: string; glyph?: import('@/lib/field-catalog').CatalogKind | null; name: string; icon: TaskField | 'taskcol' | 'regular' | null; shown: boolean; who: string; locked?: boolean; values?: WordField; up: boolean; down: boolean; upLabel: string; downLabel: string }
 
 /**
  * Spec 019 stage 2: the drawer of a sheet whose rows come from the board (the
  * Content sheet). Its rows are a preset; its columns are the sheet's fields
  * and the team's own columns, with the same switches as a team sheet's.
  */
-export function PresetFieldsDrawer({ rowsName, rowsHelp, groups, group, onGroup, fields, regular, onToggle, onMove, onValues, onAddRegular, onClose }: {
+export function PresetFieldsDrawer({ rowsName, rowsHelp, groups, group, onGroup, fields, custom, regular, onToggle, onMove, onValues, onAddRegular, onRename, renameLabel, onClose, view }: {
+  /** Fields (25 Nov 2026): custom fields as their own group (Standard first, then Custom, then Sheet only). */
+  custom?: PresetRow[]
+  /** Fields (25 Nov 2026): your own columns, or the Space's default (admins); Reset to Space default. */
+  view?: { mode: 'me' | 'default'; canDefault: boolean; hasOwn: boolean; onMode(mode: 'me' | 'default'): void; onReset(): void }
   rowsName: string
   rowsHelp: string
   groups: { value: string; label: string }[]
@@ -302,17 +314,24 @@ export function PresetFieldsDrawer({ rowsName, rowsHelp, groups, group, onGroup,
   onMove(key: string, dir: -1 | 1): void
   onValues(field: WordField): void
   onAddRegular(anchor: HTMLElement): void
+  /** Spec 026 (§6): rename a column from the drawer (the sheet's rename box opens at the button). */
+  onRename?(key: string, anchor: HTMLElement): void
+  renameLabel?(name: string): string
   onClose(): void
 }) {
   const t = useTranslations('sheets.fields')
   const tu = useTranslations('sheets.ux')
+  const tfs = useTranslations('fieldSystem')
   const ref = useRef<HTMLElement>(null)
+  const [q, setQ] = useState('')
   useEffect(() => { ref.current?.querySelector<HTMLElement>('select, button')?.focus() }, [])
+  const hit = (r: PresetRow) => !q.trim() || r.name.toLowerCase().includes(q.trim().toLowerCase())
   const row = (r: PresetRow) => (
     <li key={r.key} className="fx-fd-row" data-field-row={r.key} data-panel-col={r.key}>
-      {r.icon && <FieldIcon field={r.icon} />}
+      {r.glyph ? <FieldGlyph kind={r.glyph} tone={custom?.includes(r) ? 'custom' : regular.includes(r) ? 'regular' : 'standard'} /> : r.icon && <FieldIcon field={r.icon} />}
       <span className="fx-fd-nm">{r.name}<small className="fx-col-who">{r.who}</small></span>
       {r.values && <button type="button" className="fx-fd-values" data-field-values={r.values} aria-label={tu('valuesFor', { name: r.name })} onClick={() => onValues(r.values!)}>{t('values')}</button>}
+      {onRename && <button type="button" className="fx-fd-mv" data-field-rename={r.key} aria-label={renameLabel?.(r.name) ?? r.name} title={renameLabel?.(r.name)} onClick={e => onRename(r.key, e.currentTarget)}>✎</button>}
       <button type="button" className="fx-fd-mv" aria-label={r.upLabel} disabled={!r.up} onClick={() => onMove(r.key, -1)}>↑</button>
       <button type="button" className="fx-fd-mv" aria-label={r.downLabel} disabled={!r.down} onClick={() => onMove(r.key, 1)}>↓</button>
       <button type="button" role="switch" className="fx-nt-sw" aria-checked={r.shown} aria-label={t('showField', { name: r.name })} data-field-switch={r.key}
@@ -327,6 +346,20 @@ export function PresetFieldsDrawer({ rowsName, rowsHelp, groups, group, onGroup,
         <button type="button" aria-label={t('close')} data-fields-close="" onClick={onClose}>×</button>
       </header>
       <div className="fx-fd-scroll">
+        {view && (
+          <section className="fx-fd-view" data-fields-view={view.mode}>
+            <div className="fx-fd-viewbar">
+              <div className="fx-fd-seg" role="group" aria-label={tfs('justMe')}>
+                <button type="button" aria-pressed={view.mode === 'me'} data-fields-mode="me" onClick={() => view.onMode('me')}>{tfs('justMe')}</button>
+                {view.canDefault && <button type="button" aria-pressed={view.mode === 'default'} data-fields-mode="default" onClick={() => view.onMode('default')}>{tfs('spaceDefault')}</button>}
+              </div>
+              {view.mode === 'me' && view.hasOwn && <button type="button" className="fx-fd-reset" data-fields-reset="" onClick={view.onReset}>{tfs('resetDefault')}</button>}
+            </div>
+            <label className="fx-fd-search">{tfs('search')}
+              <input type="text" value={q} onChange={e => setQ(e.target.value)} placeholder={tfs('searchHint')} data-fields-search="" />
+            </label>
+          </section>
+        )}
         <section>
           <h3>{t('rowsTitle')}</h3>
           <div className="fx-fd-src" data-rows-source="">
@@ -340,13 +373,20 @@ export function PresetFieldsDrawer({ rowsName, rowsHelp, groups, group, onGroup,
           </div>
         </section>
         <section>
-          <h3>{t('fieldsTitle')}</h3>
-          <ul className="fx-fd-list">{fields.map(row)}</ul>
-          <p className="fx-fd-hint">{t('dragHint')}</p>
+          <h3>{custom ? tfs('standard') : t('fieldsTitle')}</h3>
+          <ul className="fx-fd-list">{fields.filter(hit).map(row)}</ul>
+          {!custom && <p className="fx-fd-hint">{t('dragHint')}</p>}
         </section>
+        {custom && (
+          <section data-fields-custom="">
+            <h3>{tfs('custom')}</h3>
+            <ul className="fx-fd-list">{custom.filter(hit).map(row)}</ul>
+            <p className="fx-fd-hint">{t('dragHint')}</p>
+          </section>
+        )}
         <section>
           <h3>{t('regularTitle')}</h3>
-          <ul className="fx-fd-list">{regular.map(row)}</ul>
+          <ul className="fx-fd-list">{regular.filter(hit).map(row)}</ul>
           <button type="button" className="fx-fd-add" data-add-regular="" onClick={e => onAddRegular(e.currentTarget)}><span aria-hidden="true">＋ </span>{t('addRegular')}</button>
         </section>
       </div>

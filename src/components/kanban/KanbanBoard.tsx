@@ -1,5 +1,18 @@
 'use client'
 
+import { bulkSetTaskSpace } from '@/actions/task-spaces'
+import { canActOn } from '@/lib/task-access'
+import { CardActionsProvider, useCardActions } from './CardActions'
+import { CardEditProvider } from '@/components/fields/CardEditor'
+import { setTaskTags } from '@/actions/tags'
+import { sendOrQueue } from '@/lib/save-queue'
+import { mayCreateIn } from '@/lib/space-settings'
+import { BrandGroupProvider } from '@/components/spaces/brandGroup'
+import { useMineScope } from '@/components/views/mine-scope'
+import { spaceSheetId } from '@/lib/sheet-columns'
+import { AddLabelProvider } from '@/components/spaces/addLabel'
+import { newTaskLabel, rangeOf, typesForSpace } from '@/lib/space-settings'
+import { createTask } from '@/actions/tasks'
 import { useState, useMemo, useEffect, useRef, useTransition } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import {
@@ -7,19 +20,30 @@ import {
   MouseSensor, TouchSensor, KeyboardSensor, useSensor, useSensors, closestCorners,
 } from '@dnd-kit/core'
 import { arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
-import type { Task, Member, SLAConfig, Brand, ContentType, TaskComment, TaskAttachment, StageId, BoardView, MoveTaskResult, ContentTheme, InboxState, InboxTab, SheetColumnRecord, SheetValues, SheetId } from '@/types/index'
+import type { Task, Member, SLAConfig, Brand, ContentType, TaskComment, TaskAttachment, StageId, BoardView, MoveTaskResult, ContentTheme, InboxState, InboxTab, SheetColumnRecord, SheetValues, SheetId, TeamSpace, SpaceMember, TaskSpace as TaskSpaceRow, SpaceStage, TaskSpaceStage } from '@/types/index'
+import { useSpaceStages } from '@/components/spaces/useSpaceStages'
+import { setWorkWeekend } from '@/lib/utils'
 import { STAGE_META, ALL_STAGES, NINE_STAGE, EIGHT_STAGE, UPSTREAM_STAGES, startsDownstream } from '@/lib/stage-meta'
 import { inboxModel, openingTab } from '@/lib/inbox'
 import {
   setTaskStage, addComment, bulkUpdateTasks, bulkDeleteTasks, updateTask, updateClip, addClips, addLinkAttachment, dropClip, restoreClip, addVideo, removeAttachment,
 } from '@/actions/tasks'
 import { writeClipField } from '@/actions/sheet-links'
-import { useTranslations } from 'next-intl'
-import { VideoSheet } from '@/components/sheet/VideoSheet'
+import { PIPE } from '@/lib/pipeline-tokens'
+import { useLocale, useTranslations } from 'next-intl'
 import { ContentSheet } from '@/components/content/ContentSheet'
 import type { ContentApi } from '@/components/content/types'
 import { setLinkedRowHeights } from '@/actions/sheets'
 import { addPlan, addPiece, updatePiece, setPieceLink, addTheme, saveTheme, savePillar, removePillar } from '@/actions/content'
+import * as contentRows from '@/actions/content-rows'
+import * as sheetTabs from '@/actions/sheet-tabs'
+import { createPortal } from 'react-dom'
+import { useSheetBar } from '@/components/views/view-chrome'
+import { SheetBarSearch, SheetBarMine } from '@/components/views/SheetBarControls'
+import { TAB_ROWS_ID } from '@/components/content/rows'
+import { tabSheetId } from '@/lib/tab-rows'
+/** Spec 027: the "no theme" group of an added tab stands for no project. */
+const noTheme = (id: string | null | undefined) => (!id || id === TAB_ROWS_ID ? null : id)
 import { makeUploader } from '@/lib/attachment-upload'
 import { useUIStore } from '@/store/useUIStore'
 import { KanbanColumn } from './KanbanColumn'
@@ -30,6 +54,11 @@ import {
 } from './BoardFilters'
 import { BoardHeader } from '@/components/board/BoardHeader'
 import { BoardToolbar } from '@/components/board/BoardToolbar'
+import { ListView } from '@/components/views/ListView'
+import { setBoardSort } from '@/actions/views'
+import { defaultAssigneeFor } from '@/lib/spaces'
+import { isLinkedMedia } from '@/lib/media'
+import { MediaIndexContext, MediaPanelSection, buildMediaIndex } from '@/components/media/MediaLinks'
 import { SortMenu, sortTasks, DEFAULT_SORT, SORT_KEYS, type SortKey } from '@/components/board/SortMenu'
 import { UserMenu } from '@/components/shared/UserMenu'
 import { TaskModal } from './TaskModal'
@@ -45,8 +74,13 @@ import { addColumn, renameColumn, moveColumn, setColumnShown, resizeColumn, upda
 import { applyOp, type LayoutOp } from '@/lib/sheet-columns'
 import { snoozeTask, unsnoozeTasks, setInboxPrefs } from '@/actions/inbox'
 import { useIsPhone } from '@/hooks/useMediaQuery'
+import { featureOnAny } from '@/lib/brand-features'
 import { BulkBar, type BulkPatch } from './BulkBar'
+import { TaskLinkNames, TaskLinksSection, linkNamesByTask, taskLinkFields } from './TaskLinks'
 import { TaskForm } from '@/components/shared/TaskForm'
+import { handoffRequest } from '@/components/handoff/request'
+import { useMoveError } from '@/components/fields/moveErrors'
+import { CardFieldsProvider, useCardFields } from '@/components/fields/CardFields'
 
 type FullTask = Task & {
   brand: Brand
@@ -56,6 +90,11 @@ type FullTask = Task & {
 }
 
 interface KanbanBoardProps {
+  /** Spec 023: custom fields for cards (the field library, attachments, values). */
+  taskFields?: import('@/types/index').TaskFieldDef[]
+  typeFields?: import('@/types/index').TaskTypeFieldLink[]
+  fieldValues?: import('@/types/index').TaskFieldValueRow[]
+  tags?: import('@/types/index').Tag[]
   initialTasks: FullTask[]
   currentUser: Member
   members: Member[]
@@ -76,16 +115,82 @@ interface KanbanBoardProps {
    * Spec 013 R2: 'sheets' shows only one sheet, inside a Sheets folder's
    * workbook — no board header, no Inbox, and the address is the folder's.
    */
-  surface?: 'board' | 'sheets'
-  /** With surface 'sheets': the Content sheet or the video sheet. */
-  sheetsView?: 'content' | 'sheet'
+  surface?: 'board' | 'sheets' | 'view'
+  /** With surface 'sheets': the Content sheet or the video sheet. With 'view': the view to start on. */
+  sheetsView?: 'content' | 'sheet' | 'board'
+  /**
+   * Spec 021: with surface 'view' (a team Space, a brand, My tasks), only the
+   * tasks this returns true for are on the Board. The page around it draws its
+   * own header; the toolbar, columns, drag, bulk and the task panel are the
+   * Board's own, so every move keeps the same rules (FR-011, FR-013a).
+   */
+  scopeTasks?: (t: Task) => boolean
+  /** Spec 021: "+ Task" from a Space adds it to that Space (FR-028). */
+  spaceId?: string
+  /**
+   * Spec 021 (research R6): a brand's Sheet is today's Content and Video
+   * sheets with only that brand's rows — same columns, words and formats.
+   */
+  sheetScope?: (t: Task) => boolean
+  themeScope?: (theme: ContentTheme) => boolean
+  /** The one brand this sheet is narrowed to (a Space › Brand folder, a brand's page): new themes take it. */
+  sheetBrandId?: string | null
+  /** QA 26 Nov 2026 (F04): the brand new tasks start with (else the sheet's brand). */
+  defaultBrandId?: string | null
+  /** Fields (25 Nov 2026): custom fields promoted to Standard, and this person's own sheet columns per view. */
+  standardFields?: string[]
+  myLayouts?: Record<string, import('@/lib/sheet-columns').PersonalLayout>
+  /** Spec 021: live team Spaces, their members, and Shows in rows. */
+  spaces?: TeamSpace[]
+  spaceMembers?: SpaceMember[]
+  taskSpaces?: TaskSpaceRow[]
   /** Spec 013: the linked sheets' saved row heights, by task id. */
   linkedRowHeights?: { content: Record<string, number>; video: Record<string, number> }
+  /** Sheet 2b: the Content sheet's rows. */
+  contentRows?: import('@/lib/content-rows').ContentRowRec[]
+  /** Spec 027 (US3): added tabs' themes and rows (every tab's), and the tab this sheet shows, if one. */
+  tabThemes?: ContentTheme[]
+  tabRows?: import('@/lib/content-rows').ContentRowRec[]
+  tabSheet?: { id: string; linked: boolean; spaceId?: string | null } | null
+  /** Spec 027: a Brand page's Board tab — the brand's tasks from every Space, grouped by theme. */
+  brandBoard?: boolean
+  /** A saved view narrows this sheet's tasks: rows whose task it leaves out hide too. */
+  narrowed?: boolean
+  /** Spec 021: the workspace's C-Check default, for a new task's stage line. */
+  workspaceNineStage?: boolean
+  /** The due-date rule (Settings › Due Dates). */
+  dueRule?: import('@/lib/due-dates').DueRule
+  /** Which board this is, for the member's saved sort ('board', 'space:<id>', 'brand:<id>', 'me'). */
+  boardKey?: string
+  /** The member's saved sort per board. */
+  boardSorts?: Record<string, string>
+  /** Spec 022 (US4): Space stages and tasks' sub-stages. */
+  spaceStages?: SpaceStage[]
+  taskSpaceStages?: TaskSpaceStage[]
 }
 
 const NO_INBOX: InboxState = { readIds: [], snoozes: {}, since: new Date(0).toISOString(), pinned: false, showWeek: false }
 
-export function KanbanBoard({
+export function KanbanBoard(props: KanbanBoardProps) {
+  const names = useMemo(() => new Map(props.initialTasks.map(x => [x.id, x.name])), [props.initialTasks])
+  // Spec 024 (§3): inside a Space, its sheets' add rows use the Space's "New task label".
+  const wrapLocale = useLocale()
+  const wrapSpace = props.spaceId ? props.spaces?.find(x => x.id === props.spaceId) : undefined
+  const sheetAddLabel = wrapSpace ? newTaskLabel(wrapSpace.settings, wrapLocale, '') || null : null
+  return (
+    <AddLabelProvider value={sheetAddLabel}>
+    <CardFieldsProvider fields={props.taskFields} links={props.typeFields} values={props.fieldValues} types={props.contentTypes} members={props.members} taskName={id => names.get(id)} tags={props.tags} spaces={props.spaces} viewSpaceId={props.spaceId ?? null} promoted={props.standardFields} themes={props.themes}>
+      <CardEditProvider brands={props.brands ?? []}>
+        <CardActionsProvider me={{ id: props.currentUser.id, access: props.currentUser.access }}>
+          <KanbanBoardInner {...props} />
+        </CardActionsProvider>
+      </CardEditProvider>
+    </CardFieldsProvider>
+    </AddLabelProvider>
+  )
+}
+
+function KanbanBoardInner({
   initialTasks,
   currentUser,
   members,
@@ -101,9 +206,46 @@ export function KanbanBoard({
   surface = 'board',
   sheetsView = 'content',
   linkedRowHeights,
+  contentRows: contentRows_,
+  tabThemes = [],
+  tabRows = [],
+  tabSheet = null,
+  brandBoard = false,
+  narrowed = false,
+  scopeTasks,
+  spaceId,
+  sheetScope,
+  themeScope,
+  sheetBrandId = null,
+  defaultBrandId = null,
+  standardFields = [],
+  myLayouts = {},
+  taskFields: libraryFields = [],
+  spaces = [],
+  spaceMembers = [],
+  taskSpaces = [],
+  workspaceNineStage = false,
+  dueRule,
+  boardKey,
+  boardSorts,
+  spaceStages = [],
+  taskSpaceStages = [],
 }: KanbanBoardProps) {
+  // Spec 022 (US6): SLA days count the Settings weekend.
+  setWorkWeekend(dueRule?.weekend)
   const embedded = surface === 'sheets'
+  /** Spec 021: hosted by a Space, brand or My tasks page, which owns the header and the address. */
+  const hosted = surface === 'view'
   const [tasks, setTasks]         = useState<FullTask[]>(initialTasks)
+  // Spec 022 (US4): a Space's Board shows its own stages; the Content and Video sheets read their Spaces'.
+  const ss = useSpaceStages(hosted && spaceId ? spaceId : null, spaceStages, taskSpaceStages)
+  const spaceStageCols = !!ss?.own
+  // Spec 026: the Space whose sheet is shown — the page's Space, else the Content Space.
+  // (Outside a Space, the board's "Sheet" is the Video Space's sheet and "Content" the Content Space's.)
+  const pageSheetSpace = (spaceId ? spaces.find(x => x.id === spaceId) : undefined) ?? spaces.find(x => x.key === 'content')
+  const contentStages = useSpaceStages(pageSheetSpace?.id ?? null, spaceStages, taskSpaceStages)
+  const sheetSpaceRef = useRef<string | null>(pageSheetSpace?.id ?? null)
+  const videoStages = useSpaceStages(spaces.find(x => x.key === 'video')?.id ?? null, spaceStages, taskSpaceStages)
   const [activeDragId, setActiveDragId] = useState<string | null>(null)
   const [overStage, setOverStage] = useState<StageId | null>(null)
   const [dragError, setDragError] = useState('')
@@ -119,6 +261,8 @@ export function KanbanBoard({
   // Local drag order is intentionally discarded here — it is never persisted.
   useEffect(() => { setTasks(initialTasks) }, [initialTasks])
   const [themes, setThemes] = useState<ContentTheme[]>(initialThemes)
+  // QA 26 Nov 2026 (QF-13): choice fields (Channels…) filter by their values.
+  const cardFieldCtx = useCardFields()
   useEffect(() => { setThemes(initialThemes) }, [initialThemes])
 
 
@@ -127,6 +271,13 @@ export function KanbanBoard({
   const showTaskForm   = useUIStore(s => s.showTaskForm)
   const setShowTaskForm = useUIStore(s => s.setShowTaskForm)
   const setCelebration = useUIStore(s => s.setCelebration)
+  const openHandoff    = useUIStore(s => s.openHandoff)
+  const tSpaces        = useTranslations('spaces')
+  const tMedia         = useTranslations('media')
+  const moveErr        = useMoveError()
+  const tSheet         = useTranslations('taskSheet')
+  const tViews         = useTranslations('views')
+  const tHandoff       = useTranslations('handoff')
   const searchParams   = useSearchParams()
 
   /**
@@ -135,6 +286,10 @@ export function KanbanBoard({
    * here; written below with the history API like ?view and ?task. Inside a
    * Sheets folder the address is the folder's, so they stay local there.
    */
+  /** Spec 027 (US2): the page this board is on (a Space or brand), for the choices its views share. */
+  const pageKey = boardKey ?? spaceId ?? null
+  // Simple sheet header (25 Nov 2026): the workbook's toolbar row, where this sheet's Search, Filters and Mine go.
+  const sheetBar = useSheetBar()
   const [filters, setFilters] = useState<BoardFilterState>(() =>
     filtersFromParams(surface === 'sheets' ? new URLSearchParams() : searchParams))
 
@@ -152,20 +307,25 @@ export function KanbanBoard({
    * switching never refetches the board.
    */
   const [view, setViewState] = useState<BoardView>(() => {
-    if (embedded) return sheetsView
+    if (embedded || hosted) return sheetsView
     const v = searchParams.get('view')
     return v === 'sheet' || v === 'content' ? v : 'board'
   })
   // The Pipeline tab returns to the pipeline view last shown (spec 011 R10).
   const [lastPipelineView, setLastPipelineView] = useState<'board' | 'sheet'>(() =>
     searchParams.get('view') === 'sheet' ? 'sheet' : 'board')
+  // Spec 027 (US1): a Space page's Board shows its cards or a compact list of the same tasks (remembered here).
+  const layoutKey = `momentum.board.layout.${boardKey ?? spaceId ?? 'board'}`
+  // Owner, 26 Nov 2026: the Cards | List pair is gone, so a board always shows its cards (a List view is added from + View).
+  const boardLayout = 'cards' as 'cards' | 'list'
+  const chooseLayout = (l: 'cards' | 'list') => { void l; void layoutKey }
   // Inside a Sheets folder, "Board" leaves for the board itself.
   const setView = (v: BoardView) => { if (embedded && v === 'board') router.push('/board'); else setViewState(v) }
   useEffect(() => { if (view !== 'content') setLastPipelineView(view) }, [view])
   const [sheetVideo, setSheetVideo] = useState<string | null>(() => searchParams.get('video'))
   const [sheetRow, setSheetRow] = useState<string | null>(() => searchParams.get('row'))
   useEffect(() => {
-    if (embedded) return
+    if (embedded || hosted) return
     const url = new URL(window.location.href)
     const want: Record<string, string | null> = {
       view: view === 'board' ? null : view,
@@ -180,6 +340,22 @@ export function KanbanBoard({
     }
     if (changed) window.history.replaceState(null, '', url)
   }, [view, sheetVideo, sheetRow])
+  // Spec 027 (US2): the page's Board filters are kept per page on this device, so the Board view and the
+  // sheet's Board tab filter the same way.
+  const filtersKey = pageKey ? `momentum.filters.${pageKey}` : null
+  const filtersLoaded = useRef(false)
+  useEffect(() => {
+    if (!filtersKey) return
+    if (!filtersLoaded.current) {
+      filtersLoaded.current = true
+      try {
+        const stored = window.localStorage.getItem(filtersKey)
+        const fromUrl = !embedded && activeFilterCount(filtersFromParams(searchParams)) > 0
+        if (stored && !fromUrl) { setFilters(filtersFromParams(new URLSearchParams(stored))); return }
+      } catch { /* private mode */ }
+    }
+    try { const u = new URL('http://x/'); writeFiltersToUrl(u, filters); window.localStorage.setItem(filtersKey, u.search.slice(1)) } catch { /* private mode */ }
+  }, [filters, filtersKey]) // eslint-disable-line react-hooks/exhaustive-deps
   // replaceState, not pushState: a filter is a refinement of this page, not
   // a place to go Back to. Typing in search is debounced, and the write is
   // guarded, because Safari throws once a page replaces its history too often.
@@ -268,14 +444,17 @@ export function KanbanBoard({
    * Read after mount like every other stored preference: reading
    * localStorage during render makes the server and client disagree.
    */
-  const [scope, setScope] = useState<'me' | 'team'>('me')
-  useEffect(() => {
-    if (window.localStorage.getItem('momentum.board.scope') === 'team') setScope('team')
-  }, [])
-  function chooseScope(next: 'me' | 'team') {
-    setScope(next)
-    try { window.localStorage.setItem('momentum.board.scope', next) } catch { /* private mode */ }
-  }
+  // Spec 021: a hosted Board (a Space, a brand) starts on Everyone — the page
+  // is already the narrowing — and remembers its own choice apart from /board.
+  // Spec 027 (US2): a Space or brand page's Board view and its sheet's Board tab share one choice.
+  const scopeKey = pageKey ? `momentum.scope.${pageKey}` : hosted ? 'momentum.view.scope' : 'momentum.board.scope'
+  // QA 26 Nov 2026 (F13): group a column's cards by brand (Display options), remembered per page.
+  const byBrandKey = `momentum.byBrand.${pageKey ?? 'board'}`
+  const [byBrand, setByBrand] = useState(false)
+  useEffect(() => { try { setByBrand(window.localStorage.getItem(byBrandKey) === '1') } catch { /* private mode */ } }, [byBrandKey])
+  const chooseByBrand = (v: boolean) => { setByBrand(v); try { window.localStorage.setItem(byBrandKey, v ? '1' : '0') } catch { /* private mode */ } }
+  // QA 26 Nov 2026 (F12): the same Mine as the page's List and Calendar views (useMineScope).
+  const [scope, chooseScope] = useMineScope(scopeKey, hosted || pageKey ? 'team' : 'me')
 
   /**
    * How a column orders its own cards (spec: multiple sort options,
@@ -283,14 +462,19 @@ export function KanbanBoard({
    * way as `scope` above — the server's own default order already matches
    * 'due', so there is no first-paint flash while this settles.
    */
-  const [sortBy, setSortBy] = useState<SortKey>(DEFAULT_SORT)
-  useEffect(() => {
-    const stored = window.localStorage.getItem('momentum.board.sort')
-    if (stored && (SORT_KEYS as string[]).includes(stored)) setSortBy(stored as SortKey)
-  }, [])
+  // Saved per person per board, on the server, so it follows them across sessions and devices.
+  const board = boardKey ?? (spaceId ? `space:${spaceId}` : 'board')
+  const savedSort = boardSorts?.[board]
+  // Spec 024 (§5): a Space's default sort, until the member picks their own.
+  const spaceSort = spaceId ? spaces.find(x => x.id === spaceId)?.settings.views.sort : undefined
+  const [sortBy, setSortBy] = useState<SortKey>(savedSort && (SORT_KEYS as string[]).includes(savedSort) ? savedSort as SortKey : spaceSort ?? DEFAULT_SORT)
   function chooseSort(next: SortKey) {
     setSortBy(next)
-    try { window.localStorage.setItem('momentum.board.sort', next) } catch { /* private mode */ }
+    void setBoardSort(board, next === DEFAULT_SORT ? null : next)
+  }
+  function resetSort() {
+    setSortBy(DEFAULT_SORT)
+    void setBoardSort(board, null)
   }
 
   /**
@@ -298,20 +482,27 @@ export function KanbanBoard({
    * the bell and bulk actions. Split once, here; only the video sheet reads
    * `tasks` with them in.
    */
-  const liveTasks = useMemo(() => tasks.filter(t => !t.dropped_at), [tasks])
+  const liveTasks = useMemo(
+    // Spec 022: on Everything (no scope), linked media tasks show through their content task.
+    () => tasks.filter(t => !t.dropped_at && (scopeTasks ? scopeTasks(t) : !isLinkedMedia(t))),
+    [tasks, scopeTasks],
+  )
 
+  // QA 26 Nov 2026 (F13): how many brands the page's tasks span (group by brand needs two or more).
+  const brandsInView = useMemo(() => new Set(liveTasks.map(t => t.brand_id).filter(Boolean)).size, [liveTasks])
   const scopedTasks = useMemo(
     () => (scope === 'me'
-      ? liveTasks.filter(t => (t.assignee_id ?? t.task_owner_id) === currentUser.id)
+      ? liveTasks.filter(t => (t.assignee_id ?? t.task_owner_id) === currentUser.id || !!t.assignee_ids?.includes(currentUser.id))
       : liveTasks),
     [liveTasks, scope, currentUser.id],
   )
 
   const filteredTasks = useMemo(
     () => applyBoardFilters(scopedTasks, filters, {
+      valueOf: (tid, fid) => cardFieldCtx?.values.get(tid)?.get(fid),
       currentUserId: currentUser.id, slaConfig, today,
     }),
-    [scopedTasks, filters, currentUser.id, slaConfig, today],
+    [scopedTasks, filters, currentUser.id, slaConfig, today, cardFieldCtx],
   )
 
   const tasksByStage = useMemo(() => {
@@ -321,12 +512,21 @@ export function KanbanBoard({
     return map
   }, [filteredTasks, sortBy])
 
+  const tasksByEntry = useMemo(() => {
+    const map: Record<string, FullTask[]> = {}
+    if (!ss) return map
+    ss.entries.forEach(e => { map[e.id] = [] })
+    sortTasks(filteredTasks, sortBy).forEach(t => { const e = ss.of(t); if (e && map[e.id]) map[e.id].push(t) })
+    return map
+  }, [filteredTasks, sortBy, ss]) // eslint-disable-line react-hooks/exhaustive-deps
+
   function handleDragStart({ active }: DragStartEvent) {
     setActiveDragId(active.id as string)
   }
 
   /** A drop lands either on a column (its stage id) or on a card in one. */
   function stageOfDropTarget(overId: string): StageId | null {
+    if (overId.startsWith('ss:')) return (ss?.entries.find(e => `ss:${e.id}` === overId)?.stage_id as StageId) ?? null
     if ((ALL_STAGES as string[]).includes(overId)) return overId as StageId
     return (tasks.find(t => t.id === overId)?.status as StageId) ?? null
   }
@@ -349,6 +549,28 @@ export function KanbanBoard({
     const fromStage = dragged.status as StageId
     const toStage   = stageOfDropTarget(over.id as string)
     if (!toStage) return
+
+    // Spec 022 (US4): a Space stage column. Within one original stage it's a sub-stage move
+    // (only this Space changes); to another stage it's a real move, then its sub-stage.
+    if (spaceStageCols && ss) {
+      const overId = over.id as string
+      const entry = overId.startsWith('ss:') ? ss.entries.find(e => `ss:${e.id}` === overId) : ss.of(tasks.find(t => t.id === overId) ?? dragged)
+      if (entry && toStage === fromStage) {
+        if (ss.of(dragged)?.id !== entry.id) void ss.sub(dragged, entry).then(err => { if (err) setDragError(tSpaces('stages.otherStage')) })
+        return
+      }
+      if (entry && entry.position > 0) {
+        const path = dragged.nine_stage ? NINE_STAGE : EIGHT_STAGE
+        if (!path.includes(toStage)) { setDragError(`${STAGE_META[toStage].label_en} isn't part of this task's pipeline`); return }
+        setDragError('')
+        startTransition(async () => {
+          const res = await moveTo(dragged, toStage)
+          if (res.success) await ss.sub({ ...dragged, status: toStage }, entry)
+          else if (res.error !== 'needs_handoff') setDragError(moveErr(res) ?? 'Could not move that task')
+        })
+        return
+      }
+    }
 
     // Same column — a reorder. Position isn't persisted (there is no order
     // column), so this stays local and is discarded on the next server render.
@@ -373,11 +595,12 @@ export function KanbanBoard({
     setDragError('')
     startTransition(async () => {
       const res = await moveTo(dragged, toStage)
-      if (!res.success) {
+      // Spec 021: a hand-off opens its box instead of an error.
+      if (!res.success && res.error !== 'needs_handoff') {
         setDragError(
           res.error === 'not_authorized'
             ? `Only ${STAGE_META[fromStage].owner_role ?? 'the task owner'} can move this out of ${STAGE_META[fromStage].label_en}`
-            : 'Could not move that task. Try again, or reload the board if it keeps happening.',
+            : moveErr(res) ?? 'Could not move that task. Try again, or reload the board if it keeps happening.',
         )
       }
     })
@@ -398,6 +621,10 @@ export function KanbanBoard({
     try { res = await setTaskStage(task.id, toStage) } catch { res = { success: false, shouldCelebrate: false, error: 'generic' } }
     if (!res.success) {
       setTasks(prev => prev.map(t => (t.id === task.id ? { ...t, ...from } : t)))
+      // Spec 021 (FR-030): drag, Inbox and sheet cells all land here — the box
+      // opens for the task, and the card/cell stays where it was until confirmed.
+      const req = handoffRequest(res, task, spaces, taskSpaces, members, tSpaces)
+      if (req) openHandoff(req)
       return res
     }
     router.refresh()
@@ -477,7 +704,14 @@ export function KanbanBoard({
       return r
     },
   }
-  const columnsBundle: ColumnsBundle = { records: colRecords, values: colValues, api: columnsApi }
+  const columnsBundle: ColumnsBundle = {
+    records: colRecords, values: colValues, api: columnsApi,
+    // Spec 021: Task link fields on the Content and Video sheets.
+    taskLinks: {
+      tasks, spaces, brands, me: currentUser, workspaceNineStage, spaceStages,
+      openTask: id => selectTask(id), onCreated: () => router.refresh(), create: createTask,
+    },
+  }
 
   const sheetApi: ContentApi = {
     move: (taskId, to) => {
@@ -495,9 +729,22 @@ export function KanbanBoard({
         optimistic.assignee = members.find(m => m.id === patch.assignee_id)
       }
       patchTask(taskId, optimistic)
-      const res = await updateTask(taskId, patch).catch(() => ({ success: false, error: 'generic' }))
-      if (!res.success) patchTask(taskId, { name: before.name, content_type_label: before.content_type_label, assignee_id: before.assignee_id, assignee: before.assignee })
-      else router.refresh()
+      // QA 26 Nov 2026 (F07, F09): kept and sent again when offline; refused when someone changed it meanwhile.
+      const base: NonNullable<Parameters<typeof updateTask>[1]['base']> = {}
+      if (patch.name !== undefined) base.name = before.name
+      if (patch.content_type_label !== undefined) base.content_type_label = before.content_type_label ?? null
+      if (patch.assignee_id !== undefined) base.assignee_id = before.assignee_id ?? null
+      const res = await sendOrQueue(() => updateTask(taskId, { ...patch, base })).catch(() => ({ success: false, error: 'generic' }))
+      if (!res.success) { patchTask(taskId, { name: before.name, content_type_label: before.content_type_label, assignee_id: before.assignee_id, assignee: before.assignee }); if (res.error === 'changed_meanwhile') router.refresh() }
+      else if (!('queued' in res)) router.refresh()
+      return res
+    },
+    // Owner, 26 Nov 2026: a task's tags, set from the sheet's Tags column.
+    async setTags(taskId, tagIds) {
+      const before = tasks.find(t => t.id === taskId)
+      patchTask(taskId, { tag_ids: tagIds })
+      const res = await setTaskTags(taskId, tagIds).catch(() => ({ success: false as const, error: 'generic' }))
+      if (!res.success) patchTask(taskId, { tag_ids: before?.tag_ids ?? [] }); else router.refresh()
       return res
     },
     async updateClip(taskId, patch) {
@@ -521,10 +768,10 @@ export function KanbanBoard({
         const now = new Date().toISOString()
         const added = res.created.map(c => ({
           ...(video as FullTask),
-          id: c.id, name: c.name, parent_task_id: videoId, parent: { id: videoId, name: video?.name ?? '' },
+          id: c.id, name: c.name, parent_task_id: null, parent: undefined,
           content_type_label: 'Reel', status: 'todo' as StageId, stage_date: now.slice(0, 10),
           task_owner_id: currentUser.id, task_owner: currentUser, assignee_id: null, assignee: undefined,
-          due_date: null, priority: 'Medium' as const, created_at: now, updated_at: now,
+          due_date: null, priority: 'Normal' as const, created_at: now, updated_at: now,
           comments: [], subtasks: [], published_url: null, dropped_at: null, clip: c.clip,
           cover_image_url: undefined, cover_thumb: undefined,
           attachments: c.link_attachment ? [{ ...c.link_attachment, task_id: c.id, uploaded_by: currentUser.id }] : [],
@@ -592,7 +839,7 @@ export function KanbanBoard({
         const base = tasks[0]
         if (base) setTasks(prev => [{
           ...base, id: res.id!, name: name.trim(), parent_task_id: null, parent: undefined, project_id: null, pillar_id: null,
-          content_type_label: 'Video', status: 'todo' as StageId, stage_date: now.slice(0, 10), due_date: null, priority: 'Medium' as const,
+          content_type_label: 'Video', status: 'todo' as StageId, stage_date: now.slice(0, 10), due_date: null, priority: 'Normal' as const,
           task_owner_id: currentUser.id, task_owner: currentUser, assignee_id: currentUser.id, assignee: currentUser,
           created_at: now, updated_at: now, comments: [], subtasks: [], attachments: [], published_url: null, post_url: null, dropped_at: null, clip: null,
           cover_image_url: undefined, cover_thumb: undefined,
@@ -625,7 +872,14 @@ export function KanbanBoard({
     },
     // ── the Content sheet (spec 009) ──
     async addPlan(rows, opts) {
-      const res = await addPlan(rows, opts).catch(() => ({ success: false as const, error: 'generic' }))
+      // Spec 027: pasted into an added tab, the lines are the tab's rows (tasks when it is linked).
+      if (tabSheet) {
+        const t = opts.target ? { projectId: noTheme(opts.target.projectId), pillarId: opts.target.pillarId ?? null } : null
+        const r = await sheetTabs.pasteTabRows(tabSheet.id, t, rows.map(x => ({ title: x.title, theme: x.theme, pillar: x.pillar, custom: x.custom }))).catch(() => ({ success: false as const, error: 'generic' }))
+        if (r.success) router.refresh()
+        return r.success ? { success: true, rowsCreated: r.rowsCreated, created: r.created } : r
+      }
+      const res = await addPlan(rows, { ...opts, spaceId: sheetSpaceRef.current }).catch(() => ({ success: false as const, error: 'generic' }))
       if (res.success) router.refresh()
       return res
     },
@@ -650,7 +904,7 @@ export function KanbanBoard({
               }
             })(),
             parent_task_id: null, parent: null,
-            due_date: null, priority: 'Medium' as const, created_at: now, updated_at: now, comments: [], subtasks: [], attachments: [],
+            due_date: null, priority: 'Normal' as const, created_at: now, updated_at: now, comments: [], subtasks: [], attachments: [],
             published_url: null, post_url: null, dropped_at: null, clip: null, cover_image_url: undefined, cover_thumb: undefined,
           }, ...prev])
         }
@@ -663,7 +917,7 @@ export function KanbanBoard({
       if (!before) return { success: false, error: 'not_found' }
       patchTask(taskId, patch as Partial<FullTask>)
       const res = await updatePiece(taskId, patch).catch(() => ({ success: false as const, error: 'generic' }))
-      if (!res.success) patchTask(taskId, { pillar_id: before.pillar_id, due_date: before.due_date, post_url: before.post_url, published_url: before.published_url })
+      if (!res.success) patchTask(taskId, { pillar_id: before.pillar_id, due_date: before.due_date, publish_date: before.publish_date, post_url: before.post_url, published_url: before.published_url })
       else router.refresh()
       return res
     },
@@ -709,6 +963,40 @@ export function KanbanBoard({
       }
       return res
     },
+    // ── sheet 2b: rows, themes and pillars (each refreshes the page's data) ──
+    ...(() => {
+      const fail = { success: false as const, error: 'generic' }
+      const run = <A extends unknown[], R extends { success: boolean }>(fn: (...a: A) => Promise<R>) => async (...a: A): Promise<R> => {
+        // QA 26 Nov 2026 (F07): an edit made offline is kept and sent when the connection is back.
+        const res = await sendOrQueue(() => fn(...a)).catch(() => fail as unknown as R) as R
+        if (res.success && !('queued' in (res as object))) router.refresh()
+        return res
+      }
+      return {
+        // Spec 026: every call carries the Space whose sheet this is; spec 027: and the added tab, if it is one.
+        addRow: run((input: Parameters<typeof contentRows.addRow>[0]) => contentRows.addRow({ ...input, projectId: noTheme(input.projectId), spaceId: sheetSpaceRef.current, sheetId: tabSheet?.id ?? null })),
+        updateRow: run(contentRows.updateRow),
+        moveRow: run((id: string, to: Parameters<typeof contentRows.moveRow>[1]) => contentRows.moveRow(id, { ...to, projectId: noTheme(to.projectId) })),
+        indentRow: run(contentRows.indentRow), deleteRow: run(contentRows.deleteRow), rowToTask: run(contentRows.rowToTask),
+        linkRowTask: run(contentRows.linkRowTask),
+        bulkSpace: run(bulkSetTaskSpace),
+        bulkDelete: run(bulkDeleteTasks),
+        // QA 26 Nov 2026 (F04): a row made into a task in a brand folder or on a Brand page takes that brand.
+        makeTask: run((id: string, o: Parameters<typeof contentRows.makeTask>[1]) => contentRows.makeTask(id, { ...o, brandId: o?.brandId ?? sheetBrandId ?? null })), unlinkRow: run(contentRows.unlinkRow),
+        reorderThemes: run((a: string, b: string, w: 'before' | 'after') => contentRows.reorderThemes(a, b, w, sheetSpaceRef.current, tabSheet?.id ?? null)),
+        removeSheetTheme: run((a: string, d: { projectId: string; pillarId?: string | null } | null) => contentRows.removeSheetTheme(a, d ? { ...d, projectId: noTheme(d.projectId) } : d, sheetSpaceRef.current, tabSheet?.id ?? null)),
+        addPillarAt: run((a: string, n: string, anchor?: { pillarId: string; where: 'above' | 'below' } | null) => contentRows.addPillarAt(a, n, anchor, sheetSpaceRef.current, tabSheet?.id ?? null)),
+        reorderPillars: run((a: string, b: string, c: string, w: 'before' | 'after') => contentRows.reorderPillars(a, b, c, w, sheetSpaceRef.current, tabSheet?.id ?? null)),
+        removePillarTo: run((a: string, d: { projectId: string; pillarId?: string | null } | null) => contentRows.removePillarTo(a, d, sheetSpaceRef.current, tabSheet?.id ?? null)),
+        // A theme added in a Space › Brand folder, or on a brand's page, belongs to that brand.
+        addSheetTheme: run((input: { name: string; anchor?: { projectId: string; where: 'above' | 'below' } | null }) => contentRows.addSheetTheme({ ...input, spaceId: sheetSpaceRef.current, brandId: sheetBrandId, sheetId: tabSheet?.id ?? null })),
+        themeNames: () => contentRows.themeNames(sheetSpaceRef.current, sheetBrandId, tabSheet?.id ?? null).catch(() => []),
+        ...(tabSheet ? {
+          removeTabRow: run((id: string, mode: 'tab' | 'archive') => sheetTabs.removeTabRow(id, mode)),
+          addExistingTasks: run((ids: string[]) => sheetTabs.addExistingTasks(tabSheet.id, ids)),
+        } : {}),
+      }
+    })(),
     async removePillar(id) {
       const res = await removePillar(id).catch(() => ({ success: false as const, error: 'generic' }))
       if (res.success) {
@@ -733,6 +1021,17 @@ export function KanbanBoard({
 
   // "Now" is the server's day until mount, so the first render matches; then
   // the device's own clock, ticking each minute for "today" and "late".
+  // User, 2026-11-23: a linked row's Status follows its task, so moves made elsewhere
+  // show here without a reload — on focus, and every 30 seconds while visible and idle.
+  useEffect(() => {
+    const busy = () => { const a = document.activeElement as HTMLElement | null; return !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable) || !!document.querySelector('[role="dialog"], [role="listbox"], [role="menu"]') }
+    const tick = () => { if (document.visibilityState === 'visible' && !busy()) router.refresh() }
+    const onVisible = () => { if (document.visibilityState === 'visible') tick() }
+    window.addEventListener('focus', tick)
+    document.addEventListener('visibilitychange', onVisible)
+    const id = window.setInterval(tick, 30_000)
+    return () => { window.removeEventListener('focus', tick); document.removeEventListener('visibilitychange', onVisible); window.clearInterval(id) }
+  }, [router])
   const [now, setNow] = useState<Date>(today)
   useEffect(() => {
     setNow(new Date())
@@ -883,6 +1182,7 @@ export function KanbanBoard({
    * localStorage while rendering makes the server and client disagree.
    */
   const [showUpstream, setShowUpstream] = useState(true)
+  const boardLocale = useLocale()
   const isPhone = useIsPhone()
   useEffect(() => {
     const stored = window.localStorage.getItem('momentum.board.upstream')
@@ -892,9 +1192,16 @@ export function KanbanBoard({
     setShowUpstream(v)
     try { window.localStorage.setItem('momentum.board.upstream', v ? '1' : '0') } catch { /* private mode */ }
   }
-  const stagesInScope = showUpstream
-    ? ALL_STAGES
-    : ALL_STAGES.filter(id => !(UPSTREAM_STAGES as string[]).includes(id))
+  // Spec 022: a media board's tasks start at Ready For Design, so it has no writing columns.
+  // Spec 024 (§2): a Space's board shows the stages from its "Starts at" to its "Ends at".
+  const viewSpace = hosted && spaceId ? spaces.find(x => x.id === spaceId) : undefined
+  const stagesInScope = viewSpace
+    ? rangeOf(viewSpace.settings.flow)
+    : showUpstream
+      ? ALL_STAGES
+      : ALL_STAGES.filter(id => !(UPSTREAM_STAGES as string[]).includes(id))
+  // QA 26 Nov 2026 (F15): the Space's own word for a new task; "New task" where there's no Space or none set.
+  const addLabel = newTaskLabel(viewSpace?.settings, boardLocale, tSpaces('config.newLabelDefault'))
 
   /* Stacked, an empty stage is a heading with nothing beneath it.
    *
@@ -954,8 +1261,12 @@ export function KanbanBoard({
    * second change can be chained onto the same set — and so the "N changed"
    * note has a bar left to sit in, since the bar disappears at zero.
    */
+  // Owner, 30 Nov 2026 (a, c): of the selected tasks, those you may delete (the editing rule).
+  const cardActions = useCardActions()
+  const tActs = useTranslations('cardActions')
+  const deletableIds = liveTasks.filter(t => selected.has(t.id) && canActOn({ ...t, assignee_id: t.assignee_id ?? null }, currentUser)).map(t => t.id)
   function runBulk(
-    fn: () => Promise<{ changed: number; refused: number; error?: string }>,
+    fn: () => Promise<{ changed: number; refused: number; handoff?: number; error?: string }>,
     clearAfter = false,
   ) {
     setBulkBusy(true)
@@ -964,11 +1275,11 @@ export function KanbanBoard({
       const res = await fn()
       setBulkBusy(false)
       if (res.error) { setBulkNote(res.error); return }
-      setBulkNote(
-        res.refused > 0
-          ? `${res.changed} changed · ${res.refused} not yours`
-          : `${res.changed} changed`,
-      )
+      setBulkNote([
+        res.refused > 0 ? `${res.changed} changed · ${res.refused} not yours` : `${res.changed} changed`,
+        // Spec 021 (FR-030a): bulk moves skip tasks that need a hand-off, and say so.
+        res.handoff ? tHandoff('refused', { n: res.handoff }) : '',
+      ].filter(Boolean).join(' · '))
       if (clearAfter) setSelected(new Set())
       router.refresh()
       setTimeout(() => setBulkNote(''), 5000)
@@ -991,10 +1302,14 @@ export function KanbanBoard({
   const taskPanel = selectedTask && (
     <TaskModal
       task={selectedTask}
+      stageNameOf={hosted && spaceId && ss ? s => ss.stageName(s) : undefined}
+      themes={themes}
+      sectionOrder={viewSpace?.settings.section_order}
       currentUser={currentUser}
       stages={[]}
       slaConfig={slaConfig}
       today={today}
+      dueDaysBefore={dueRule?.daysBefore}
       brands={brands}
       members={members}
       contentTypes={contentTypes}
@@ -1006,9 +1321,22 @@ export function KanbanBoard({
       initialCommentId={commentFor?.taskId === selectedTask.id ? commentFor.commentId : undefined}
       initialSection={sectionFor?.taskId === selectedTask.id ? sectionFor.section : undefined}
       onOpenSheet={openSheet}
+      spaces={spaces}
+      taskSpaces={taskSpaces}
+      linksSection={<>
+        <MediaPanelSection key={`m-${selectedTask.id}`} task={selectedTask as never} tasks={tasks as never} onOpenTask={id => selectTask(id)} />
+        <TaskLinksSection key={selectedTask.id} taskId={selectedTask.id} brandId={selectedTask.brand_id}
+          fields={taskLinkFields(colRecords, colValues, selectedTask.id)} ctx={columnsBundle.taskLinks!}
+          set={async (columnId, value) => (await columnsApi.setValue(columnId, selectedTask.id, value)).success} />
+      </>}
       onClose={() => { setPreviewFor(null); setCommentFor(null); setSectionFor(null); selectTask(null) }}
     />
   )
+
+  // Spec 022: media links for the cards.
+  const mediaIndex = useMemo(() => buildMediaIndex(tasks as never), [tasks])
+  // Spec 021: each card's Task links, by name.
+  const linkNames = useMemo(() => linkNamesByTask(colRecords, colValues, new Map(tasks.map(x => [x.id, x.name]))), [colRecords, colValues, tasks])
 
   /* ── The header (spec 011): top bar and title row, on every view ── */
   const header = (
@@ -1031,7 +1359,7 @@ export function KanbanBoard({
         </>
       }
       account={<UserMenu member={currentUser} variant="header" />}
-      canCreate={currentUser.access !== 'user'}
+      canCreate
       onNewTask={() => setShowTaskForm(true)}
     />
   )
@@ -1053,58 +1381,104 @@ export function KanbanBoard({
       buttonRef={inboxBtn}
     />
   )
+  // Spec 021: the creator's own pipeline Spaces, for "Show in" when not created from a Space.
+  const mySpaces = spaces.filter(x => spaceMembers.some(r => r.space_id === x.id && r.member_id === currentUser.id))
+  // QA 26 Nov 2026 (F27): Make task's "In Space" lists only Spaces you may create in, named in your language.
+  const makeSpaces = spaces.filter(x => mayCreateIn(x.settings, currentUser, spaceMembers.filter(r => r.space_id === x.id).map(r => r.member_id)))
+    .map(x => ({ id: x.id, name: (boardLocale === 'ar' && (x.settings as { name_ar?: string | null } | null)?.name_ar) || x.name }))
+  // Spec 024 (§3): in a Space, the form offers its allowed task types, the default first.
+  const formSpace = spaceId ? spaces.find(x => x.id === spaceId) : undefined
   const taskForm = showTaskForm && (
     <TaskForm
       currentUser={currentUser}
       brands={brands}
-      contentTypes={contentTypes}
+      contentTypes={typesForSpace(formSpace?.settings, contentTypes)}
       members={members}
+      spaceId={spaceId ?? null}
+      defaultBrandId={defaultBrandId ?? sheetBrandId}
+      label={addLabel}
+      spaceChoices={mySpaces.map(x => ({ id: x.id, name: x.name }))}
+      spaceAssignees={Object.fromEntries(spaces.map(x => [x.id, defaultAssigneeFor(x, members, spaceMembers.filter(r => r.space_id === x.id).map(r => r.member_id))]))}
+      dueRule={dueRule}
     />
   )
 
-  if (view === 'content') {
+  // Spec 026: one sheet system. In a Space it is that Space's sheet; outside one, "Sheet" is the Video
+  // Space's and "Content" the Content Space's. The old Video sheet (videos with clip details) is gone.
+  const sheetSpace = tabSheet ? spaces.find(x => x.id === tabSheet.spaceId) ?? pageSheetSpace
+    : brandBoard || spaceId ? pageSheetSpace : view === 'sheet' ? spaces.find(x => x.key === 'video') ?? pageSheetSpace : pageSheetSpace
+  const sheetSpaceId = sheetSpace?.id ?? null
+  sheetSpaceRef.current = sheetSpaceId
+  if (view === 'content' || view === 'sheet') {
+    // Spec 027 (US2): in a Space, the sheet's Board tab lists the board's tasks under the Board's own filter
+    // (Mine / Everyone and Filters, shared with the Board view), and shows that filter bar above it.
+    const boardTab = (!!spaceId || brandBoard) && !tabSheet
+    const isMine = (t: FullTask) => (t.assignee_id ?? t.task_owner_id) === currentUser.id || !!t.assignee_ids?.includes(currentUser.id)
+    const boardTasks = boardTab
+      ? applyBoardFilters(tasks.filter(t => (scopeTasks ? scopeTasks(t) : true) && (scope !== 'me' || isMine(t))), filters, { currentUserId: currentUser.id, slaConfig, today, valueOf: (tid, fid) => cardFieldCtx?.values.get(tid)?.get(fid) })
+      : undefined
+    // QF-01: the shared themes (not the folder brand's own) that this folder's tasks sit under.
+    // In a Space › Brand folder (themeScope), only the folder's own tasks — the same as its Board — so a task of another
+    // brand with a row under a theme shown here never appears in this brand's sheet.
+    const sheetTasks = tasks.filter(t => (sheetScope ? sheetScope(t) : true) && (themeScope && scopeTasks ? scopeTasks(t) : true))
+    const borrowedThemes = new Set(themeScope ? themes.filter(th => !themeScope(th) && sheetTasks.some(t => t.project_id === th.id)).map(th => th.id) : [])
     return (
       <div className={`fx-board-page is-sheet${embedded ? ' is-embedded' : ''}`}>
-        {!embedded && header}
+        {!embedded && !hosted && header}
+        {sheetBar?.tools && createPortal(
+          <span className="fx-sheetbar-own" data-board-tab-filters="">
+            <SheetBarSearch value={filters.search} onChange={v => setFilters(f => ({ ...f, search: v }))} />
+            {boardTab && <span className="fx-sheetbar-filters"><FiltersButton filters={filters} onChange={setFilters} tasks={liveTasks} members={members} /></span>}
+            {boardTab && <SheetBarMine me={currentUser} on={scope === 'me'} onToggle={() => chooseScope(scope === 'me' ? 'team' : 'me')} />}
+          </span>, sheetBar.tools)}
+        {boardTab && !sheetBar && (
+          <div className="fx-board-tab-bar" data-board-tab-filters="">
+            <BoardToolbar
+            me={currentUser}
+              scope={scope} onScope={chooseScope} brands={brands}
+              hideBrands={!!spaceId || !!boardKey?.startsWith('brand:')}
+              brandIds={filters.brandIds} onBrandIds={ids => setFilters(f => ({ ...f, brandIds: ids }))}
+              noProject={null}
+              filters={<FiltersButton filters={filters} onChange={setFilters} tasks={liveTasks} members={members} themes={themes} />}
+              sort={null} view="board" onView={() => {}} display={null} noViewPair />
+          </div>
+        )}
         <ContentSheet
-          tasks={tasks}
-          themes={themes}
+          brands={brands}
+          boardTasks={boardTasks}
+          noThemeAdd={brandBoard && !tabSheet}
+          boardFiltered={boardTab && (narrowed || scope === 'me' || activeFilterCount(filters) > 0)}
+          // QA 26 Nov 2026 (QF-03): a Brand page shows the original stage names in every view, as its Board does.
+          stages={brandBoard && !spaceId ? null : sheetSpace?.key === 'video' && !spaceId ? videoStages : contentStages}
+          tasks={sheetTasks}
+          themes={tabSheet
+            ? tabThemes.filter(th => th.sheet_id === tabSheet.id)
+            // A brand's Board tab: its themes from every Space's sheet, once each.
+            : brandBoard
+              ? [...new Map(themes.filter(th => th.brand_id === sheetBrandId || boardTasks?.some(t => t.project_id === th.id)).map(th => [th.id, th])).values()]
+              // QA 28 Nov 2026 (QF-01): a Space › Brand folder lists its brand's themes and any shared theme its
+              // tasks sit under (Strategy, Newsjacking…), so every task on the folder's board is on its sheet too.
+              : (themeScope ? themes.filter(th => themeScope(th) || borrowedThemes.has(th.id)) : themes).filter(th => !sheetSpaceId || !th.space_id || th.space_id === sheetSpaceId)}
+          tab={tabSheet ?? undefined}
           me={currentUser}
           members={members}
           contentTypes={types}
           columns={columnsBundle}
-          rowHeights={linkedRowHeights?.content}
+          rowHeights={sheetSpace?.key === 'content' || !sheetSpace ? linkedRowHeights?.content : undefined}
+          // QF-01: a shared theme shown in a brand folder brings only this brand's tasks, not other brands' plain rows.
+          rows={tabSheet ? tabRows.filter(r => r.sheet_id === tabSheet.id) : brandBoard ? undefined : contentRows_?.filter(r => (!sheetSpaceId || !r.space_id || r.space_id === sheetSpaceId) && !(!r.task_id && r.project_id && borrowedThemes.has(r.project_id)))}
+          sheet={tabSheet ? tabSheetId(tabSheet.id) : brandBoard && sheetBrandId ? `rows:brand:${sheetBrandId}` : sheetSpace ? spaceSheetId(sheetSpace) : 'content'}
+          fieldSystem={{
+            promoted: standardFields, layouts: myLayouts,
+            viewKey: tabSheet ? tabSheetId(tabSheet.id) : brandBoard && sheetBrandId ? `rows:brand:${sheetBrandId}` : `${sheetSpace ? spaceSheetId(sheetSpace) : 'content'}${sheetBrandId ? `:${sheetBrandId}` : ''}`,
+            space: sheetSpace ?? null, spaces, library: libraryFields,
+          }}
+          space={sheetSpace ?? null}
+          spaces={spaces}
+          makeSpaces={makeSpaces}
+          taskSpaces={taskSpaces}
           onOpenTask={id => selectTask(id)}
           onOpenVideoSheet={id => { setSheetVideo(id); setSheetRow(null); setView('sheet') }}
-          onView={v => setView(v)}
-          query={filters.search}
-          api={sheetApi}
-        />
-        {taskPanel}
-        {!embedded && inboxOpen && inboxPanel(false)}
-        {taskForm}
-      </div>
-    )
-  }
-
-  if (view === 'sheet') {
-    return (
-      <div className={`fx-board-page is-sheet${embedded ? ' is-embedded' : ''}`}>
-        {!embedded && header}
-        <VideoSheet
-          tasks={tasks}
-          me={currentUser}
-          members={members}
-          contentTypes={types}
-          columns={columnsBundle}
-          rowHeights={linkedRowHeights?.video}
-          slaConfig={slaConfig}
-          themes={themes}
-          hasStorage={hasStorage}
-          videoId={sheetVideo}
-          highlightId={sheetRow}
-          onOpenVideo={id => { setSheetVideo(id); setSheetRow(null) }}
-          onOpenTask={(id, opts) => { setPreviewFor(opts?.previewId ? { taskId: id, previewId: opts.previewId } : null); selectTask(id) }}
           onView={v => setView(v)}
           query={filters.search}
           api={sheetApi}
@@ -1122,6 +1496,8 @@ export function KanbanBoard({
     : null
 
   return (
+    <TaskLinkNames.Provider value={linkNames}>
+    <MediaIndexContext.Provider value={mediaIndex}>
     <div
       className={selected.size > 0 ? 'fx-board-selecting' : undefined}
       style={{
@@ -1130,24 +1506,29 @@ export function KanbanBoard({
       }}
     >
       <div className="fx-hd-wrap">
-        {header}
+        {!hosted && header}
         <BoardToolbar
+            me={currentUser}
           scope={scope}
           onScope={chooseScope}
           brands={brands}
+          hideBrands={hosted && (!!spaceId || !!boardKey?.startsWith('brand:'))}
           brandIds={filters.brandIds}
           onBrandIds={ids => setFilters(f => ({ ...f, brandIds: ids }))}
           noProject={noProject}
-          filters={<FiltersButton filters={filters} onChange={setFilters} tasks={liveTasks} members={members} />}
-          sort={<SortMenu value={sortBy} onChange={chooseSort} />}
-          view="board"
-          onView={v => setView(v)}
+          filters={<FiltersButton filters={filters} onChange={setFilters} tasks={liveTasks} members={members} themes={themes} />}
+          sort={<SortMenu value={sortBy} onChange={chooseSort} onReset={resetSort} noPriority={!featureOnAny(liveTasks.map(x => x.brand), 'priorities')} />}
+          view={hosted && boardLayout === 'list' ? 'sheet' : 'board'}
+          onView={v => (hosted ? chooseLayout(v === 'sheet' ? 'list' : 'cards') : setView(v))}
+          layoutToggle={hosted}
           display={
             <ViewMenu
               showWeek={inbox.showWeek}
               onShowWeek={v => void savePrefs({ showWeek: v })}
               upstream={showUpstream}
               onUpstream={setUpstream}
+              byBrand={byBrand}
+              onByBrand={brandsInView > 1 ? chooseByBrand : undefined}
             />
           }
         />
@@ -1210,12 +1591,38 @@ export function KanbanBoard({
             columns at 244px is about seven screens wide, and shrinking them
             makes a worse tool rather than a smaller one; stacked, each stage
             is a heading with its cards at full width under it. */}
-        <div className="fx-board-cols" style={{
+        {/* Spec 027 (US1): on a Space page, List shows the same board as a compact list; it never opens the sheet. */}
+        {hosted && boardLayout === 'list' ? (
+          <div data-board-list="">
+            <ListView tasks={filteredTasks as never} brands={brands} members={members} slaConfig={slaConfig} today={today}
+              spaceStages={ss ?? null} onOpen={id => selectTask(id)} />
+          </div>
+        ) : <BrandGroupProvider value={byBrand && brandsInView > 1}><div className="fx-board-cols" style={{
           display: 'grid', gridAutoFlow: 'column', gridAutoColumns: '244px',
           gap: 14, marginTop: 14, alignItems: 'start', overflowX: 'auto',
           minWidth: 0, padding: '0 26px 16px 38px',
         }}>
-          {shownStages.map(stageId => {
+          {spaceStageCols && ss && ss.entries.filter(e => shownStages.includes(e.stage_id) || (!isPhone && stagesInScope.includes(e.stage_id))).map(e => (
+            <KanbanColumn
+              key={e.id}
+              stage={STAGE_META[e.stage_id]}
+              spaceStage={{ id: e.id, name: e.name, named: e.named }}
+              tasks={tasksByEntry[e.id] ?? []}
+              currentUser={currentUser}
+              members={members}
+              slaConfig={slaConfig}
+              today={today}
+              highlight={overStage === e.stage_id && activeDragId !== null}
+              onSelectTask={id => selectTask(id)}
+              onAddTask={() => setShowTaskForm(true)}
+              addLabel={addLabel}
+              selectedIds={selected}
+              selecting={selected.size > 0}
+              onToggleSelect={toggleSelect}
+              onSelectAll={selectStage}
+            />
+          ))}
+          {!spaceStageCols && shownStages.map(stageId => {
             const stage      = STAGE_META[stageId]
             const stageTasks = tasksByStage[stageId] ?? []
 
@@ -1230,7 +1637,9 @@ export function KanbanBoard({
                 today={today}
                 highlight={overStage === stageId && activeDragId !== null}
                 onSelectTask={id => selectTask(id)}
-                onAddTask={currentUser.access !== 'user' ? () => setShowTaskForm(true) : undefined}
+                // Spec 021 (FR-027a): everyone may create tasks they own.
+                onAddTask={() => setShowTaskForm(true)}
+                addLabel={addLabel}
                 selectedIds={selected}
                 selecting={selected.size > 0}
                 onToggleSelect={toggleSelect}
@@ -1238,7 +1647,7 @@ export function KanbanBoard({
               />
             )
           })}
-        </div>
+        </div></BrandGroupProvider>}
 
         {/* The dragged card itself — a sortable item does not follow the
             pointer across columns, the overlay does. */}
@@ -1264,13 +1673,32 @@ export function KanbanBoard({
 
       <BulkBar
         count={selected.size}
+        selectedBrands={liveTasks.filter(x => selected.has(x.id)).map(x => x.brand)}
         members={members}
         brands={brands}
         types={contentTypes}
         busy={bulkBusy}
         note={bulkNote}
         onApply={(patch: BulkPatch) => runBulk(() => bulkUpdateTasks([...selected], patch))}
-        onDelete={() => runBulk(() => bulkDeleteTasks([...selected]), true)}
+        // Owner, 30 Nov 2026: add the selection to a Space, or take it off one (never off its last Space).
+        spaces={spaces.filter(sp => !sp.archived_at).map(sp => ({ id: sp.id, name: sp.name }))}
+        onSpace={(spaceId, op) => runBulk(async () => {
+          const r = await bulkSetTaskSpace([...selected], spaceId, op)
+          if (r.kept) cardActions?.say(tActs('spaceKept', { n: r.kept }))
+          return r
+        })}
+        // Owner, 30 Nov 2026 (a): only the tasks you may delete are sent; the rest are named in a notice that stays.
+        deletable={deletableIds.length}
+        onDelete={() => {
+          const skipped = selected.size - deletableIds.length
+          runBulk(async () => {
+            const r = await bulkDeleteTasks(deletableIds)
+            const notYours = skipped + (r.refused ?? 0)
+            if (notYours) cardActions?.say(tActs('bulkNotDeleted', { done: r.changed, n: notYours }))
+            else if (r.changed) cardActions?.say(tActs('bulkDeleted', { n: r.changed }))
+            return r
+          }, true)
+        }}
         onClear={() => { setSelected(new Set()); setBulkNote('') }}
       />
 
@@ -1280,5 +1708,7 @@ export function KanbanBoard({
       {/* Task creation form */}
       {taskForm}
     </div>
+    </MediaIndexContext.Provider>
+    </TaskLinkNames.Provider>
   )
 }

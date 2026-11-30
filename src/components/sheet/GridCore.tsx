@@ -31,7 +31,7 @@
  * clips, pieces, themes or blank sheets.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { parseClipboard, pastePlan, serialise, toGrid, toStyles } from '@/lib/sheet-clipboard'
+import { parseClipboard, pastePlan, serialise, toGrid, toKeys, toStyles } from '@/lib/sheet-clipboard'
 import { edge as dataEdge, subtract, unionCells, copyLayout, MAX_AREAS, colLetters } from '@/lib/sheet-selection'
 import type { CellCss } from '@/lib/sheet-format'
 import type { CellStyle } from '@/types/index'
@@ -81,6 +81,14 @@ export interface GridModel<R extends { key: string }> {
   /** Columns a row actually has; null = every column. A two-entry list spans its last cell. */
   colsOf?(row: R): GridCol[] | null
   rowProps(row: R, index: number): { className: string; level: number; expanded?: boolean; taskId?: string }
+  /** Sheet 2b: a key on a cell (not editing), before the grid's own keys; true = handled (e.g. Tab indents a row). */
+  onRowKey?(row: R, col: GridCol, e: React.KeyboardEvent): boolean
+  /** Sheet 2b: rows dragged by their row number, dropped before, after or on another row. */
+  rowDrag?: {
+    can(row: R): boolean
+    accepts(from: R, to: R, where: 'before' | 'after' | 'on'): boolean
+    drop(from: R, to: R, where: 'before' | 'after' | 'on'): void
+  }
   cellRole(row: R, col: GridCol): 'rowheader' | 'gridcell'
   cellClass(row: R, col: GridCol): string
   isText(row: R, col: GridCol): boolean
@@ -190,6 +198,10 @@ export interface GridModel<R extends { key: string }> {
   /** The look a copy carries to Excel and Google Sheets, and the text as shown (EGP 12,500.00). */
   copyStyle?(row: R, col: GridCol): CellStyle | null
   copyShown?(row: R, col: GridCol): string
+  /** Spec 015 FR-041: where a copied cell is, for its comments ("sheet|rowKey|colKey"); null when it can't hold one. */
+  copyKey?(row: R, col: GridCol): string | null
+  /** Spec 015 FR-041: a paste carries the copied cells' comment threads to the cells it lands on. */
+  pasteComments?(pairs: { from: string; r: number; c: number }[]): void
   /**
    * Merged cells (blank sheets): the top-left cell is drawn over the area,
    * `{ width, height }` in px; the cells under it are 'covered'.
@@ -253,7 +265,14 @@ export const tipsBus: { lists: string[][] } = { lists: [] }
 /** A linked grid's status-bar news: the mode text (undefined = unchanged, null = Ready) and the selection's figures. */
 export const STATUS_EVENT = 'momentum:sheet-status'
 
-export const ROW_H = 24
+/**
+ * Sheet look (user, 25 Nov 2026): roomier rows and headings. These match the CSS (--sheet-row-h,
+ * --sheet-head-h): the windowed scrolling and the frozen rows' offsets are worked out from them.
+ */
+export const ROW_H = 34
+export const HEAD_H = 38
+/** The letters row above lettered headings. */
+export const LETTERS_H = 20
 /** Rows beyond which only the visible part is rendered (R7). */
 const WINDOW_AT = 150
 /** Spec 019: a group heading's height. */
@@ -491,8 +510,8 @@ export function GridCore<R extends { key: string }>({ model: m, active: activeIn
   const z = m.zoom && m.zoom > 0 ? m.zoom : 1
   /** The sticky heading row; its height (26px, 46px with column letters) is measured, not assumed. */
   const headRef = useRef<HTMLDivElement>(null)
-  const headH = () => headRef.current?.getBoundingClientRect().height ?? (m.letters ? 46 : 26) * z
-  const first = windowed ? Math.max(0, find(view.top / z - (m.letters ? 46 : 26)) - OVERSCAN) : 0
+  const headH = () => headRef.current?.getBoundingClientRect().height ?? (m.letters ? HEAD_H + LETTERS_H : HEAD_H) * z
+  const first = windowed ? Math.max(0, find(view.top / z - (m.letters ? HEAD_H + LETTERS_H : HEAD_H)) - OVERSCAN) : 0
   const last = windowed ? Math.min(m.rows.length, find((view.top + view.height) / z) + OVERSCAN + 1) : m.rows.length
 
   useLayoutEffect(() => {
@@ -714,6 +733,7 @@ export function GridCore<R extends { key: string }>({ model: m, active: activeIn
       const { html, text } = serialise(each(readText, ''), {
         styles: m.copyStyle ? each(m.copyStyle, null) : undefined,
         shown: m.copyShown ? each(m.copyShown, '') : undefined,
+        keys: m.copyKey ? each(m.copyKey, null) : undefined,
       })
       e.clipboardData.setData('text/plain', text)
       e.clipboardData.setData('text/html', html)
@@ -757,6 +777,13 @@ export function GridCore<R extends { key: string }>({ model: m, active: activeIn
       }
       const res = await writes.current(list, 'paste')
       reportSkips(res)
+      // Spec 015 FR-041: the copied cells' comment threads land with them.
+      const keys = toKeys(clip)
+      if (keys && m.pasteComments && !one) {
+        const pairs: { from: string; r: number; c: number }[] = []
+        for (let r = 0; r < plan.rows; r++) for (let c = 0; c < plan.cols; c++) { const k = keys[r]?.[c]; if (k) pairs.push({ from: k, r: q.r0 + r, c: q.c0 + c }) }
+        if (pairs.length) m.pasteComments(pairs)
+      } else if (keys && m.pasteComments && one && keys[0]?.[0]) m.pasteComments([{ from: keys[0][0] as string, r: q.r0, c: q.c0 }])
       // A cut's source empties once its paste lands (FR-021).
       const src = cutRect.current
       if (src) {
@@ -823,6 +850,20 @@ export function GridCore<R extends { key: string }>({ model: m, active: activeIn
     return true
   }
 
+  // Sheet 2b: a row being dragged by its number, and where it would land.
+  const [rowDragKey, setRowDragKey] = useState<string | null>(null)
+  const [rowDrop, setRowDrop] = useState<{ key: string; where: 'before' | 'after' | 'on' } | null>(null)
+  function rowDropAt(e: React.DragEvent, row: R): 'before' | 'after' | 'on' | null {
+    const from = rowDragKey ? m.rows.find(r => r.key === rowDragKey) : null
+    if (!from || !m.rowDrag || from.key === row.key) return null
+    const box = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    const y = (e.clientY - box.top) / Math.max(1, box.height)
+    const first = y < 0.3 ? 'before' : y > 0.7 ? 'after' : 'on'
+    if (m.rowDrag.accepts(from, row, first)) return first
+    const edge = y < 0.5 ? 'before' : 'after'
+    return m.rowDrag.accepts(from, row, edge) ? edge : null
+  }
+
   function onGridKeyDown(e: React.KeyboardEvent) {
     const printable = e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey
     // An edit has started but its input hasn't mounted yet: keep the keys for it.
@@ -842,6 +883,7 @@ export function GridCore<R extends { key: string }>({ model: m, active: activeIn
     const ci = allCols.indexOf(active.col)
     const row = m.rows[ri]
     if (!row) return
+    if (m.onRowKey?.(row, active.col, e)) { e.preventDefault(); return }
     const rtl = gridRef.current ? getComputedStyle(gridRef.current).direction === 'rtl' : false
     const ctrl = e.ctrlKey || e.metaKey
 
@@ -1360,7 +1402,7 @@ export function GridCore<R extends { key: string }>({ model: m, active: activeIn
   const F = Math.min(m.frozenRows ?? 0, m.rows.length)
   const FC = Math.min(m.frozenCols ?? 0, m.cols.length)
   const frozenTop: number[] = []
-  for (let i = 0, y = m.letters ? 46 : 26; i < F; i++) { frozenTop.push(y); y += heightOf(m.rows[i]) ?? ROW_H }
+  for (let i = 0, y = m.letters ? HEAD_H + LETTERS_H : HEAD_H; i < F; i++) { frozenTop.push(y); y += heightOf(m.rows[i]) ?? ROW_H }
   const frozenStart: number[] = []
   for (let c = 0, x = m.rowNoWidth; c < FC; c++) { frozenStart.push(x); x += widthOf(m.cols[c]) }
   const firstW = Math.max(first, F)
@@ -1466,8 +1508,20 @@ export function GridCore<R extends { key: string }>({ model: m, active: activeIn
             aria-rowindex={i + 2}
             aria-level={rp.level}
             aria-expanded={rp.expanded}
-            className={`fx-sheet-tr ${rp.className}${active?.key === row.key ? ' is-active-row' : ''}${h ? ' is-tall' : ''}${i < F ? ' is-frozen-row' : ''}${i === F - 1 ? ' is-frozen-edge' : ''}`}
+            className={`fx-sheet-tr ${rp.className}${active?.key === row.key ? ' is-active-row' : ''}${h ? ' is-tall' : ''}${i < F ? ' is-frozen-row' : ''}${i === F - 1 ? ' is-frozen-edge' : ''}${rowDrop?.key === row.key ? ` is-drop-${rowDrop.where}` : ''}${rowDragKey === row.key ? ' is-row-dragging' : ''}`}
             data-row={row.key}
+            onDragOver={m.rowDrag && rowDragKey ? e => {
+              const where = rowDropAt(e, row)
+              if (!where) { if (rowDrop?.key === row.key) setRowDrop(null); return }
+              e.preventDefault(); e.dataTransfer.dropEffect = 'move'
+              if (rowDrop?.key !== row.key || rowDrop.where !== where) setRowDrop({ key: row.key, where })
+            } : undefined}
+            onDrop={m.rowDrag && rowDragKey ? e => {
+              const where = rowDropAt(e, row)
+              const from = m.rows.find(r => r.key === rowDragKey)
+              setRowDrop(null); setRowDragKey(null)
+              if (where && from) { e.preventDefault(); m.rowDrag!.drop(from, row, where) }
+            } : undefined}
             data-task={rp.taskId}
             style={{ ...(h ? { ['--row-h' as string]: `${h}px` } : {}), ...(i < F ? { position: 'sticky', top: frozenTop[i], zIndex: 3 } : {}) }}
           >
@@ -1514,6 +1568,10 @@ export function GridCore<R extends { key: string }>({ model: m, active: activeIn
                   data-cell={key}
                   data-row-key={row.key}
                   data-col={col}
+                  draggable={isNo && m.rowDrag?.can(row) ? true : undefined}
+                  data-row-handle={isNo && m.rowDrag?.can(row) ? '' : undefined}
+                  onDragStart={isNo && m.rowDrag?.can(row) ? e => { setRowDragKey(row.key); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', row.key) } : undefined}
+                  onDragEnd={isNo && m.rowDrag ? () => { setRowDragKey(null); setRowDrop(null) } : undefined}
                   aria-selected={m.selection ? (selected || isActive) : undefined}
                   aria-haspopup={menu && col !== 'drop' && col !== 'archive' ? 'menu' : undefined}
                   aria-readonly={!text && !menu ? true : undefined}
@@ -1528,6 +1586,8 @@ export function GridCore<R extends { key: string }>({ model: m, active: activeIn
                     if (isEditing || e.button !== 0 || (e.target as HTMLElement).closest('[data-row-resize], a, button')) return
                     if (isNo && !m.spreadsheet) return
                     if (isNo) {
+                      // Owner, 30 Nov 2026: pressing the number of a row that's already selected starts dragging it.
+                      if (!e.shiftKey && !addKey(e) && m.rowDrag?.can(row)) return
                       // A row number selects its row; Shift extends from the active row (FR-010); Ctrl/Cmd adds it (spec 017).
                       e.preventDefault()
                       if (e.shiftKey && active) { setFocusEnd({ key: row.key, col: m.cols[m.cols.length - 1] }); setActive({ key: active.key, col: m.cols[0] }) }

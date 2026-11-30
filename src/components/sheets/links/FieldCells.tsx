@@ -9,15 +9,17 @@
  * already reads (a stage id, a name, a label, a date), so typing and picking
  * go through the same rules and undo.
  */
+import { TypePill, useTypeLook } from '@/components/types/TypePill'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
-import type { LinkedTask, SheetTaskMap, StageId, TaskField } from '@/types/index'
+import type { LinkedTask, Priority, SheetTaskMap, StageId, TaskField } from '@/types/index'
 import { STAGE_META } from '@/lib/stage-meta'
 import { STAGE_COLORS, contentTypeColor } from '@/lib/tokens'
 import { shownWord } from '@/lib/sheet-links'
 import { StagePill } from '@/components/sheet/StatusCell'
 import { PersonChip } from '@/components/sheet/PersonChip'
 import { SheetMenu, type MenuItem } from '@/components/sheet/SheetMenu'
+import { PRIORITY_COLOR } from '@/lib/priorities'
 import { intlLocale } from '@/lib/sheet-format'
 
 export interface FieldChoices {
@@ -29,8 +31,7 @@ export interface FieldChoices {
 
 /** Fields that open a control (the rest are typed, like a team column's text). */
 export const CONTROL_FIELDS = new Set<TaskField>(['stage', 'assignee', 'owner', 'type', 'pillar', 'theme', 'priority', 'due', 'link:doc', 'link:design', 'link:post', 'link:published'])
-const PRIORITIES = ['High', 'Medium', 'Low'] as const
-const PRIORITY_COLOR: Record<string, string> = { High: '#B42318', Medium: '#334155', Low: '#64748B' }
+const PRIORITIES = ['Urgent', 'High', 'Normal', 'Low', 'None'] as const
 
 const boardStage = (id: string, locale: string) => {
   const m = STAGE_META[id as StageId]
@@ -54,6 +55,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 /** What a field cell shows on a linked row. */
 export function FieldValue({ field, raw, map, people, plain }: { field: TaskField; raw: string; map: SheetTaskMap; people: FieldChoices['people']; /** The Content look: the Content sheet's underlined "Open task". */ plain?: boolean }) {
   const locale = useLocale()
+  const typeLook = useTypeLook()
   const t = useTranslations('sheets.fields')
   switch (field) {
     case 'stage':
@@ -63,11 +65,11 @@ export function FieldValue({ field, raw, map, people, plain }: { field: TaskFiel
       return <PersonChip member={raw ? { name: raw, avatar_url: p?.avatar ?? undefined } : undefined} empty={t('unassigned')} />
     }
     case 'type':
-      return raw ? <span className="fx-content-type" style={{ background: contentTypeColor(raw) }}>{shownWord(raw, map.words?.type, map.show, raw)}</span> : null
+      return raw ? <TypePill label={raw} word={shownWord(raw, map.words?.type, map.show, raw)} look={typeLook} /> : null
     case 'pillar': case 'theme':
       return raw ? <span className="fx-fd-chip">{raw}</span> : null
     case 'priority':
-      return raw ? <span className="fx-fd-prio" style={{ color: PRIORITY_COLOR[raw] }}><span aria-hidden="true">⚑ </span>{shownWord(raw, map.words?.priority, map.show, raw)}</span> : null
+      return raw ? <span className="fx-fd-prio" style={{ color: PRIORITY_COLOR[raw as Priority] }}><span aria-hidden="true">⚑ </span>{shownWord(raw, map.words?.priority, map.show, raw)}</span> : null
     case 'due': {
       if (!raw) return null
       const d = new Date(`${raw}T00:00`)
@@ -99,6 +101,7 @@ export function FieldEditor({ field, task, anchor, choices, map, onPick, onClose
   onPick(value: string): void
   onClose(restore: boolean): void
 }) {
+  const typeLook = useTypeLook()
   const t = useTranslations('sheets.fields')
   const locale = useLocale()
   const raw = task.values[field] ?? ''
@@ -119,7 +122,7 @@ export function FieldEditor({ field, task, anchor, choices, map, onPick, onClose
     items = choices.people.map(p => ({ key: p.id, text: p.name, label: <PersonChip member={{ name: p.name, avatar_url: p.avatar ?? undefined }} />, tone: p.name === raw ? 'next' as const : undefined, onSelect: () => pick(p.name) }))
     if (field === 'assignee') items.push({ key: '', text: t('unassigned'), label: <PersonChip member={undefined} empty={t('unassigned')} />, onSelect: () => pick('') })
   } else if (field === 'type') {
-    items = choices.types.map(x => ({ key: x, text: x, label: <span className="fx-content-type" style={{ background: contentTypeColor(x) }}>{shownWord(x, map.words?.type, map.show, x)}</span>, tone: x === raw ? 'next' as const : undefined, onSelect: () => pick(x) }))
+    items = choices.types.map(x => ({ key: x, text: x, label: <TypePill label={x} word={shownWord(x, map.words?.type, map.show, x)} look={typeLook} />, tone: x === raw ? 'next' as const : undefined, onSelect: () => pick(x) }))
   } else if (field === 'priority') {
     items = PRIORITIES.map(x => ({ key: x, text: x, label: <span className="fx-fd-prio" style={{ color: PRIORITY_COLOR[x] }}><span aria-hidden="true">⚑ </span>{shownWord(x, map.words?.priority, map.show, x)}</span>, tone: x === raw ? 'next' as const : undefined, onSelect: () => pick(x) }))
   } else if (field === 'theme') {
@@ -172,7 +175,8 @@ export function FieldIcon({ field }: { field: TaskField | 'taskcol' | 'regular' 
   if (field === 'stage') {
     return <span className="fx-fd-ic" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="M5 1a4 4 0 0 1 0 8z" fill="currentColor" /></svg></span>
   }
-  const ch = field === 'taskcol' ? '✓' : field === 'task' ? '↗' : field === 'regular' ? 'A' : field === 'assignee' || field === 'owner' ? '◉' : field === 'due' ? '▦' : field === 'priority' ? '⚑' : field === 'type' ? '▣' : field === 'theme' ? '◆' : field === 'pillar' ? '◇' : field === 'platform' ? '◎' : field === 'title' ? 'T' : field.startsWith('link:') ? '↗' : '✎'
+  // The kind symbols of the New field tiles (user, 25 Nov 2026): Aa text, @ person, 31 date, ◉ choice, ↗ link, ⇢ task.
+  const ch = field === 'taskcol' ? '⇢' : field === 'task' ? '⇢' : field === 'regular' ? 'Aa' : field === 'assignee' || field === 'owner' ? '@' : field === 'due' ? '31' : field === 'priority' ? '◉' : field === 'type' ? '▣' : field === 'theme' ? '◉' : field === 'pillar' ? '◉' : field === 'platform' ? '◉' : field === 'title' ? 'Aa' : field.startsWith('link:') ? '↗' : 'Aa'
   // The glyph is drawn by CSS, so it isn't part of the heading's text (copy, find, a column's name).
   return <span className={`fx-fd-ic${field === 'regular' ? ' is-reg' : ''}`} data-ic={ch} aria-hidden="true" />
 }

@@ -1,9 +1,15 @@
 'use client'
 
+import { allowedStages } from '@/lib/stage-moves'
+import { fieldOnIn } from '@/lib/field-catalog'
+import { PANEL_SECTIONS } from '@/lib/space-settings'
 import { useState, useEffect, useMemo, useRef, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Task, Member, Stage, TaskComment, TaskAttachment, SLAConfig, StageId } from '@/types/index'
-import type { Brand } from '@/types/index'
+import type { Brand, TeamSpace, TaskSpace, BrandFeatureKey } from '@/types/index'
+import { featureOn } from '@/lib/brand-features'
+import { ShowsIn } from './ShowsIn'
+import { handoffRequest } from '@/components/handoff/request'
 import { STAGE_META, nextStageId, EIGHT_STAGE, NINE_STAGE } from '@/lib/stage-meta'
 import { initials, avatarColor, calDaysBetween } from '@/lib/utils'
 import {
@@ -19,7 +25,9 @@ import { Brief } from '@/components/shared/Brief'
 import { useIsPhone } from '@/hooks/useMediaQuery'
 import { shortName } from '@/lib/attachments'
 import { makeUploader, uploadToStorage, shrinkImage } from '@/lib/attachment-upload'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
+import { cairoToday, daysBetween, formatDay, isOverdue } from '@/lib/due-dates'
+import { ManualMark } from '@/components/shared/DueDates'
 import { intlLocale } from '@/lib/sheet-format'
 import { ImageWithFallback } from '@/components/shared/ImageWithFallback'
 import { AttachmentsSection, type AttachmentsHandle, type UploadFn } from './attachments/AttachmentsSection'
@@ -35,6 +43,18 @@ import { ProjectPicker } from '@/components/shared/ProjectPicker'
 import { useNotify } from '@/components/notifications/NotifyProvider'
 import { ReplyComposer } from './ReplyComposer'
 import { mentionedIn } from '@/lib/notify/mentions'
+import { useMoveError } from '@/components/fields/moveErrors'
+import { RepeatEditor } from '@/components/templates/RepeatEditor'
+import { templateFromTask } from '@/actions/templates'
+import { TypePicker } from '@/components/types/TypePicker'
+import { DescriptionLabel, PanelFieldSections, PanelTopFields, REQUIRED_EVENT, hasSections } from '@/components/fields/PanelFields'
+import { useCardFields } from '@/components/fields/CardFields'
+import { TypeIcon } from '@/components/types/TypeIcon'
+import { typeName } from '@/lib/task-types'
+import { PRIORITIES, asPriority, priorityColor } from '@/lib/priorities'
+import type { Priority } from '@/types/index'
+import { AssigneesPicker } from '@/components/people/AssigneesPicker'
+import { TagPicker } from '@/components/tags/TagPicker'
 import { useDialogFocus } from './useDialogFocus'
 
 /**
@@ -62,7 +82,6 @@ type FullTask = Task & {
 }
 
 const PLATFORMS  = ['LinkedIn', 'Instagram', 'TikTok', 'Facebook', 'Twitter', 'YouTube', 'Email']
-const PRIORITIES = ['High', 'Medium', 'Low']
 
 /** The brand palette — blue primary, lime-green secondary accent. */
 const CU = {
@@ -84,6 +103,16 @@ const CU = {
 
 interface TaskModalProps {
   task: FullTask
+  /** QA 26 Nov 2026 (QF-12): the themes and their pillars, for the Pillar field. */
+  themes?: { id: string; pillars: { id: string; name: string }[] }[]
+  /** Spec 024 (§4): inside a Space, the order of the sections under the top rows. */
+  sectionOrder?: string[]
+  /** Spec 024 (§8): inside a Space, its own name for a stage (Editing, Edit Review…); elsewhere the original names. */
+  stageNameOf?: (stage: StageId) => string | undefined
+  /** Spec 021: the task's Task link fields ("Part of ↗ …" with ⇄ and ×), shown under Fields. */
+  linksSection?: React.ReactNode
+  /** The workspace's days-before for the due-date rule (the hover on an automatic due date). */
+  dueDaysBefore?: number
   currentUser: Member
   stages: Stage[]
   slaConfig: SLAConfig
@@ -91,7 +120,7 @@ interface TaskModalProps {
   onClose: () => void
   brands?: Brand[]
   members?: Member[]
-  contentTypes?: { id: string; label: string }[]
+  contentTypes?: import('@/types/index').ContentType[]
   /** Everything the composer can link to with #, and a chip can jump to. */
   allTasks?: TaskRef[]
   /**
@@ -111,6 +140,9 @@ interface TaskModalProps {
    * switch; elsewhere the button navigates to the board's sheet.
    */
   onOpenSheet?: (videoId: string, rowId: string | null) => void
+  /** Spec 021: the live team Spaces, and every Shows in row (the panel picks this task's). */
+  spaces?: TeamSpace[]
+  taskSpaces?: TaskSpace[]
 }
 
 /* ── icons — 16px line set, ClickUp's weight ─────────────────────────── */
@@ -390,6 +422,12 @@ function IconButton({ name, label, onClick, size = 17, color = CU.label }: {
  * ClickUp gives the label a fixed column so the values line up down both
  * halves of the grid regardless of how long the labels are.
  */
+/** Fields (25 Nov 2026): one icon per field kind, the same in every place. */
+const KIND_ICON: Partial<Record<string, IconName>> = {
+  text: 'pencil', number: 'target', money: 'target', date: 'calendar', link: 'link', person: 'at',
+  choice: 'type', multi: 'tag', checkbox: 'status', rating: 'star', task: 'subtask',
+}
+
 function Prop({ icon, label, children }: {
   icon: IconName; label: string; children: React.ReactNode
 }) {
@@ -508,7 +546,11 @@ export function TaskModal({
   task, currentUser, stages: _stages, slaConfig: _slaConfig, today, onClose,
   brands = [], members = [], contentTypes = [], allTasks = [], hasStorage = false,
   initialPreviewId, initialCommentId, initialSection, onOpenSheet,
+  spaces = [], taskSpaces = [], linksSection, dueDaysBefore = 7, stageNameOf, sectionOrder, themes = [],
 }: TaskModalProps) {
+  const tPanel = useTranslations('panel')
+  const orderOf = (k: string) => { const i = sectionOrder?.indexOf(k) ?? -1; return i < 0 ? PANEL_SECTIONS.indexOf(k as never) : i }
+  const nameOf = (s: StageId) => stageNameOf?.(s) ?? STAGE_META[s]?.label_en ?? s
   const [cmtText, setCmtText]             = useState('')
   const [editingBrief, setEditingBrief]   = useState(false)
   // Where the read brief was clicked, so editing starts on that word (spec 005 FR-015).
@@ -620,6 +662,7 @@ export function TaskModal({
   const stageBtnRef  = useRef<HTMLButtonElement>(null)
   const stageMenuRef = useRef<HTMLDivElement>(null)
   const setCelebration = useUIStore(s => s.setCelebration)
+  const openHandoff = useUIStore(s => s.openHandoff)
   const selectTask     = useUIStore(s => s.selectTask)
 
   // The phone tab into the address (see paneInUrl). replaceState, as the
@@ -718,6 +761,15 @@ export function TaskModal({
       ? { video: task.parent_task_id, row: task.id }
       : null
   const tsheet = useTranslations('sheet')
+  const tDates = useTranslations('dates')
+  const tRepeat = useTranslations('repeat')
+  const tTpl = useTranslations('templates')
+  const tMedia = useTranslations('media')
+  const moveErr = useMoveError()
+  const locale = useLocale()
+  const tSpaces = useTranslations('spaces')
+  const tInfo = useTranslations('taskInfo')
+  const tSheet = useTranslations('taskSheet')
   function openSheet() {
     if (!sheetTarget) return
     if (onOpenSheet) { onOpenSheet(sheetTarget.video, sheetTarget.row); return }
@@ -733,8 +785,9 @@ export function TaskModal({
   // The board's query includes the relation; a panel opened from elsewhere may
   // only have the id, so fall back to the member list.
   const assignee  = task.assignee ?? members.find(m => m.id === task.assignee_id) ?? null
-  const daysLeft  = task.due_date ? calDaysBetween(today, new Date(task.due_date)) : null
-  const overdue   = daysLeft !== null && daysLeft < 0
+  // Days are Cairo days (src/lib/due-dates.ts); published or done work is never overdue.
+  const daysLeft  = task.due_date ? daysBetween(cairoToday(), task.due_date.slice(0, 10)) : null
+  const overdue   = isOverdue(task as Parameters<typeof isOverdue>[0])
 
   /**
    * The task's files as the Attachments section has them (spec 007). The
@@ -755,19 +808,27 @@ export function TaskModal({
   // Mirrors canAct() in the server action — owner or assignee, or a manager.
   const canEdit =
     task.task_owner_id === currentUser.id ||
-    task.assignee_id === currentUser.id ||
+    task.assignee_id === currentUser.id || !!task.assignee_ids?.includes(currentUser.id) ||
     currentUser.access === 'admin' ||
     currentUser.access === 'superuser'
 
   const isAdmin     = currentUser.access === 'admin'
+  const tPri        = useTranslations('priority')
+  const tAs         = useTranslations('assignees')
+  const tTags       = useTranslations('tags')
+  const typeOf      = contentTypes.find(c => c.label === task.content_type_label)
+  const cardFields  = useCardFields()
+  const withSections = hasSections(task, cardFields?.fields, cardFields?.links)
   const isSuperuser = currentUser.access === 'superuser'
   const isPublished = task.status === 'publish'
 
   const isOwnStage = stageMeta.owner_role === null
-    ? task.assignee_id === currentUser.id || task.task_owner_id === currentUser.id
+    ? task.assignee_id === currentUser.id || task.task_owner_id === currentUser.id || !!task.assignee_ids?.includes(currentUser.id)
     : stageMeta.owner_role === currentUser.role
 
   const canAdvance = !isPublished && nextStage !== null && (isOwnStage || isAdmin || isSuperuser)
+  // QA 26 Nov 2026 (F06): the same rule the server applies (src/lib/stage-moves.ts).
+  const movable = new Set(allowedStages({ ...task, assignee_ids: task.assignee_ids ?? null } as never, currentUser))
   const isOverride = canAdvance && !isOwnStage && (isAdmin || isSuperuser)
 
   // Escape closes the panel — unless something smaller is open, which takes it
@@ -855,7 +916,7 @@ export function TaskModal({
         try {
           const res = await updateTask(task.id, patch)
           if (res.success) { router.refresh(); after?.(); resolve(true); return }
-          setError(errorText(res.error, 'Could not save the change — check your connection and try again.'))
+          setError(res.error === 'start_after_due' ? tDates('startAfterDue') : errorText(res.error, 'Could not save the change — check your connection and try again.'))
           resolve(false)
         } catch {
           setError('Could not save the change — check your connection and try again.')
@@ -867,7 +928,7 @@ export function TaskModal({
 
   /** A field's change, confirmed out loud once it's stored ("Due date saved"). */
   function saveField(label: string, patch: TaskPatch) {
-    return applyPatch(patch, () => say(`${label} saved`))
+    return applyPatch(patch, () => say(tPanel('saved', { label })))
   }
 
   /** Also the brief editor's "turn this line into a subtask"; its errors show at the top. */
@@ -904,12 +965,18 @@ export function TaskModal({
     startAdvance(async () => {
       const fallback = 'Could not move the task — check your connection and try again.'
       const result = await moveTask(task.id).catch(() => null)
+      // Spec 021 (FR-030): into the design half with no production Space → the hand-off box.
+      const handoff = result ? handoffRequest(result, task, spaces, taskSpaces, members, tSpaces) : null
+      if (handoff) { openHandoff(handoff); return }
       if (!result?.success) {
+        if (result?.error === 'needs_handoff') return
+        if (result) flagRequired(result)
         setError(
-          result?.error === 'not_authorized' ? 'That stage belongs to someone else — ask an admin to move it.'
-          : result?.error === 'terminal'     ? 'This task is already at its last stage.'
-          : result?.error === 'dropped'      ? 'This clip was dropped, so it can’t move on — restore it on the video sheet first.'
-          : errorText(result?.error, fallback))
+          (result ? moveErr(result) : null)
+          ?? (result?.error === 'not_authorized' ? 'That stage belongs to someone else — ask an admin to move it.'
+            : result?.error === 'terminal'     ? 'This task is already at its last stage.'
+            : result?.error === 'dropped'      ? 'This clip was dropped, so it can’t move on — restore it on its sheet first.'
+            : errorText(result?.error, fallback)))
         return
       }
       router.refresh()
@@ -918,6 +985,11 @@ export function TaskModal({
       }
       onClose()
     })
+  }
+
+  /** Spec 023: a refusal for required fields outlines their sections in the panel. */
+  function flagRequired(r: { error?: string; missing?: string[] }) {
+    if (r.error === 'required_fields' && r.missing?.length) window.dispatchEvent(new CustomEvent(REQUIRED_EVENT, { detail: { taskId: task.id, missing: r.missing } }))
   }
 
   /* ── naming people and linking tasks in a comment ────────────────────── */
@@ -1069,11 +1141,15 @@ export function TaskModal({
     if (next === task.status) return
     setError('')
     startTransition(async () => {
-      const r = await setTaskStage(task.id, next).catch(() => ({ success: false, error: undefined, shouldCelebrate: false }))
+      const r = await setTaskStage(task.id, next).catch(() => ({ success: false as const, error: undefined, shouldCelebrate: false }))
+      const handoff = handoffRequest(r, task, spaces, taskSpaces, members, tSpaces)
+      if (handoff) { openHandoff(handoff); return }
       if (!r.success) {
+        flagRequired(r)
         setError(r.error === 'not_authorized'
-          ? 'That stage belongs to someone else — ask an admin to move it.'
-          : errorText(r.error, 'Could not move the task — check your connection and try again.'))
+          ? (movable.size ? 'Only an admin or superuser can skip an approval stage.' : 'That stage belongs to someone else — ask an admin to move it.')
+          : r.error === 'stage_not_in_pipeline' ? 'This task’s stage isn’t on its pipeline — an admin can move it to a valid stage.'
+          : moveErr(r) ?? errorText(r.error, 'Could not move the task — check your connection and try again.'))
         return
       }
       router.refresh()
@@ -1237,11 +1313,18 @@ export function TaskModal({
    * behind "Show N empty fields" — an imported task with six blank attributes
    * reads as a form to complete rather than a brief to work from.
    */
-  const fields: { key: string; filled: boolean; node: React.ReactNode }[] = [
+  // Spec 021 (US4): a field switched off for the task's brand is hidden, never cleared.
+  const taskBrand = brands.find(b => b.id === task.brand_id) ?? task.brand ?? null
+  // Fields (25 Nov 2026): a custom field shows where its Space has it on (the Space looked at, else the task's own).
+  const fieldSpace = cardFields ? cardFields.spaces.find(s => s.id === (cardFields.viewSpaceId ?? (task as { home_space_id?: string | null }).home_space_id)) : undefined
+  const onHere = (key: string) => !fieldSpace || fieldOnIn(key, fieldSpace.settings.fields, cardFields?.promoted ?? [])
+  const on = (k: BrandFeatureKey) => featureOn(taskBrand, k) && (k === 'priorities' ? onHere('priority') : k === 'tags' ? onHere('tags') : true)
+  const FIELD_FEATURE: Record<string, BrandFeatureKey> = { type: 'type', platform: 'platform', cover: 'covers' }
+  const allFields: { key: string; filled: boolean; node: React.ReactNode }[] = [
     {
       key: 'brand', filled: Boolean(task.brand?.name),
       node: (
-        <Field key="brand" icon="brand" label="Brand">
+        <Field key="brand" icon="brand" label={tPanel('brand')}>
           <InlineValue
             canEdit={canEdit} type="select" value={task.brand_id ?? ''}
             display={task.brand?.name ? (
@@ -1252,8 +1335,8 @@ export function TaskModal({
             ) : ''}
             options={brands.map(b => ({ value: b.id, label: b.name }))}
             emptyLabel="–"
-            ariaLabel="Brand"
-            onCommit={v => saveField('Brand', { brand_id: v })}
+            ariaLabel={tPanel('brand')}
+            onCommit={v => saveField(tPanel('brand'), { brand_id: v })}
           />
         </Field>
       ),
@@ -1261,36 +1344,23 @@ export function TaskModal({
     {
       key: 'type', filled: Boolean(task.content_type_label),
       node: (
-        <Field key="type" icon="type" label="Type">
-          <InlineValue
-            canEdit={canEdit} type="select" value={task.content_type_label}
-            display={task.content_type_label ? (
-              <span style={{
-                display: 'inline-flex', alignItems: 'center', gap: 6, height: 26, padding: '0 10px',
-                borderRadius: 8, background: CU.blueLight, color: CU.blue, fontWeight: 700, fontSize: 13,
-              }}>
-                <Icon name="folder" size={13} color={CU.blue} width={2.2} />
-                {task.content_type_label}
-              </span>
-            ) : ''}
-            options={contentTypes.map(c => ({ value: c.label, label: c.label }))}
-            emptyLabel="–"
-            ariaLabel="Type"
-            onCommit={v => saveField('Type', { content_type_label: v })}
-          />
+        <Field key="type" icon="type" label={tPanel('type')}>
+          {/* Spec 023: the type's icon and colour; admins add a type from the menu ("+ Type"). */}
+          <TypePicker value={task.content_type_label} types={contentTypes} canEdit={canEdit} canAdd={isAdmin}
+            onPick={v => saveField(tPanel('type'), { content_type_label: v })} />
         </Field>
       ),
     },
     {
       key: 'platform', filled: Boolean(task.platform),
       node: (
-        <Field key="platform" icon="platform" label="Platform">
+        <Field key="platform" icon="platform" label={tPanel('platform')}>
           <InlineValue
             canEdit={canEdit} type="select" value={task.platform ?? ''} display={task.platform}
             options={PLATFORMS.map(p => ({ value: p, label: p }))}
             emptyLabel="–"
-            ariaLabel="Platform"
-            onCommit={v => saveField('Platform', { platform: v })}
+            ariaLabel={tPanel('platform')}
+            onCommit={v => saveField(tPanel('platform'), { platform: v })}
           />
         </Field>
       ),
@@ -1298,7 +1368,7 @@ export function TaskModal({
     {
       key: 'owner', filled: true,
       node: (
-        <Field key="owner" icon="user" label="Owner">
+        <Field key="owner" icon="user" label={tPanel('owner')}>
           <InlineValue
             canEdit={canEdit} type="select" value={task.task_owner_id}
             display={
@@ -1308,11 +1378,40 @@ export function TaskModal({
               </span>
             }
             options={members.map(m => ({ value: m.id, label: m.name }))}
-            ariaLabel="Owner"
-            onCommit={v => saveField('Owner', { task_owner_id: v })}
+            ariaLabel={tPanel('owner')}
+            onCommit={v => saveField(tPanel('owner'), { task_owner_id: v })}
           />
         </Field>
       ),
+    },
+    {
+      // Spec 021: the team Spaces this task shows in.
+      key: 'spaces', filled: true,
+      node: (
+        <Field key="spaces" icon="folder" label={tSpaces('showsIn')}>
+          <ShowsIn taskId={task.id} spaces={spaces} rows={taskSpaces} canEdit={canEdit} />
+        </Field>
+      ),
+    },
+    {
+      key: 'pillar', filled: Boolean(task.pillar_id),
+      node: (() => {
+        // QA 26 Nov 2026 (QF-12): Pillar beside Theme, listing only the theme's pillars.
+        const pillars = themes.find(th => th.id === task.project_id)?.pillars ?? []
+        if (!task.project_id) return null
+        return (
+          <Field key="pillar" icon="folder" label={tPanel('pillar')}>
+            <InlineValue
+              canEdit={canEdit && pillars.length > 0} type="select" value={task.pillar_id ?? ''}
+              display={pillars.find(p => p.id === task.pillar_id)?.name}
+              options={[{ value: '', label: tPanel('noPillar') }, ...pillars.map(p => ({ value: p.id, label: p.name }))]}
+              emptyLabel="–"
+              ariaLabel={tPanel('pillar')}
+              onCommit={v => saveField(tPanel('pillar'), { pillar_id: v || null })}
+            />
+          </Field>
+        )
+      })(),
     },
     {
       /* The project this work serves.
@@ -1322,7 +1421,7 @@ export function TaskModal({
          step, so there were never going to be enough. */
       key: 'project', filled: Boolean(task.project),
       node: (
-        <Field key="project" icon="folder" label="Project">
+        <Field key="project" icon="folder" label={tPanel('project')}>
           <span style={{
             position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 8,
             maxWidth: '100%', minWidth: 0,
@@ -1384,11 +1483,11 @@ export function TaskModal({
          precision beneath the project rather than the only way in. */
       key: 'planstep', filled: Boolean(task.plan_step),
       node: (
-        <Field key="planstep" icon="link" label="Plan step">
+        <Field key="planstep" icon="link" label={tPanel('planStep')}>
           {task.plan_step && confirmUnlink ? (
             // Asked in place, as the close guard asks: unlinking takes effect
             // on the plan straight away, and there is no relink from here.
-            <span role="group" aria-label="Unlink from the plan step"
+            <span role="group" aria-label={tPanel('unlinkPlan')}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
               <span style={{ color: CU.text }}>Unlink this task from the step?</span>
               <button type="button" onClick={handleUnlinkPlan} disabled={isPending}
@@ -1407,7 +1506,7 @@ export function TaskModal({
               <span style={{ color: CU.label, minWidth: 0, overflowWrap: 'anywhere' }}>{task.plan_step.name}</span>
               {canEdit && (
                 <button type="button" ref={unlinkBtnRef} onClick={() => setConfirmUnlink(true)}
-                        aria-label="Unlink from the plan step" title="Unlink from the plan step"
+                        aria-label={tPanel('unlinkPlan')} title={tPanel('unlinkPlan')}
                         className="fx-hov-tint"
                         style={{ border: 'none', background: 'transparent', cursor: 'pointer', padding: 2, display: 'inline-flex', borderRadius: 5 }}>
                   <Icon name="close" size={12} color={CU.faint} width={2.2} />
@@ -1423,14 +1522,14 @@ export function TaskModal({
     {
       key: 'cover', filled: Boolean(task.cover_image_url),
       node: (
-        <Field key="cover" icon="image" label="Cover image">
+        <Field key="cover" icon="image" label={tPanel('coverImage')}>
           <InlineValue
             canEdit={canEdit} type="text" value={task.cover_image_url ?? ''}
             display={task.cover_image_url ? shortName(task.cover_image_url, 46) : ''}
             placeholder="https://…"
             emptyLabel="–"
-            ariaLabel="Cover image"
-            onCommit={v => saveField('Cover image', { cover_image_url: v })}
+            ariaLabel={tPanel('coverImage')}
+            onCommit={v => saveField(tPanel('coverImage'), { cover_image_url: v })}
           />
         </Field>
       ),
@@ -1438,12 +1537,14 @@ export function TaskModal({
     {
       key: 'stage-since', filled: true,
       node: (
-        <Field key="stage-since" icon="clock" label="In this stage since">
+        <Field key="stage-since" icon="clock" label={tPanel('inStageSince')}>
           <span style={{ color: CU.text }}>{fmtDate(task.stage_date, loc)}</span>
         </Field>
       ),
     },
   ]
+  // QA 26 Nov 2026 (QF-07): Platform is hidden; Channels is the field. Old values stay in the database.
+  const fields = allFields.filter(f => f.key !== 'platform' && (!FIELD_FEATURE[f.key] || on(FIELD_FEATURE[f.key])))
   const emptyCount = fields.filter(f => !f.filled).length
 
   /**
@@ -1506,11 +1607,11 @@ export function TaskModal({
     const items: { id: string; when: Date; dot: string; node: React.ReactNode }[] = [
       {
         id: 'created', when: new Date(task.created_at), dot: CU.green,
-        node: <><strong style={{ fontWeight: 600 }}>{task.task_owner.name}</strong> created this task</>,
+        node: <><strong style={{ fontWeight: 600 }}>{task.task_owner.name}</strong> {tPanel('createdThis', { name: '' }).trim()}</>,
       },
       {
         id: 'stage', when: new Date(task.stage_date), dot: CU.green,
-        node: <>Moved to <strong style={{ fontWeight: 600 }}>{stageMeta.label_en}</strong></>,
+        node: <>{tPanel('movedTo', { stage: '' }).trim()} <strong style={{ fontWeight: 600 }}>{loc.startsWith('ar') ? stageMeta.label_ar : stageMeta.label_en}</strong></>,
       },
       ...topComments.map(c => {
         const atMe = (c.mentions ?? []).includes(currentUser.id)
@@ -1646,7 +1747,7 @@ export function TaskModal({
               </>
             )}
 
-            {task.content_type_label && (
+            {task.content_type_label && on('type') && (
               <>
                 <span style={{ color: CU.faint }}>/</span>
                 <span style={{
@@ -1655,8 +1756,8 @@ export function TaskModal({
                   color: CU.text, textTransform: 'uppercase',
                   whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 220,
                 }}>
-                  <Icon name="type" size={15} color={CU.label} />
-                  {task.content_type_label}
+                  <TypeIcon icon={typeOf?.icon} color={typeOf?.color ?? CU.label} size={15} />
+                  {typeOf ? typeName(typeOf, locale) : task.content_type_label}
                 </span>
               </>
             )}
@@ -1672,12 +1773,12 @@ export function TaskModal({
           )}
 
           <span className="fx-tm-created" style={{ fontSize: 14, color: CU.label, whiteSpace: 'nowrap', marginInlineEnd: 4 }}>
-            Created {fmtShort(task.created_at, loc)}
+            {tPanel('created', { date: fmtShort(task.created_at, loc) })}
           </span>
 
           {/* ⋯ menu */}
           <div ref={menuRef} style={{ position: 'relative' }}>
-            <IconButton name="more" label="Task actions" onClick={() => setMenuOpen(v => !v)} />
+            <IconButton name="more" label={tPanel('taskActions')} onClick={() => setMenuOpen(v => !v)} />
             {menuOpen && (
               <div role="menu" style={{
                 position: 'absolute', top: 36, insetInlineEnd: 0, width: 260, zIndex: 3,
@@ -1688,20 +1789,32 @@ export function TaskModal({
                   display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)',
                   border: `1px solid ${CU.line}`, borderRadius: 8, overflow: 'hidden', marginBottom: 8,
                 }}>
-                  <MenuSplit label="Copy link" onClick={() => copy('link')} />
-                  <MenuSplit label="Copy ID" onClick={() => copy('id')} divider />
-                  <MenuSplit label="New tab" divider href={`/board?task=${task.id}`}
+                  <MenuSplit label={tPanel('copyLink')} onClick={() => copy('link')} />
+                  <MenuSplit label={tPanel('copyId')} onClick={() => copy('id')} divider />
+                  <MenuSplit label={tPanel('newTab')} divider href={`/board?task=${task.id}`}
                              onClick={() => setMenuOpen(false)} />
                 </div>
-                <MenuItem icon="subtask" label="Add subtask"
-                          onClick={() => { setMenuOpen(false); setAddingSubtask(true) }} />
-                <MenuItem icon="openIn" label="Open the board behind this"
+                <MenuItem icon="openIn" label={tPanel('openBoard')}
                           onClick={() => { setMenuOpen(false); requestClose() }} />
+                {/* Spec 023 (US7): admins and superusers save a task as a template of its type. */}
+                {currentUser.access !== 'user' && task.content_type_label && !task.parent_task_id && (
+                  <MenuItem icon="subtask" label={tTpl('saveAs')}
+                            onClick={() => {
+                              setMenuOpen(false)
+                              const name = window.prompt(tTpl('namePrompt'), task.name)
+                              if (!name?.trim()) return
+                              startTransition(async () => {
+                                const r = await templateFromTask(task.id, name.trim())
+                                if (r.success) { setCopied('template'); setTimeout(() => setCopied(''), 2500) }
+                                else setError(tTpl('failed'))
+                              })
+                            }} />
+                )}
               </div>
             )}
           </div>
 
-          <IconButton name="close" label="Close task" onClick={requestClose} size={18} />
+          <IconButton name="close" label={tPanel('closeTask')} onClick={requestClose} size={18} />
         </div>
 
         {closeGuard && (
@@ -1740,7 +1853,7 @@ export function TaskModal({
             before hydration, is not paid here: the panel only ever opens on a
             tap, long after the page has hydrated. */}
         {isPhone && (
-          <div role="tablist" aria-label="Task sections" style={{
+          <div role="tablist" aria-label={tPanel('taskSections')} style={{
             display: 'flex', gap: 4, padding: '8px 12px 0', flexShrink: 0,
             borderBottom: `1px solid ${CU.line}`,
           }}>
@@ -1797,7 +1910,7 @@ export function TaskModal({
                 <Icon name="target" size={15} color={CU.blue} />
                 Task
               </span>
-              <button type="button" onClick={() => copy('id')} title="Copy task ID"
+              <button type="button" onClick={() => copy('id')} title={tPanel('copyTaskId')}
                       className="fx-hov"
                       style={{
                         display: 'inline-flex', alignItems: 'center', gap: 6, height: 28, padding: '0 9px',
@@ -1835,7 +1948,10 @@ export function TaskModal({
                 </button>
               )}
               {copied === 'link' && (
-                <span style={{ fontSize: 13, color: CU.label }}>Link copied</span>
+                <span style={{ fontSize: 13, color: CU.label }}>{tPanel('linkCopied')}</span>
+              )}
+              {copied === 'template' && (
+                <span data-template-saved="" style={{ fontSize: 13, color: CU.label }}>{tTpl('savedFromTask')}</span>
               )}
             </div>
 
@@ -1847,7 +1963,7 @@ export function TaskModal({
                 <input
                   value={nameText}
                   autoFocus
-                  aria-label="Task name"
+                  aria-label={tPanel('taskName')}
                   name="task-name"
                   autoComplete="off"
                   onChange={e => setNameText(e.target.value)}
@@ -1881,7 +1997,7 @@ export function TaskModal({
                       type="button"
                       ref={titleRef}
                       onClick={() => { setNameText(task.name); setEditingName(true) }}
-                      title="Rename this task"
+                      title={tPanel('renameTask')}
                       className="fx-focus fx-hov-tint"
                       style={{
                         display: 'block', width: 'calc(100% + 16px)', margin: '0 -8px', padding: '0 8px',
@@ -1901,7 +2017,7 @@ export function TaskModal({
                 display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
                 columnGap: 28, rowGap: 2,
               }}>
-                <Prop icon="status" label="Status">
+                <Prop icon="status" label={tPanel('status')}>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, flexWrap: 'wrap', position: 'relative' }}>
                     {/* The pill is the picker. The arrow button beside it still
                         does the common thing in one click — this is for the
@@ -1913,8 +2029,8 @@ export function TaskModal({
                       disabled={isPending || advancing}
                       aria-haspopup="listbox"
                       aria-expanded={stageOpen}
-                      aria-label={`Stage: ${stageMeta.label_en}. Change it`}
-                      title="Change the stage"
+                      aria-label={`Stage: ${nameOf(task.status as StageId)}. Change it`}
+                      title={tPanel('changeStage')}
                       className="fx-hov"
                       style={{
                         display: 'inline-flex', alignItems: 'center', gap: 6, border: 'none',
@@ -1924,12 +2040,12 @@ export function TaskModal({
                         cursor: 'pointer', fontFamily: 'inherit', opacity: isPending || advancing ? 0.6 : 1,
                       }}
                     >
-                      {stageMeta.label_en}
+                      {nameOf(task.status as StageId)}
                       <Icon name="chevron" size={13} color="#fff" width={2.6} />
                     </button>
 
                     {stageOpen && (
-                      <div role="listbox" aria-label="Move to a stage" ref={stageMenuRef} style={{
+                      <div role="listbox" aria-label={tPanel('moveToStage')} ref={stageMenuRef} style={{
                         position: 'absolute', top: 'calc(100% + 6px)', insetInlineStart: 0, zIndex: 5,
                         minWidth: 232, maxHeight: 330, overflowY: 'auto', overscrollBehavior: 'contain',
                         background: '#fff', border: `1px solid ${CU.line}`, borderRadius: 10,
@@ -1939,27 +2055,33 @@ export function TaskModal({
                           const meta = STAGE_META[id]
                           const here = id === task.status
                           const back = i < pipeline.indexOf(task.status as typeof id)
+                          // QA 26 Nov 2026 (F06): the stages you can't reach are greyed, with the reason —
+                          // only admins and superusers may skip an approval.
+                          const blocked = !here && !movable.has(id)
                           return (
                             <button
                               key={id}
                               type="button"
                               role="option"
                               aria-selected={here}
-                              onClick={() => handleSetStage(id)}
+                              aria-disabled={blocked || undefined}
+                              data-stage-blocked={blocked ? '' : undefined}
+                              onClick={() => { if (!blocked) handleSetStage(id) }}
                               style={{
                                 display: 'flex', alignItems: 'center', gap: 10, width: '100%',
                                 padding: '8px 10px', border: 'none', borderRadius: 8,
-                                cursor: here ? 'default' : 'pointer', textAlign: 'start',
+                                cursor: here || blocked ? 'default' : 'pointer', textAlign: 'start',
                                 background: here ? CU.hover : 'transparent',
-                                fontFamily: 'inherit', fontSize: 14, color: CU.text,
+                                fontFamily: 'inherit', fontSize: 14, color: blocked ? CU.faint : CU.text,
                               }}
-                              onMouseEnter={e => { if (!here) e.currentTarget.style.background = CU.hover }}
-                              onMouseLeave={e => { if (!here) e.currentTarget.style.background = 'transparent' }}
+                              onMouseEnter={e => { if (!here && !blocked) e.currentTarget.style.background = CU.hover }}
+                              onMouseLeave={e => { if (!here && !blocked) e.currentTarget.style.background = 'transparent' }}
                             >
-                              <span style={{ width: 9, height: 9, borderRadius: '50%', background: meta.color, flexShrink: 0 }} />
-                              <span style={{ flex: 1, minWidth: 0 }}>{meta.label_en}</span>
+                              <span style={{ width: 9, height: 9, borderRadius: '50%', background: meta.color, flexShrink: 0, opacity: blocked ? 0.45 : 1 }} />
+                              <span style={{ flex: 1, minWidth: 0 }}>{nameOf(id)}</span>
                               {here && <span style={{ fontSize: 12, color: CU.faint }}>now</span>}
-                              {!here && back && <span style={{ fontSize: 12, color: CU.faint }}>back</span>}
+                              {!here && back && !blocked && <span style={{ fontSize: 12, color: CU.faint }}>back</span>}
+                              {blocked && <span style={{ fontSize: 12, color: CU.faint }}>{movable.size ? 'after approval' : 'not yours'}</span>}
                             </button>
                           )
                         })}
@@ -1971,9 +2093,9 @@ export function TaskModal({
                         type="button"
                         onClick={handleAdvance}
                         disabled={isPending || advancing}
-                        title={`Move to ${nextMeta.label_en}`}
-                        aria-label={advancing ? `Moving to ${nextMeta.label_en}…`
-                          : `Move to ${nextMeta.label_en}${isOverride ? ' (admin override)' : ''}`}
+                        title={`Move to ${nameOf(nextMeta.id)}`}
+                        aria-label={advancing ? `Moving to ${nameOf(nextMeta.id)}…`
+                          : `Move to ${nameOf(nextMeta.id)}${isOverride ? ' (admin override)' : ''}`}
                         className="fx-hov"
                         style={{
                           border: 'none', background: isOverride ? CU.ink : CU.blueLight,
@@ -1988,7 +2110,7 @@ export function TaskModal({
                           <>
                             {isOverride && <span aria-hidden="true">⚡ </span>}
                             <span aria-hidden="true">→ </span>
-                            {nextMeta.label_en}
+                            {nameOf(nextMeta.id)}
                           </>
                         )}
                       </button>
@@ -1999,78 +2121,106 @@ export function TaskModal({
                 {/* Assignee is who is doing it; Owner sits in Fields below and
                     is who is answerable for it. Everything personal — My Day,
                     the attention card, the bell — follows this one. */}
-                <Prop icon="user" label="Assignee">
-                  <InlineValue
-                    canEdit={canEdit} type="select"
-                    value={task.assignee_id ?? ''}
-                    display={assignee ? (
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
-                        <Avatar name={assignee.name} size={26} />
-                        {assignee.name}
-                      </span>
-                    ) : ''}
-                    emptyLabel="Nobody yet"
-                    options={[{ value: '', label: '— nobody —' },
-                              ...members.map(m => ({ value: m.id, label: m.name }))]}
-                    ariaLabel="Assignee"
-                    onCommit={v => saveField('Assignee', { assignee_id: v || null })}
-                  />
+                <Prop icon="user" label={tAs('label')}>
+                  {/* Spec 023 (US5): several assignees, the first is the lead. */}
+                  <AssigneesPicker taskId={task.id} ids={task.assignee_ids?.length ? task.assignee_ids : task.assignee_id ? [task.assignee_id] : []}
+                    hours={task.assignee_hours ?? {}} estimate={Number(task.hours_estimate ?? 0)} members={members} canEdit={canEdit} />
                 </Prop>
 
-                <Prop icon="calendar" label="Due date">
+                {/* Spec 023: fields placed in the top rows (Channels), after Assignee. */}
+                <PanelTopFields task={task} canEdit={canEdit} Row={({ label, kind, children }) => <Prop icon={KIND_ICON[kind] ?? 'type'} label={label}>{children}</Prop>} />
+
+                {/* Spec 023 (US4): tags, unless the brand has them switched off. */}
+                {on('tags') && <Prop icon="tag" label={tTags('title')}>
+                  <TagPicker taskId={task.id} value={task.tag_ids ?? []} tags={cardFields?.tags ?? []} canEdit={canEdit} />
+                </Prop>}
+
+                {/* Publishing date: set by people. It moves an automatic due date. */}
+                <Prop icon="calendar" label={tDates('publish')}>
+                  <span data-publish-date={task.publish_date ?? ''} style={{ flex: '0 1 auto', minWidth: 0 }}>
+                    <InlineValue
+                      canEdit={canEdit} type="date" value={task.publish_date ?? ''}
+                      display={task.publish_date ? formatDay(task.publish_date, locale) : ''}
+                      onCommit={v => applyPatch({ publish_date: v || null })}
+                    />
+                  </span>
+                </Prop>
+
+                {/* Spec 023 (US6): optional start date; never after the due date. A custom field (25 Nov 2026). */}
+                {onHere('start') && <Prop icon="calendar" label={tDates('start')}>
+                  <span data-start-date={task.start_date ?? ''} style={{ flex: '0 1 auto', minWidth: 0 }}>
+                    <InlineValue
+                      canEdit={canEdit} type="date" value={task.start_date ?? ''}
+                      display={task.start_date ? formatDay(task.start_date, locale) : ''}
+                      onCommit={v => applyPatch({ start_date: v || null })}
+                    />
+                  </span>
+                </Prop>}
+
+                <Prop icon="calendar" label={tDates('due')}>
                   {/* The InlineValue button fills its parent, so it gets a
                       shrink-to-fit box of its own — otherwise it claims the
                       whole row and knocks the overdue count onto a line by
                       itself, which then drags the label out of alignment. */}
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                    <span style={{ flex: '0 1 auto', minWidth: 0 }}>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flexWrap: 'wrap' }}>
+                    <span data-due-date={task.due_date ?? ''} data-due-manual={task.due_manual ? 'true' : 'false'} style={{ flex: '0 1 auto', minWidth: 0 }}
+                          title={task.due_date ? (task.due_manual ? tDates('manualHint') : task.publish_date ? tDates('autoHint', { days: dueDaysBefore }) : undefined) : undefined}>
                       <InlineValue
                         canEdit={canEdit} type="date" value={task.due_date ?? ''}
-                        display={task.due_date ? fmtDate(task.due_date, loc) : ''}
-                        ariaLabel="Due date"
-                        onCommit={v => saveField('Due date', { due_date: v })}
+                        display={task.due_date ? <>{formatDay(task.due_date, locale)}{task.due_manual && <ManualMark label={tDates('manual')} />}</> : ''}
+                        ariaLabel={tPanel('dueDate')}
+                        onCommit={v => saveField(tPanel('dueDate'), { due_date: v || null })}
                       />
                     </span>
-                    {daysLeft !== null && (
-                      <span style={{
+                    {daysLeft !== null && (task.status !== 'publish') && (
+                      <span data-due-count="" style={{
                         flexShrink: 0, fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap',
                         color: overdue ? '#D22040' : CU.faint,
                       }}>
-                        {fmtUnit(Math.abs(daysLeft), 'day', loc)} {overdue ? 'overdue' : 'left'}
+                        {overdue ? tDates('overdue', { n: Math.abs(daysLeft) }) : daysLeft === 0 ? tDates('today') : tDates('left', { n: daysLeft })}
                       </span>
+                    )}
+                    {canEdit && task.due_manual && (
+                      <button type="button" data-due-reset="" onClick={() => void applyPatch({ due_reset: true })}
+                              style={{ border: 'none', background: 'none', padding: '0 2px', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, color: CU.label, textDecoration: 'underline', cursor: 'pointer' }}>
+                        {tDates('reset')}
+                      </button>
                     )}
                   </span>
                 </Prop>
 
-                <Prop icon="flag" label="Priority">
+                {/* Spec 023 (US8): repeat this task on publishing dates. */}
+                {!task.parent_task_id && <Prop icon="calendar" label={tRepeat('title')}>
+                  <RepeatEditor taskId={task.id} repeating={!!task.repeat_rule_id} canEdit={canEdit} />
+                </Prop>}
+
+                {on('priorities') && <Prop icon="flag" label={tPanel('priority')}>
                   <InlineValue
                     canEdit={canEdit} type="select" value={task.priority}
                     display={
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                        <Icon name="flag" size={15}
-                              color={task.priority === 'High' ? '#E5484D'
-                                   : task.priority === 'Medium' ? '#E8A33D' : '#8F95A1'} />
-                        {task.priority}
+                        <Icon name="flag" size={15} color={priorityColor(task.priority)} />
+                        <span data-priority={asPriority(task.priority) ?? 'None'}>{tPri(asPriority(task.priority) ?? 'None')}</span>
                       </span>
                     }
-                    options={PRIORITIES.map(p => ({ value: p, label: p }))}
-                    ariaLabel="Priority"
-                    onCommit={v => saveField('Priority', { priority: v as 'Low' | 'Medium' | 'High' })}
+                    options={PRIORITIES.map(p => ({ value: p, label: tPri(p) }))}
+                    ariaLabel={tPanel('priority')}
+                    onCommit={v => saveField(tPanel('priority'), { priority: v as Priority })}
                   />
-                </Prop>
+                </Prop>}
 
-                <Prop icon="clock" label="Time estimate">
+                {on('hours') && <Prop icon="clock" label={tPanel('timeEstimate')}>
                   <InlineValue
                     canEdit={canEdit} type="number" min={0} step={0.5}
                     value={task.hours_estimate}
                     display={(task.hours_estimate ?? 0) > 0 ? fmtUnit(task.hours_estimate, 'hour', loc) : ''}
-                    ariaLabel="Time estimate"
-                    onCommit={v => saveField('Time estimate', { hours_estimate: parseFloat(v) })}
+                    ariaLabel={tPanel('timeEstimate')}
+                    onCommit={v => saveField(tPanel('timeEstimate'), { hours_estimate: parseFloat(v) })}
                   />
-                </Prop>
+                </Prop>}
 
-                <Prop icon="folder" label="Pipeline">
-                  <span style={{ color: CU.label }}>{task.nine_stage ? '9-stage' : '8-stage'}</span>
+                <Prop icon="folder" label={tPanel('pipeline')}>
+                  <span style={{ color: CU.label }}>{tPanel('stageCount', { n: (task.nine_stage ? NINE_STAGE : EIGHT_STAGE).length })}</span>
                 </Prop>
               </div>
 
@@ -2080,7 +2230,16 @@ export function TaskModal({
 
               <div style={{ height: 1, background: CU.line, margin: '22px 0 18px' }} />
 
+              {/* Spec 024 (§4): inside a Space, these sections follow its order. */}
+              <div data-panel-sections="" style={{ display: 'flex', flexDirection: 'column' }}>
+              {/* ── Spec 023: field sections around the Description (Caption above, TOV below) ── */}
+              <div data-panel-section="above" style={{ order: orderOf('above') }}>
+              <PanelFieldSections task={task} canEdit={canEdit} place="above" />
+              </div>
+
               {/* ── Description ──────────────────────────────────────────── */}
+              <div data-panel-section="description" style={{ order: orderOf('description') }}>
+              {withSections && <DescriptionLabel />}
               {editingBrief ? (
                 <BriefEditor
                   value={briefText}
@@ -2102,7 +2261,8 @@ export function TaskModal({
                   onDone={() => setEditingBrief(false)}
                   initialCursor={briefCursor}
                   attachments={attachments}
-                  onCreateSubtask={canEdit ? name => handleCreateSubtask(name) : undefined}
+                  // Owner, 25 Nov 2026: no subtasks — the brief no longer turns a line into one.
+                  onCreateSubtask={undefined}
                 />
               ) : (
                 <>
@@ -2143,7 +2303,7 @@ export function TaskModal({
                       />
                     ) : (
                       <p style={{ color: CU.faint, margin: 0 }}>
-                        {canEdit ? 'Add a description…' : 'No description.'}
+                        {canEdit ? tPanel('addDescription') : 'No description.'}
                       </p>
                     )}
 
@@ -2179,9 +2339,14 @@ export function TaskModal({
                   )}
                 </>
               )}
+              </div>
+
+              <div data-panel-section="below" style={{ order: orderOf('below') }}>
+              <PanelFieldSections task={task} canEdit={canEdit} place="below" />
+              </div>
 
               {/* ── Fields ───────────────────────────────────────────────── */}
-              <div style={{ marginTop: 26, background: '#F7F9FE', borderRadius: 22, padding: '14px 14px 10px' }}>
+              <div data-panel-section="fields" style={{ order: orderOf('fields'), marginTop: 26, background: '#F7F9FE', borderRadius: 22, padding: '14px 14px 10px' }}>
                 <h2 style={{ margin: '0 0 10px', font: 'inherit' }}>
                   <button type="button" onClick={() => setFieldsOpen(v => !v)}
                           aria-expanded={fieldsOpen}
@@ -2201,6 +2366,7 @@ export function TaskModal({
                 {fieldsOpen && (
                   <div>
                     {fields.filter(f => f.filled).map(f => f.node)}
+                    {linksSection}
                     {showEmpty && fields.filter(f => !f.filled).map(f => f.node)}
                     {emptyCount > 0 && (
                       <button type="button" onClick={() => setShowEmpty(v => !v)}
@@ -2221,88 +2387,11 @@ export function TaskModal({
                 )}
               </div>
 
-              {/* ── Subtasks + actions ───────────────────────────────────── */}
-              {(task.subtasks?.length ?? 0) > 0 && (
-                <div style={{ marginTop: 20 }}>
-                  <h2 style={{ fontSize: 16.5, fontWeight: 600, color: CU.text, margin: '0 0 8px' }}>
-                    Subtasks <span style={{ color: CU.faint, fontWeight: 500 }}>{task.subtasks!.length}</span>
-                  </h2>
-                  <div style={{ display: 'grid', gap: 4 }}>
-                    {task.subtasks!.map(s => {
-                      const meta = STAGE_META[s.status]
-                      return (
-                        <button key={s.id} type="button" onClick={() => selectTask(s.id)}
-                                className="fx-hov"
-                                style={{
-                                  display: 'flex', alignItems: 'center', gap: 10, width: '100%',
-                                  padding: '9px 10px', borderRadius: 12, cursor: 'pointer',
-                                  border: 'none', background: '#fff',
-                                  boxShadow: '0 1px 2px rgba(24,35,63,0.03)',
-                                  fontFamily: 'inherit', fontSize: 15, color: CU.text, textAlign: 'start',
-                                }}>
-                          <span style={{ width: 8, height: 8, borderRadius: '50%', background: meta.color, flexShrink: 0 }} />
-                          <span style={{
-                            flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                            // A dropped clip (spec 008 FR-060): kept, greyed, struck through.
-                            ...(s.dropped_at ? { textDecoration: 'line-through', color: CU.faint } : {}),
-                          }}>
-                            {s.name}
-                          </span>
-                          <span style={{ fontSize: 13, color: CU.label, whiteSpace: 'nowrap' }}>
-                            {s.dropped_at ? tsheet('drop.droppedSr') : meta.label_en}
-                          </span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-              )}
+              {/* QA 26 Nov 2026 (F26): no subtasks or clips under a task — theme › pillar › task. */}
 
-              {canEdit && (
-                <div style={{ marginTop: 10 }}>
-                  {addingSubtask ? (
-                    <>
-                    <div style={{ display: 'flex', gap: 8, padding: '4px 0' }}>
-                      <input
-                        value={subtaskName}
-                        autoFocus
-                        aria-label="Subtask name"
-                        name="subtask-name"
-                        autoComplete="off"
-                        placeholder="Subtask name…"
-                        onChange={e => setSubtaskName(e.target.value)}
-                        onKeyDown={e => {
-                          if (e.key === 'Enter')  { if (!addingSub) submitSubtask() }
-                          if (e.key === 'Escape') { setSubtaskName(''); setSubtaskError(''); setAddingSubtask(false) }
-                        }}
-                        style={{
-                          flex: 1, minWidth: 0, height: 38, padding: '0 11px', fontFamily: 'inherit',
-                          fontSize: 15.5, border: `1px solid ${CU.line}`, borderRadius: 8,
-                        }}
-                        className="fx-focus"
-                      />
-                      <button type="button" onClick={submitSubtask} disabled={addingSub}
-                              className="fx-hov"
-                              style={{
-                                height: 38, padding: '0 16px', border: 'none', borderRadius: 8,
-                                background: CU.blue, color: '#fff', cursor: addingSub ? 'default' : 'pointer',
-                                fontFamily: 'inherit', fontSize: 15, fontWeight: 700,
-                                opacity: addingSub ? 0.7 : 1,
-                              }}>
-                        {addingSub ? 'Adding…' : 'Add'}
-                      </button>
-                    </div>
-                    {subtaskError && (
-                      <p role="alert" style={{ color: '#D22040', fontSize: 14, margin: '4px 0 0' }}>{subtaskError}</p>
-                    )}
-                    </>
-                  ) : (
-                    <ActionRow label="Add subtask" onClick={() => setAddingSubtask(true)} />
-                  )}
-                </div>
-              )}
 
               {/* ── Attachments (spec 007) ─────────────────────────────── */}
+              <div data-panel-section="attachments" style={{ order: orderOf('attachments') }}>
               <AttachmentsSection
                 handle={sectionRef}
                 taskId={task.id}
@@ -2318,6 +2407,8 @@ export function TaskModal({
                 onStoredForComment={a => setDraftFiles(d => (d.includes(a.id) ? d : [...d, a.id]))}
                 onFilesChange={setFiles}
               />
+              </div>
+              </div>
 
               {isPublished && (
                 <div style={{
@@ -2327,6 +2418,21 @@ export function TaskModal({
                   <span aria-hidden="true">✓ </span>Published — this task is complete
                 </div>
               )}
+
+              {/* Fields (25 Nov 2026, §1): system info — read only, not fields. */}
+              <p data-task-system-info="" style={{ margin: '26px 0 0', display: 'flex', flexWrap: 'wrap', gap: '4px 16px', fontSize: 12, color: '#6B7080' }}>
+                {(() => {
+                  const names = taskSpaces.filter(r => r.task_id === task.id).map(r => spaces.find(s => s.id === r.space_id)?.name).filter(Boolean)
+                  const days = task.stage_date ? Math.max(0, Math.round((Date.parse(cairoToday()) - Date.parse(task.stage_date.slice(0, 10))) / 86_400_000)) : null
+                  const by = members.find(m => m.id === task.created_by)?.name
+                  return <>
+                    {names.length > 0 && <span data-info="space">{tInfo('space', { names: names.join(', ') })}</span>}
+                    {days !== null && <span data-info="in-stage">{tInfo('inStage', { n: days })}</span>}
+                    <span data-info="created">{by ? tInfo('createdBy', { name: by, date: formatDay(task.created_at, locale) }) : tInfo('created', { date: formatDay(task.created_at, locale) })}</span>
+                    <span data-info="updated">{tInfo('updated', { date: formatDay(task.updated_at, locale) })}</span>
+                  </>
+                })()}
+              </p>
             </div>
           </div>
 
@@ -2344,7 +2450,7 @@ export function TaskModal({
               height: 52, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 2,
               padding: '0 12px 0 18px', borderBottom: `1px solid ${CU.line}`,
             }}>
-              <h2 style={{ flex: 1, margin: 0, fontSize: 17.5, fontWeight: 700, color: CU.ink }}>Activity</h2>
+              <h2 style={{ flex: 1, margin: 0, fontSize: 17.5, fontWeight: 700, color: CU.ink }}>{tPanel('activity')}</h2>
               {/* Search and filter buttons sat here, wired to nothing: left out,
                   like every other control we hold no behaviour for. */}
               <span title={`${task.comments.length} comments`}
@@ -2427,7 +2533,7 @@ export function TaskModal({
                   button, on typing an @, and on typing a # — and filters as
                   you keep typing after it. */}
               {mentionOpen && (
-                <div role="listbox" aria-label="Name someone or link a task" style={{
+                <div role="listbox" aria-label={tPanel('nameOrLink')} style={{
                   position: 'absolute', insetInline: 14, bottom: '100%', marginBottom: 4, zIndex: 4,
                   background: '#fff', border: `1px solid ${CU.line}`, borderRadius: 10,
                   boxShadow: '0 10px 30px rgba(20,20,20,.16)', padding: 6,
@@ -2490,7 +2596,7 @@ export function TaskModal({
               )}
 
               {emojiOpen && (
-                <div role="menu" aria-label="Insert an emoji" style={{
+                <div role="menu" aria-label={tPanel('insertEmoji')} style={{
                   position: 'absolute', insetInline: 14, bottom: '100%', marginBottom: 4, zIndex: 4,
                   background: '#fff', border: `1px solid ${CU.line}`, borderRadius: 10,
                   boxShadow: '0 10px 30px rgba(20,20,20,.16)', padding: 8,
@@ -2528,10 +2634,10 @@ export function TaskModal({
                   onChange={e => { setCmtText(e.target.value); syncMentionQuery(e.target) }}
                   onKeyDown={onComposerKey}
                   onBlur={() => window.setTimeout(() => setMentionOpen(false), 150)}
-                  aria-label="Comment"
+                  aria-label={tPanel('comment')}
                   name="comment"
                   autoComplete="off"
-                  placeholder="Write a comment — @ names, # links a task…"
+                  placeholder={tPanel('commentPlaceholder')}
                   rows={2}
                   style={{
                     width: '100%', boxSizing: 'border-box', border: 'none',
@@ -2586,9 +2692,9 @@ export function TaskModal({
                     <IconButton name="clip" label={ta('attachToComment')}
                                 onClick={() => sectionRef.current?.pick({ forComment: true })} size={16} />
                   )}
-                  <IconButton name="at" label="Mention someone" size={16}
+                  <IconButton name="at" label={tPanel('mention')} size={16}
                               onClick={() => { setEmojiOpen(false); openMentionPicker() }} />
-                  <IconButton name="emoji" label="Insert an emoji" size={16}
+                  <IconButton name="emoji" label={tPanel('insertEmoji')} size={16}
                               onClick={() => { setMentionOpen(false); setEmojiOpen(v => !v) }} />
                   <span style={{ flex: 1 }} />
                   <button
@@ -2679,3 +2785,4 @@ function MenuItem({ icon, label, onClick }: { icon: IconName; label: string; onC
     </button>
   )
 }
+

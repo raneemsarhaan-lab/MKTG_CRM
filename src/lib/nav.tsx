@@ -21,15 +21,19 @@ export interface NavItem {
 }
 
 export const NAV: readonly NavItem[] = [
-  // Home (design/home.html): first, and where everyone lands.
+  // Home (design/home.html): first in the sidebar. Opening the app lands on the member's own Space, else here.
   { href: '/home',     key: 'home',     adminOnly: false },
   { href: '/overview', key: 'overview', adminOnly: false },
-  { href: '/board',    key: 'board',    adminOnly: false },
-  // Spec 013: third, so it is on a phone's bar; Team moves into More (R13).
-  { href: '/sheets',   key: 'sheets',   adminOnly: false },
+  // My tasks (user, 2026-11-23): my tasks and private to-dos, next to Hours.
+  { href: '/my-tasks', key: 'myTasks', adminOnly: false },
+  // Spec 021: Board and Sheets left the main list. Work is reached through the
+  // tree (Me, Teams, Brands): each Space and brand has its own Board and Sheet,
+  // and blank sheets are under Me › My sheets. /board and /sheets still open.
   // Projects and Capacity are hidden from the bar (their pages still open by
   // address). The weekly Hours report moved onto Working Hours (/overview).
   { href: '/team',     key: 'team',     adminOnly: false },
+  // Spec 023: everyone reads task types and fields; admins and superusers edit.
+  { href: '/task-types', key: 'taskTypes', adminOnly: false },
   { href: '/settings', key: 'settings', adminOnly: true  },
 ] as const
 
@@ -49,6 +53,14 @@ export function navFor(access: AccessLevel): NavItem[] {
  * to the caller and only the geometry is shared.
  */
 export const NAV_ICON: Record<string, React.ReactNode> = {
+  // My tasks: a ticked circle, as in Reminders.
+  myTasks: (<>
+    <circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" />
+  </>),
+  // Task types & fields: a tag with a list.
+  taskTypes: (<>
+    <path d="M3 5a2 2 0 0 1 2-2h6l10 10-8 8L3 11z" /><circle cx="8" cy="8" r="1.5" />
+  </>),
   home: (<>
     <path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
   </>),

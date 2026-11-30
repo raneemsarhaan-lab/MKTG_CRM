@@ -60,12 +60,14 @@ function toInput(r: Classified, move: boolean): PlanRowInput {
     audience: r.audience.join(', '),
     working_doc: r.links.doc ?? undefined, design: r.links.design ?? undefined,
     post: r.links.post ?? undefined, published: r.links.published ?? undefined,
-    task_link: r.taskId ?? undefined, move,
+    task_link: r.taskId ?? undefined, move, date: r.date ?? undefined,
     custom: Object.keys(r.values).length ? r.values : undefined,
   }
 }
 
-export function PlanPreview({ ctx: baseCtx, columns, onAdd, onClose, initialCells }: {
+export function PlanPreview({ ctx: baseCtx, columns, onAdd, onClose, initialCells, target }: {
+  /** Sheet 2b: pasted on a theme, pillar or "+ Row" line: rows that name no theme go there, as plain rows. */
+  target?: { themeName: string; pillarName: string | null; lines: { project_id: string; title: string }[] } | null
   ctx: PlanContext
   columns?: PasteColumns
   /** Rows already pasted into the grid, or null to start with an empty box. */
@@ -75,6 +77,7 @@ export function PlanPreview({ ctx: baseCtx, columns, onAdd, onClose, initialCell
   onClose(message?: string): void
 }) {
   const t = useTranslations('content')
+  const th = useTranslations('handoff')
   const tc = useTranslations('sheet.columns')
   const [cells, setCells] = useState<PastedCell[][]>(initialCells ?? [])
   const [text, setText] = useState('')
@@ -95,9 +98,19 @@ export function PlanPreview({ ctx: baseCtx, columns, onAdd, onClose, initialCell
   const targetsKey = JSON.stringify(columns?.targets ?? [])
   const valuesKey = JSON.stringify(columns?.values ?? [])
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const read = useMemo(() => readPlan(cells, columns?.targets ?? []), [cells, targetsKey])
+  const read = useMemo(() => {
+    // Sheet 2b: a plain list (no headings) pasted on a theme, pillar or "+ Row" is a list of titles.
+    const plain = !!target && !cells.some(r => r.some(c => /^(title|task|piece|name)$/i.test(c.text.trim()))) && Math.max(0, ...cells.map(r => r.length)) <= 1
+    const withHead = plain ? [[{ text: 'Title', href: null }, { text: '', href: null }] as PastedCell[], ...cells] : cells
+    const r = readPlan(withHead, columns?.targets ?? [])
+    if (!target) return r
+    return { ...r, rows: r.rows.map(x => {
+      const inTarget = !x.theme || x.theme.trim().toLowerCase() === target.themeName.trim().toLowerCase()
+      return { ...x, theme: x.theme || target.themeName, pillar: x.pillar || (inTarget ? target.pillarName ?? '' : '') }
+    }) }
+  }, [cells, targetsKey, target]) // eslint-disable-line react-hooks/exhaustive-deps
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const ctx = useMemo(() => ({ ...baseCtx, columns: columns?.values ?? [] }), [baseCtx, valuesKey])
+  const ctx = useMemo(() => ({ ...baseCtx, columns: columns?.values ?? [], plain: target ? { lines: target.lines } : undefined }), [baseCtx, valuesKey, target]) // eslint-disable-line react-hooks/exhaustive-deps
   const [adding, setAdding] = useState<string | null>(null)
   useEffect(() => { setFixes({}) }, [cells])
   const rows = useMemo(
@@ -117,7 +130,7 @@ export function PlanPreview({ ctx: baseCtx, columns, onAdd, onClose, initialCell
   const existing = rows.filter(r => r.kind === 'existing')
   const problems = rows.filter(r => r.kind === 'problem')
   // Rows that will be added, but with a cell left empty: shown so they can be fixed.
-  const warnings = rows.filter(r => r.kind !== 'problem' && r.kind !== 'existing' && r.problems.some(p => p.code === 'badLink'))
+  const warnings = rows.filter(r => r.kind !== 'problem' && r.kind !== 'existing' && r.problems.some(p => p.code === 'badLink' || p.code === 'unknownType'))
   const badValues = rows.filter(r => r.kind !== 'problem' && !fixes[r.index]?.leftOut && r.problems.some(p => p.code === 'badValue'))
   const pieces = [...fresh, ...linked.filter(r => !r.otherTheme || fixes[r.index]?.move)]
   // Pieces already in the sheet go too when they bring values: their empty cells are filled.
@@ -144,6 +157,7 @@ export function PlanPreview({ ctx: baseCtx, columns, onAdd, onClose, initialCell
       case 'noTitle': return t('problem.noTitle')
       case 'badLink': return t('problem.badLink', { column: t(`links.${p.column}`) })
       case 'badStatus': return t('problem.badStatus', { status: p.status })
+      case 'unknownType': return t('problem.unknownType', { type: p.text })
       case 'missingTask': return t('problem.missingTask')
       case 'unknownOwner': return t('problem.unknownOwner', { name: p.name })
       case 'newThemeAdmin': return t('problem.newThemeAdmin', { name: p.name })
@@ -192,7 +206,9 @@ export function PlanPreview({ ctx: baseCtx, columns, onAdd, onClose, initialCell
     const skipped = (res.skipped?.length ?? 0) + (res.problems?.length ?? 0)
     onClose([t('paste.done', { created: res.created?.length ?? 0, updated: res.updated?.length ?? 0 }),
       res.values ? tc('paste.filled', { n: res.values }) : '',
-      skipped ? t('paste.skipped', { count: skipped }) : ''].filter(Boolean).join(' · '))
+      skipped ? t('paste.skipped', { count: skipped }) : '',
+      // Spec 021 (FR-030a): rows a paste won't hand off.
+      res.handoff ? th('refused', { n: res.handoff }) : ''].filter(Boolean).join(' · '))
   }
 
   return (
@@ -332,7 +348,11 @@ export function PlanPreview({ ctx: baseCtx, columns, onAdd, onClose, initialCell
                     {warnings.map(r => (
                       <tr key={r.index} data-plan-row={r.index}>
                         <td>{r.title}</td>
-                        <td className="fx-content-problem">{r.problems.filter(p => p.code === 'badLink').map(p => `${problemText(p)}: “${r.badLinks[(p as { column: LinkColumn }).column]}”`).join(' · ')}</td>
+                        <td className="fx-content-problem">{[
+                          ...r.problems.filter(p => p.code === 'badLink').map(p => `${problemText(p)}: “${r.badLinks[(p as { column: LinkColumn }).column]}”`),
+                          // QA 26 Nov 2026 (QF-11): a type that isn't one of the task types is left empty.
+                          ...r.problems.filter(p => p.code === 'unknownType').map(p => problemText(p)),
+                        ].join(' · ')}</td>
                         <td className="fx-content-fixes">
                           {r.problems.map(p => p.code === 'badLink' && <input key={p.column} {...linkInput(r.index, p.column)} />)}
                         </td>
@@ -349,12 +369,13 @@ export function PlanPreview({ ctx: baseCtx, columns, onAdd, onClose, initialCell
               <div className="fx-sheet-sect">{t(`paste.${label as string}`)}</div>
               <div className="fx-sheet-ptab-wrap">
                 <table className="fx-sheet-ptab" data-plan-section={label as string}>
-                  <thead><tr><th>{t('paste.piece')}</th><th>{t('paste.theme')}</th><th>{t('paste.type')}</th><th>{t('paste.status')}</th><th>{t('paste.owner')}</th><th>{t('paste.links')}</th><th /></tr></thead>
+                  <thead><tr><th>{t('paste.piece')}</th><th>{t('paste.theme')}</th><th>{t('paste.date')}</th><th>{t('paste.type')}</th><th>{t('paste.status')}</th><th>{t('paste.owner')}</th><th>{t('paste.links')}</th><th /></tr></thead>
                   <tbody>
                     {(list as Classified[]).slice(0, SHOWN_ROWS).map(r => (
                       <tr key={r.index} data-plan-row={r.index}>
                         <td>{r.title}</td>
                         <td>{r.pillar ? `${r.theme} · ${r.pillar}` : r.theme}</td>
+                        <td className="fx-cs-tnum" data-plan-date={r.date ?? ''}>{r.date ?? '—'}</td>
                         <td>{r.type ?? '—'}</td>
                         <td>{r.status ? (r.status.archived ? t('paste.archived') : t(`stage.${r.status.stage}`)) : ''}</td>
                         <td>{r.owner}{r.problems.some(p => p.code === 'unknownOwner') && <span className="fx-sheet-muted"> ({t('problem.unknownOwner', { name: r.owner })})</span>}</td>

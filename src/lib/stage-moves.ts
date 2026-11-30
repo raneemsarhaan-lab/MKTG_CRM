@@ -20,31 +20,60 @@ interface MoveTask {
   nine_stage: boolean
   task_owner_id: string
   assignee_id?: string | null
+  /** Spec 023 (R9): every assignee (lead and others); any of them holds a working stage. */
+  assignee_ids?: string[] | null
   dropped_at?: string | Date | null
+  /** Spec 024 (§7): the roles its Space names for stages (owner or approver); a named role holds that stage. */
+  stage_roles?: Partial<Record<string, string>> | null
 }
 interface MoveMember { id: string; role: string; access: AccessLevel | string }
 
 /** Whether the member holds the task's current stage (the right to hand it on). */
 export function holdsStage(
-  task: Pick<MoveTask, 'status' | 'task_owner_id' | 'assignee_id'>,
+  task: Pick<MoveTask, 'status' | 'task_owner_id' | 'assignee_id' | 'assignee_ids' | 'stage_roles'>,
   member: Pick<MoveMember, 'id' | 'role'>,
 ): boolean {
   const meta = STAGE_META[task.status as StageId]
   if (!meta) return false
-  return meta.owner_role
-    ? meta.owner_role === member.role
-    : task.assignee_id === member.id || task.task_owner_id === member.id
+  const mine = task.assignee_id === member.id || task.task_owner_id === member.id || !!task.assignee_ids?.includes(member.id)
+  // Spec 024: the Space's role for this stage. An approver replaces the built-in reviewer;
+  // an owner of a working stage holds it alongside the task's own people.
+  const named = task.stage_roles?.[task.status]
+  if (named) return named === member.role || (!meta.owner_role && mine)
+  return meta.owner_role ? meta.owner_role === member.role : mine
 }
 
-/** Every stage the member may move this task to, in path order; [] when none. */
+/** An approval stage: a review stage held by a reviewer's role (C-Review, C-Check, D-Check, F-Check). */
+export function isApprovalStage(stage: StageId): boolean {
+  return !!STAGE_META[stage]?.owner_role
+}
+
+/**
+ * Every stage the member may move this task to, in path order; [] when none.
+ *
+ * QA 26 Nov 2026 (owner, F06): admins and superusers may move to any stage, approvals included. Anyone
+ * else who holds the stage may move it back, or forward up to and including the next approval stage,
+ * never past an approval. An admin or superuser may also move a task whose stage isn't on its path
+ * (a repair).
+ */
 export function allowedStages(task: MoveTask, member: MoveMember): StageId[] {
   if (task.dropped_at) return []
   const override = member.access === 'admin' || member.access === 'superuser'
-  if (!override && !holdsStage(task, member)) return []
   const path = task.nine_stage ? NINE_STAGE : EIGHT_STAGE
-  if (!path.includes(task.status as StageId)) return []
-  return path.filter(s => s !== task.status)
+  const at = path.indexOf(task.status as StageId)
+  if (override) return path.filter(s => s !== task.status)
+  if (at === -1 || !holdsStage(task, member)) return []
+  const forward: StageId[] = []
+  for (const s of path.slice(at + 1)) { forward.push(s); if (isApprovalStage(s)) break }
+  return [...path.slice(0, at), ...forward]
 }
+
+/**
+ * Spec 021: the first stage of the design half. A pipeline task crossing from
+ * before it to it or later must show in a production team Space (the hand-off,
+ * src/lib/spaces.ts `needsHandoff`).
+ */
+export const DESIGN_HALF_START: StageId = 'r-design'
 
 /** The stage after the current one on the task's path, if any. */
 export function nextOnPath(task: Pick<MoveTask, 'status' | 'nine_stage'>): StageId | null {

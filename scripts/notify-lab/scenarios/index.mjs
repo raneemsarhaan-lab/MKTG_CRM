@@ -312,8 +312,9 @@ export const SCENARIOS = [
       await t.page.waitForSelector('[data-setting="mention:in_app"]')
       const on = sel => t.page.locator(`[data-setting="${sel}"]`).getAttribute('aria-checked')
       t.eq(await t.page.$$eval('[data-setting-row]', rs => rs.map(r => r.getAttribute('data-setting-row'))),
-        ['mention', 'assigned', 'comment', 'reply', 'attachment', 'task_created_in_stage', 'task_moved_to_stage', 'due_soon', 'overdue'], 'the order')
-      for (const k of ['mention', 'assigned', 'comment', 'reply', 'attachment', 'task_moved_to_stage', 'due_soon', 'overdue']) {
+        ['mention', 'assigned', 'urgent', 'comment', 'reply', 'sheet_mention', 'sheet_reply', 'attachment', 'task_created_in_stage', 'task_moved_to_stage', 'due_soon', 'overdue'], 'the order')
+      // Main (after 25 Nov): everything on by default, Instant email.
+      for (const k of ['mention', 'assigned', 'urgent', 'comment', 'reply', 'sheet_mention', 'sheet_reply', 'attachment', 'task_moved_to_stage', 'due_soon', 'overdue']) {
         t.eq(await on(`${k}:push`), 'true', `${k}: phone on`)
         t.eq(await on(`${k}:email`), 'true', `${k}: email on`)
       }
@@ -394,17 +395,20 @@ export const SCENARIOS = [
     async run(t) {
       await t.page.waitForSelector('[data-nt-history] [data-notification]')
       t.eq((await t.rows('[data-nt-history]')).length, 20, 'a page at a time')
-      await t.page.locator('[data-nt-filter-kind="mention"]').click(); await t.idle(200)
+      // One row of filters: All or one group of kinds, and one list for the dates.
+      t.eq(await t.page.locator('[data-nt-filter-group]').count(), 5, 'All and four groups')
+      await t.page.locator('[data-nt-filter-group="mentions"]').click(); await t.idle(200)
       t.eq(await t.rows('[data-nt-history]'), ['mention'], 'Mentions only')
-      await t.page.locator('[data-nt-filter-kind="reply"]').click(); await t.idle(200)
-      t.eq(await t.rows('[data-nt-history]'), ['mention', 'reply', 'thread'], 'and Replies')
-      await t.page.locator('[data-nt-filter-range="today"]').click(); await t.idle(200)
+      await t.page.locator('[data-nt-filter-group="comments"]').click(); await t.idle(200)
+      const inComments = await t.rows('[data-nt-history]')
+      t.assert(inComments.includes('reply') && inComments.includes('thread') && inComments.includes('attach') && !inComments.includes('mention') && !inComments.includes('assigned'), `Comments: comments, replies and attachments: ${inComments}`)
+      await t.page.locator('[data-nt-filter-group="mentions"]').click()
+      await t.page.locator('[data-nt-filter-range]').selectOption('today'); await t.idle(200)
       t.eq(await t.rows('[data-nt-history]'), ['mention'], 'today only')
-      await t.page.locator('[data-nt-filter-kind="due_soon"]').click()
-      await t.page.locator('[data-nt-filter-kind="mention"]').click()
-      await t.page.locator('[data-nt-filter-kind="reply"]').click(); await t.idle(200)
+      await t.page.locator('[data-nt-filter-group="deadlines"]').click(); await t.idle(200)
       t.assert(/Nothing matches these filters/.test(await t.page.locator('[data-nt-empty]').innerText()), 'nothing matches')
-      await t.page.locator('[data-nt-clear]').click(); await t.idle(200)
+      await t.page.locator('[data-nt-filter-group="all"]').click()
+      await t.page.locator('[data-nt-filter-range]').selectOption('any'); await t.idle(200)
       t.eq((await t.rows('[data-nt-history]')).length, 20, 'cleared')
       await t.row('assigned').locator('[data-nt-open]').click(); await t.idle(200)
       t.eq((await t.lab()).opened, [{ taskId: 't-Omnisight Launch Teaser' }], 'rows open their task')

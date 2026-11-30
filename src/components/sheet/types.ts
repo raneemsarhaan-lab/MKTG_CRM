@@ -16,6 +16,13 @@ export interface SheetTaskPatch {
   name?: string
   assignee_id?: string
   content_type_label?: string
+  /** Owner, 26 Nov 2026: set from the Brand cell; '' clears it. */
+  brand_id?: string
+  /** Owner, 26 Nov 2026: every field is editable in the sheet. */
+  task_owner_id?: string
+  priority?: import('@/types/index').Priority
+  due_date?: string | null
+  start_date?: string | null
 }
 export interface SheetClipPatch {
   clip_no?: number | null
@@ -59,7 +66,11 @@ export interface SheetApi {
    */
   removeFile?(taskId: string, attachmentId: string): { undo(): void; commit(): Promise<Result> } | null
   /** The board's bulk save (design/video-sheet-bulk-bar.html): every clip at once, with the board's rules. */
-  bulkUpdate?(taskIds: string[], patch: BulkPatch): Promise<{ success: boolean; changed: number; refused: number; error?: string }>
+  bulkUpdate?(taskIds: string[], patch: BulkPatch): Promise<{ success: boolean; changed: number; refused: number; handoff?: number; error?: string }>
+  /** Owner, 30 Nov 2026: the bulk bar's Space choice — add the selected tasks to a Space, or take them off it. */
+  bulkSpace?(taskIds: string[], spaceId: string, op: 'add' | 'remove'): Promise<{ success: boolean; changed: number; refused: number; kept: number; error?: string }>
+  /** Owner, 30 Nov 2026: delete tasks for good (only those the member may delete; the rest are counted as refused). */
+  bulkDelete?(taskIds: string[]): Promise<{ success: boolean; changed: number; refused: number; error?: string }>
   /** "+ Video": a new video, ready for clips. */
   addVideo?(name: string): Promise<Result & { id?: string }>
   /** Spec 013 FR-044: a row's height on a linked sheet, shared by the team (null: the default). */
@@ -67,6 +78,8 @@ export interface SheetApi {
 }
 
 export interface VideoSheetProps {
+  /** Spec 022 (US4): the linked Space's stages. */
+  stages?: import('@/components/spaces/useSpaceStages').SpaceStagesApi | null
   /** Every task, dropped ones included: the sheet filters. */
   tasks: Task[]
   me: Member
@@ -130,4 +143,6 @@ export interface ColumnsBundle {
   records: SheetColumnRecord[]
   values: SheetValues
   api: ColumnsApi
+  /** Spec 021: what Task link fields pick from and create in, when the host has it. */
+  taskLinks?: import('./LinkTaskPicker').TaskLinkCtx
 }

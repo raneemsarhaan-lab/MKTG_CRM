@@ -47,9 +47,15 @@ export function TabBar(p: TabBarProps) {
     return () => ro.disconnect()
   }, [p.sheets.length])
 
-  // The open tab stays in view.
+  // The open tab stays in view: the strip scrolls sideways only, never the page (scrollIntoView would also
+  // scroll the window when the strip sits below the screen, e.g. under the phone-alerts bar).
   useEffect(() => {
-    listRef.current?.querySelector<HTMLElement>(`[data-sheet-tab="${CSS.escape(p.openId)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    const list = listRef.current
+    const tab = list?.querySelector<HTMLElement>(`[data-sheet-tab="${CSS.escape(p.openId)}"]`)
+    if (!list || !tab) return
+    const l = list.getBoundingClientRect(), r = tab.getBoundingClientRect()
+    if (r.left < l.left) list.scrollLeft -= l.left - r.left
+    else if (r.right > l.right) list.scrollLeft += r.right - l.right
   }, [p.openId])
 
   const tabEl = (id: string) => listRef.current?.querySelector<HTMLElement>(`[data-sheet-tab="${CSS.escape(id)}"]`)
@@ -124,7 +130,9 @@ export function TabBar(p: TabBarProps) {
            onDrop={drop}>
         {p.sheets.map((s, i) => {
           const open = s.id === p.openId
-          const linked = s.kind !== 'blank'
+          // The Board tab is fixed; added `rows` tabs move and rename like any tab (spec 027).
+          const fixed = s.kind !== 'blank' && s.kind !== 'rows'
+          const linked = fixed || (s.kind === 'rows' && !!s.linked)
           if (p.renaming === s.id) return (
             <span key={s.id} className="fx-sh-tabslot">
               <span role="tab" aria-selected={open} id={`sheet-tab-${s.id}`} data-sheet-tab={s.id} className="fx-sh-tab is-renaming">
@@ -144,19 +152,20 @@ export function TabBar(p: TabBarProps) {
                 tabIndex={s.id === focusId ? 0 : -1}
                 data-sheet-tab={s.id}
                 className={`fx-sh-tab${p.grouped.has(s.id) && p.grouped.size > 1 ? ' is-grouped' : ''}${drag?.id === s.id ? ' is-dragging' : ''}`}
-                draggable
+                // Spec 027 (US2): the linked first tab (Board) stays first: it isn't dragged, and nothing drops before it.
+                draggable={!fixed}
                 onClick={e => p.onOpen(s.id, { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey })}
-                onDoubleClick={() => { if (!linked) p.onRenameStart(s.id) }}
+                onDoubleClick={() => { if (!fixed) p.onRenameStart(s.id) }}
                 onKeyDown={e => onTabKey(e, s, i)}
                 onFocus={() => setFocusId(s.id)}
                 onContextMenu={e => { e.preventDefault(); p.onMenu(s.id, { x: e.clientX, y: e.clientY }, e.currentTarget) }}
                 onDragStart={e => { setDrag({ id: s.id, before: null, copy: false }); e.dataTransfer.effectAllowed = 'copyMove'; e.dataTransfer.setData('text/plain', s.id) }}
-                onDragOver={e => dragOver(e, s)}
+                onDragOver={fixed ? undefined : e => dragOver(e, s)}
                 onDrop={drop}
                 onDragEnd={() => setDrag(null)}
               >
+                {linked && <svg className="fx-sh-tablink" data-tab-linked="" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" role="img" aria-label={t('sheet.linkedTab')}><title>{t('sheet.linkedTab')}</title><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></svg>}
                 <span className="fx-sh-tabname">{p.nameOf(s)}</span>
-                {linked && <><span className="fx-sh-tabicon" title={t('sheet.linkedTitle')} aria-hidden="true">🔗</span><span className="sr-only">{t('sheet.linkedTitle')}</span></>}
                 {s.protectedBy && <><span className="fx-sh-tabicon" title={t('sheet.protected')} aria-hidden="true">🔒</span><span className="sr-only">{t('sheet.protected')}</span></>}
                 <span className="fx-sh-caret" aria-hidden="true"
                       onClick={e => { e.stopPropagation(); const b = e.currentTarget.getBoundingClientRect(); p.onMenu(s.id, { x: b.left, y: b.top - 4 }, e.currentTarget.parentElement as HTMLElement) }}>▾</span>
