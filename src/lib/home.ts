@@ -3,15 +3,14 @@
  * and replies. Server-only.
  */
 import { prisma } from '@/lib/prisma'
-import { STAGE_META } from '@/lib/stage-meta'
-import type { NotificationKind, NotificationMeta, StageId } from '@/types/index'
+import type { NotificationKind, NotificationMeta } from '@/types/index'
 import { renderNotification, targetPath } from '@/lib/notify/render'
 
 export type Folder = 'content' | 'video' | 'board'
 
 export interface HomeTask { id: string; name: string; folder: Folder; due: string | null; state: 'late' | 'today' | 'later' | 'none'; daysLate: number }
 export interface HomeMention { id: string; html: string; snippet: string | null; href: string; at: string; actor: { name: string; avatar_url: string | null } | null }
-export interface HomeData { tasks: HomeTask[]; counts: { overdue: number; today: number; review: number }; mentions: HomeMention[] }
+export interface HomeData { tasks: HomeTask[]; mentions: HomeMention[] }
 
 const MENTION_KINDS: NotificationKind[] = ['mention', 'reply', 'sheet_mention', 'sheet_reply']
 const day = (d: Date) => d.toISOString().slice(0, 10)
@@ -35,7 +34,7 @@ export function sortAssigned(a: HomeTask, b: HomeTask): number {
   return a.name.localeCompare(b.name)
 }
 
-export async function loadHome(member: { id: string; role: string; locale?: string | null }, today: string): Promise<HomeData> {
+export async function loadHome(member: { id: string; locale?: string | null }, today: string): Promise<HomeData> {
   const live = { dropped_at: null, NOT: { status: 'publish' } }
   const rows = await prisma.task.findMany({
     where: { assignee_id: member.id, ...live },
@@ -56,10 +55,6 @@ export async function loadHome(member: { id: string; role: string; locale?: stri
     return { id: r.id, name: r.name, folder: folderOf(r, !!r.parent_task_id && videoParents.has(r.parent_task_id), !!r.project_id && themes.has(r.project_id)), due, state, daysLate: due && state === 'late' ? daysBetween(due, today) : 0 }
   }).sort(sortAssigned)
 
-  // Waiting for your review: live tasks in a stage your role holds (Content Review, Edit Review…).
-  const reviewStages = (Object.keys(STAGE_META) as StageId[]).filter(s => STAGE_META[s].owner_role && STAGE_META[s].owner_role === member.role)
-  const review = reviewStages.length ? await prisma.task.count({ where: { ...live, status: { in: reviewStages } } }) : 0
-
   const notes = await prisma.notification.findMany({
     where: { recipient_id: member.id, read_at: null, kind: { in: MENTION_KINDS } },
     orderBy: { last_event_at: 'desc' }, take: 5,
@@ -77,9 +72,5 @@ export async function loadHome(member: { id: string; role: string; locale?: stri
     return { id: n.id, html, snippet: meta?.snippet ?? null, href: targetPath(n), at: n.last_event_at.toISOString(), actor: a ? { name: a.name, avatar_url: a.avatar_url } : null }
   })
 
-  return {
-    tasks,
-    counts: { overdue: tasks.filter(t => t.state === 'late').length, today: tasks.filter(t => t.state === 'today').length, review },
-    mentions,
-  }
+  return { tasks, mentions }
 }

@@ -2463,7 +2463,7 @@ body:has(.fx-sheet-menu, .fx-sheet-pop) .fx-sheet-tip { display: none !important
    The My Day card, the days form (reminder and "Log several days"), and the
    admin report. Logical properties, so Arabic mirrors. Dialogs reuse the
    Sheets modal (.fx-sh-scrim / .fx-sh-dialog), a bottom sheet on phones. */
-.fx-hr-card { border: 1px solid var(--inbox-border); border-radius: 18px; padding: 18px 20px; display: grid; gap: 12px; background: var(--inbox-panel); margin-bottom: 18px; }
+.fx-hr-card { border: 1px solid var(--inbox-border); border-radius: 18px; padding: 18px 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; background: var(--inbox-panel); margin-bottom: 18px; }
 .fx-hr-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .fx-hr-top h2 { margin: 0; font: 800 18px var(--font-heading); color: #14131A; }
 [dir="rtl"] .fx-hr-top h2 { font-family: inherit; }
@@ -2491,7 +2491,7 @@ body:has(.fx-sheet-menu, .fx-sheet-pop) .fx-sheet-tip { display: none !important
 .fx-hr-status { margin: 0; font-size: 13px; color: var(--hr-ok); font-weight: 600; min-height: 18px; }
 .fx-hr-status.is-bad { color: var(--hr-bad); }
 .fx-hr-striphead { font-size: 12px; font-weight: 600; color: #5A5F6C; }
-.fx-hr-strip { display: grid; grid-template-columns: repeat(7, minmax(62px, 1fr)); gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.fx-hr-strip { position: relative; display: grid; grid-template-columns: repeat(7, minmax(62px, 1fr)); gap: 6px; overflow-x: auto; padding-bottom: 2px; }
 .fx-hr-day { border: 1px solid var(--inbox-border); border-radius: 12px; padding: 8px 6px; display: grid; gap: 3px; justify-items: center; background: var(--inbox-panel); cursor: pointer; min-height: 60px; font: inherit; color: inherit; }
 .fx-hr-day:hover:not(:disabled) { background: var(--inbox-surface); }
 .fx-hr-day:disabled { cursor: default; }
@@ -2527,8 +2527,8 @@ body:has(.fx-sheet-menu, .fx-sheet-pop) .fx-sheet-tip { display: none !important
 [data-hours-reminder].fx-sh-dialog, [data-hours-dialog].fx-sh-dialog { width: min(480px, 100%); }
 
 /* the report */
-.fx-hr-page { padding: 32px 40px 48px; max-width: 1200px; }
-.fx-hr-report { display: grid; gap: 14px; }
+.fx-hr-page { padding: 32px 40px 48px; max-width: 1200px; min-width: 0; }
+.fx-hr-report { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .fx-hr-rep-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .fx-hr-rep-head h1, .fx-hr-rep-head h2 { margin: 0; font: 800 18px var(--font-heading); color: #14131A; }
 [dir="rtl"] .fx-hr-rep-head h1, [dir="rtl"] .fx-hr-rep-head h2 { font-family: inherit; }
@@ -2546,7 +2546,7 @@ body:has(.fx-sheet-menu, .fx-sheet-pop) .fx-sheet-tip { display: none !important
 .fx-hr-link:hover, .fx-hr-later:hover { text-decoration: underline; }
 .fx-hr-tog:hover:not([aria-pressed="true"]) { background: var(--inbox-surface); }
 .fx-hr-sum { margin: 0; font-size: 13.5px; color: #5A5F6C; }
-.fx-hr-tbl { overflow-x: auto; border: 1px solid var(--inbox-border); border-radius: 14px; }
+.fx-hr-tbl { position: relative; overflow-x: auto; border: 1px solid var(--inbox-border); border-radius: 14px; }
 .fx-hr-tbl:focus-visible { outline: 2px solid var(--inbox-purple); outline-offset: 2px; }
 .fx-hr-tbl table { border-collapse: collapse; width: 100%; min-width: 620px; font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .fx-hr-tbl caption { text-align: start; padding: 10px 14px; color: #5A5F6C; font-size: 12.5px; }
@@ -3654,12 +3654,6 @@ a.fx-sheet-open:hover { color: var(--sheet-ink); }
 .fx-home-alert-on { height: 36px; padding: 0 16px; border-radius: 10px; border: 0; background: #C8F24E; color: #14133C; font: 600 13.5px inherit; font-family: inherit; cursor: pointer; white-space: nowrap; }
 .fx-home-alert-later { height: 36px; padding: 0 12px; border-radius: 10px; border: 0; background: transparent; color: #C9C9DA; font-size: 13.5px; font-family: inherit; cursor: pointer; white-space: nowrap; }
 .fx-home-alert-on:focus-visible, .fx-home-alert-later:focus-visible { outline: 2px solid #C8F24E; outline-offset: 2px; }
-.fx-home-badges { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-bottom: 10px; }
-.fx-home-badge { display: inline-flex; align-items: center; gap: 7px; border-radius: 999px; padding: 6px 12px 6px 10px; font-weight: 700; font-size: 15px; border: 1px solid; }
-.fx-home-badge svg { width: 16px; height: 16px; flex-shrink: 0; }
-.fx-home-badge.is-overdue { background: #FDECEF; border-color: #F6C9D1; color: #B3122F; }
-.fx-home-badge.is-today { background: #FFF4E0; border-color: #F5DCAE; color: #8A4B00; }
-.fx-home-badge.is-review { background: #F1ECFE; border-color: #DDD0FB; color: #6D28D9; }
 .fx-home-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .fx-home-card { background: #fff; border: 1px solid #E2E3E3; border-radius: 14px; padding: 16px 18px; min-width: 0; }
 .fx-home-card header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 8px; }
@@ -3669,13 +3663,14 @@ a.fx-sheet-open:hover { color: var(--sheet-ink); }
 .fx-home-card header a:hover { text-decoration: underline; }
 .fx-home-empty { color: #5B6070; font-size: 14px; margin: 10px 0 4px; }
 .fx-home-tasks, .fx-home-mentions { list-style: none; margin: 0; padding: 0; }
-.fx-home-tasks li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid #E2E3E3; }
+.fx-home-tasks li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid #E2E3E3; }
+.fx-home-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .fx-home-tasks li:first-child { border-top: 0; }
 .fx-home-task-main { display: grid; gap: 4px; justify-items: start; min-width: 0; }
 .fx-home-task-name { font-weight: 600; color: var(--ink-900, #14131A); font-size: 14.5px; overflow-wrap: anywhere; }
 .fx-home-folder { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; background: #F1F1F4; color: #1F2430; font-size: 12px; font-weight: 600; padding: 2px 10px 2px 8px; }
 .fx-home-folder svg { width: 13px; height: 13px; color: #5B6070; }
-.fx-home-due { font-size: 12.5px; font-weight: 700; white-space: nowrap; text-align: end; color: #5B6070; }
+.fx-home-due { font-size: 12.5px; font-weight: 700; white-space: nowrap; color: #5B6070; }
 .fx-home-due.is-late { color: #B3122F; }
 .fx-home-due.is-today { color: #8A4B00; }
 .fx-home-due.is-later { font-weight: 500; }
@@ -3694,8 +3689,14 @@ a.fx-sheet-open:hover { color: var(--sheet-ink); }
 @media (max-width: 900px) { .fx-home-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) {
   .fx-home { padding: 18px 16px 28px !important; }
-  .fx-home-tasks li { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
-  .fx-home-tasks .fx-home-due { grid-column: 1; grid-row: 2; text-align: start; }
-  .fx-home-tasks .fx-home-open { grid-column: 2; grid-row: 1 / span 2; }
-  .fx-home-badges { justify-content: flex-start; }
+  }
+
+/* Small phones (iPhone SE, 320px): the board header's top row lets its two
+   tabs scroll, so search, the bell, the inbox and the account always fit. */
+@media (max-width: 374px) {
+  .fx-hd-top { padding-inline: 8px; gap: 2px; }
+  .fx-hd-tabs { min-width: 0; flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; }
+  .fx-hd-tabs::-webkit-scrollbar { display: none; }
+  .fx-hd-tab { padding: 0 10px; font-size: 13.5px; }
+  .fx-hd-inbox { gap: 0; }
 }

@@ -4529,9 +4529,6 @@
     "bulkNotDeleted": "{done, plural, one {# task deleted.} other {# tasks deleted.}} {n, plural, one {# wasn't} other {# weren't}}: only their owner, assignees, admins and superusers can delete them."
   },
   "home": {
-    "overdue": "{n} overdue",
-    "today": "{n} due today",
-    "review": "{n} waiting for your review",
     "assigned": "Assigned to you",
     "assignedSub": "Tasks assigned to you, overdue first.",
     "openBoard": "Open the board",
