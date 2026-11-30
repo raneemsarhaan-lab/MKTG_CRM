@@ -1,4 +1,4 @@
-/** The public VAPID key, for subscribing this device to phone alerts (spec 012 R8): the environment's, or the app's own. */
+/** The app's public key, for turning on phone alerts on this device (spec 012 R8). */
 import { NextResponse } from 'next/server'
 import { vapidKeys } from '@/lib/notify/push'
 

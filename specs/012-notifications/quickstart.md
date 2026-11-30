@@ -88,7 +88,7 @@ Start `next dev` with `NOTIFY_SCHEDULER=1`, then sign in as an admin and as the 
 
 ## 4. Phone alerts (a real phone against a deployed preview)
 
-1. **Keys.** Generate VAPID keys once: `npx web-push generate-vapid-keys`. Set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT=mailto:…`.
+1. **Keys.** Nothing to set: the app makes its own signing keys on first use (Dec 2026; there are no VAPID settings).
 2. **Android Chrome.**
    1. Open the bell and tap "Get alerts on this phone", then allow.
    2. Close the app.

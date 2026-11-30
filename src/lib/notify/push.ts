@@ -1,9 +1,9 @@
 /**
  * Phone alerts (spec 012 R8, FR-091–FR-093). Server-only.
  *
- * Web Push with VAPID keys: VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY from the
- * environment if set, otherwise a pair the app makes once and keeps in
- * workspace_settings, so phone alerts work with nothing to set up. A notification is pushed
+ * Web Push, signed with a key pair the app makes once and keeps in
+ * workspace_settings: phone alerts work with nothing to set up, and there are
+ * no keys to add anywhere. A notification is pushed
  * when the kind is on for the phone, Do not disturb is off, and the member
  * hasn't been active in Momentum for a minute (otherwise they get a toast).
  * The alert's tag is the notification id, so a growing group replaces its
@@ -22,16 +22,14 @@ const ACTIVE_MS = 60_000
 let keys: Promise<{ publicKey: string; privateKey: string } | null> | null = null
 
 /**
- * The key pair phone alerts are signed with: the environment's, else the one
- * kept in workspace_settings, made on first use. Two instances starting at
+ * The key pair phone alerts are signed with, kept in workspace_settings and
+ * made on first use. Two instances starting at
  * once can't end up with different pairs: only the first write lands, and both
  * read back what was stored.
  */
 export function vapidKeys(): Promise<{ publicKey: string; privateKey: string } | null> {
   if (!keys) {
     keys = (async () => {
-      const envPub = process.env.VAPID_PUBLIC_KEY, envPriv = process.env.VAPID_PRIVATE_KEY
-      if (envPub && envPriv) return { publicKey: envPub, privateKey: envPriv }
       const read = () => prisma.workspaceSettings.findUnique({ where: { id: 1 }, select: { vapid_public_key: true, vapid_private_key: true } })
       let row = await read()
       if (!row) return null
@@ -53,7 +51,8 @@ export function vapidKeys(): Promise<{ publicKey: string; privateKey: string } |
 export async function pushReady(): Promise<boolean> {
   const k = await vapidKeys()
   if (!k) return false
-  webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:notifications@forefront.consulting', k.publicKey, k.privateKey)
+  // The push services' contact for the sender; fixed, nothing to set.
+  webpush.setVapidDetails('mailto:notifications@forefront.consulting', k.publicKey, k.privateKey)
   return true
 }
 
