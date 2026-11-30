@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Momentum Home</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#F7F7F5;--card:#FFFFFF;--ink:#14131A;--text:#1F2430;--muted:#5B6070;--faint:#8A8F98;--line:#E2E3E3;--navy:#14133C;--lime:#C8F24E;--purple:#7C3AED;--soft:#F1ECFE;--red:#C81E3A;--redbg:#FDECEF;--amber:#B45309;--amberbg:#FFF4E0;--green:#18794E;--greenbg:#E9F7EF}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#E9E9EF;color:var(--text);font:14px/1.5 Inter,system-ui,sans-serif}
+.intro{max-width:1300px;margin:0 auto;padding:24px 16px 10px}
+.intro h1{font:800 24px Montserrat,sans-serif;color:var(--ink);margin:0 0 4px}.intro p{margin:0;color:var(--muted);max-width:900px}
+.app{max-width:1300px;margin:14px auto 40px;display:grid;grid-template-columns:220px minmax(0,1fr);background:var(--bg);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 20px 50px rgba(20,19,60,.12)}
+/* sidebar, as the app has it */
+.side{background:#fff;border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:4px}
+.logo{font:800 22px Montserrat,sans-serif;color:var(--navy);margin:0 6px 10px}.logo span{color:var(--purple)}
+.space{display:inline-block;background:var(--lime);color:var(--navy);font-weight:700;border-radius:999px;padding:5px 14px;margin:0 4px 14px;width:max-content}
+.nav{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:12px;color:var(--text);font-size:15px}
+.nav.on{background:#F1F6DA;font-weight:700;color:var(--ink)}
+.nav i{width:18px;text-align:center;font-style:normal;color:var(--muted)}
+.main{padding:22px 28px 30px;display:grid;gap:18px}
+/* the alerts bar */
+.alertbar{display:flex;align-items:center;gap:14px;background:var(--navy);color:#fff;border-radius:14px;padding:12px 16px;flex-wrap:wrap}
+.alertbar .bell{width:38px;height:38px;border-radius:10px;background:rgba(200,242,78,.16);display:grid;place-items:center;font-size:19px;flex-shrink:0}
+.alertbar .tx{flex:1 1 320px}.alertbar b,.notes .alertbar b{display:block;font-size:15px;color:#fff}.alertbar small{color:#C9C9DA;font-size:13px}
+.alertbar small em{font-style:normal;color:#fff;font-weight:600}
+.btn{height:36px;padding:0 16px;border-radius:10px;border:0;font:600 13.5px Inter,sans-serif;white-space:nowrap}
+.btn.lime{background:var(--lime);color:var(--navy)}.btn.ghost{background:transparent;color:#C9C9DA}
+/* greeting */
+.hello{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.hello h2{font:800 30px/1.1 Montserrat,sans-serif;color:var(--ink);margin:0 0 4px;letter-spacing:-.01em}.hello p{margin:0;color:var(--muted)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 12px;font-weight:600;font-size:13px;background:#fff;border:1px solid var(--line);white-space:nowrap}
+.chip.r{background:var(--redbg);border-color:#F6C9D1;color:var(--red)}.chip.a{background:var(--amberbg);border-color:#F5DCAE;color:var(--amber)}.chip.p{background:var(--soft);border-color:#DDD0FB;color:var(--purple)}
+.chip button{border:0;background:var(--ink);color:#fff;border-radius:999px;font:600 12px Inter,sans-serif;padding:3px 10px;margin-left:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:18px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.card h3{font:700 16px Inter,sans-serif;color:var(--ink);margin:0 0 2px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.card h3 a{font-size:13px;font-weight:600;color:var(--purple);text-decoration:none}
+.card .sub{color:var(--muted);font-size:13px;margin:0 0 10px}
+/* needs you */
+.task{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.task:first-of-type{border-top:0}
+.task .nm{font-weight:600;color:var(--ink)}.task .meta{color:var(--muted);font-size:12.5px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pill{display:inline-block;border-radius:6px;padding:0 7px;font-size:11.5px;font-weight:700;color:#fff}
+.st{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;padding:0 8px;font-size:12px;font-weight:600;color:var(--text);background:#fff}
+.st::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--d,#9A9DA1)}
+.due{font-size:12.5px;font-weight:700;white-space:nowrap;text-align:right}.due.r{color:var(--red)}.due.a{color:var(--amber)}.due.n{color:var(--muted);font-weight:500}
+.next{border:1px solid var(--line);background:#fff;border-radius:9px;padding:5px 10px;font:600 12.5px Inter,sans-serif;color:var(--ink);white-space:nowrap}
+.why{font-size:11.5px;color:var(--purple);font-weight:600}
+/* week */
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.day{border:1px solid var(--line);border-radius:12px;padding:8px 9px;background:#fff;min-height:118px}
+.day.today{border-color:var(--purple);box-shadow:0 0 0 2px var(--soft)}
+.day .d{font-size:12px;color:var(--muted);font-weight:600;display:flex;justify-content:space-between}.day.today .d{color:var(--purple)}
+.day .it{margin-top:6px;font-size:12px;line-height:1.3;border-left:3px solid var(--c,#9A9DA1);padding-left:6px;color:var(--ink)}
+.day .more{font-size:11.5px;color:var(--muted);margin-top:6px}
+/* mentions */
+.men{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.men:first-of-type{border-top:0}
+.av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:12px;flex-shrink:0}
+.men .tx{font-size:13px;line-height:1.4}.men .q{color:var(--muted);font-size:12.5px}.men .tm{color:var(--faint);font-size:12px}
+/* quick actions */
+.qa{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.qa a{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-weight:600;font-size:13px;color:var(--ink);text-decoration:none;background:#fff}
+.qa a span{width:24px;height:24px;border-radius:7px;background:var(--soft);color:var(--purple);display:grid;place-items:center;font-weight:800}
+/* content on track */
+.themes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.th{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff}
+.th b{display:block;color:var(--ink)}.th .n{font:800 22px Montserrat,sans-serif;color:var(--ink);margin:4px 0 2px}.th .n small{font:600 13px Inter,sans-serif;color:var(--muted)}
+.bar{height:8px;border-radius:5px;background:#EDEDF1;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;border-radius:5px}
+.th .s{font-size:12.5px;color:var(--muted)}
+.stages{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:8px 0 6px}.stages i{display:block;height:100%}
+/* manager */
+.mgr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.load{display:grid;grid-template-columns:120px minmax(0,1fr) 46px;gap:8px;align-items:center;font-size:13px;margin:7px 0}
+.load .b{height:9px;border-radius:5px;background:#EDEDF1;overflow:hidden}.load .b i{display:block;height:100%;border-radius:5px}
+.load .v{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.late{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:13px}.late:first-of-type{border-top:0}
+.late .k{color:var(--red);font-weight:700;white-space:nowrap}
+.who{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.tag{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 4px;font-size:12.5px;background:#fff}
+.tag .av{width:22px;height:22px;font-size:10px}
+.sec{font:700 13px Inter,sans-serif;color:var(--muted);margin:4px 0 -6px}
+/* notes + phone */
+.notes{max-width:1300px;margin:0 auto 50px;padding:0 16px;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:30px;align-items:start}
+.notes h2{font:700 18px Inter,sans-serif;color:var(--ink);margin:0 0 10px}
+.notes ul{margin:0;padding-left:20px;color:var(--muted)}.notes li{margin:6px 0}.notes b{color:var(--ink)}
+.phone{width:340px;border-radius:44px;background:#0B0B10;padding:10px;box-shadow:0 20px 44px rgba(20,19,60,.22)}
+.ps{border-radius:35px;overflow:hidden;background:var(--bg);height:600px;position:relative;padding:54px 14px 14px;display:grid;gap:12px;align-content:start}
+.ps .isl{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:104px;height:28px;border-radius:16px;background:#000}
+.ps .stat{position:absolute;top:14px;left:26px;right:22px;display:flex;justify-content:space-between;font-weight:600;font-size:13px}
+.ps .alertbar{padding:12px}.ps .alertbar .tx{flex-basis:100%}
+.ps h2{font:800 24px Montserrat,sans-serif;color:var(--ink);margin:4px 0 0}
+.cap{text-align:center;color:var(--muted);font-size:13px;margin-top:10px}
+@media(max-width:1000px){.app{grid-template-columns:minmax(0,1fr)}.side{display:none}.grid,.mgr{grid-template-columns:minmax(0,1fr)}.themes{grid-template-columns:minmax(0,1fr)}.week{grid-template-columns:repeat(4,minmax(0,1fr))}.notes{grid-template-columns:minmax(0,1fr);justify-items:center}}
+@media(max-width:560px){.main{padding:16px}.week{grid-template-columns:repeat(2,minmax(0,1fr))}.task{grid-template-columns:minmax(0,1fr) auto}.task .next{grid-column:1/-1;justify-self:start}.phone{width:100%;max-width:340px}}
+</style>
+</head>
+<body>
+<div class="intro">
+  <h1>Home: what needs you today</h1>
+  <p>The first screen after signing in. Shown as the Marketing Manager sees it; editors and creators see the same layout with only their own work, and without the manager section. Tasks, themes and people are real ones from Momentum; dates are illustrative.</p>
+</div>
+
+<div class="app">
+  <aside class="side">
+    <div class="logo">mom<span>=</span>ntum</div>
+    <div class="space">Creative Ops</div>
+    <div class="nav on"><i>⌂</i>Home</div>
+    <div class="nav"><i>◷</i>Working Hours</div>
+    <div class="nav"><i>▦</i>Board</div>
+    <div class="nav"><i>▤</i>Sheets</div>
+    <div class="nav"><i>☷</i>Team</div>
+    <div class="nav"><i>⚙</i>Settings</div>
+  </aside>
+
+  <main class="main">
+    <div class="alertbar" role="region" aria-label="Phone alerts">
+      <div class="bell">🔔</div>
+      <div class="tx"><b>Get Momentum alerts on this phone or computer</b><small>Even when the app is closed. Tap <em>Turn on</em>, then <em>Allow</em>. You can also do it later in <em>Notification settings → This device → Turn on</em>.</small></div>
+      <button class="btn lime" type="button">Turn on</button>
+      <button class="btn ghost" type="button">Not now</button>
+    </div>
+
+    <div class="hello">
+      <div><h2>Good morning, Raneem</h2><p>Monday 30 November</p></div>
+      <div class="chips">
+        <span class="chip r">2 overdue</span>
+        <span class="chip a">3 due today</span>
+        <span class="chip p">4 waiting for your review</span>
+        <span class="chip">Hours not logged yet <button type="button">Log hours</button></span>
+      </div>
+    </div>
+
+    <div class="grid">
+      <section class="card">
+        <h3>Needs you <a href="#">Open the board</a></h3>
+        <p class="sub">Assigned to you, in a stage you hold, or waiting for your review. Overdue first.</p>
+        <div id="needs"></div>
+      </section>
+      <div style="display:grid;gap:18px">
+        <section class="card">
+          <h3>Mentions and replies <a href="#">All notifications</a></h3>
+          <div id="mentions"></div>
+        </section>
+        <section class="card">
+          <h3>Quick actions</h3>
+          <div class="qa" style="margin-top:10px">
+            <a href="#"><span>+</span>New task</a><a href="#"><span>▶</span>New video</a>
+            <a href="#"><span>⇪</span>Paste plan</a><a href="#"><span>✎</span>Content sheet</a>
+            <a href="#"><span>▤</span>Video sheet</a><a href="#"><span>◷</span>Log hours</a>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <section class="card">
+      <h3>This week <a href="#">Calendar on the board</a></h3>
+      <p class="sub">Yours and your stage’s, by due date.</p>
+      <div class="week" id="week"></div>
+    </section>
+
+    <section class="card">
+      <h3>Content on track? <a href="#">Content sheet</a></h3>
+      <p class="sub">Published this week against each theme’s plan, and where the videos are.</p>
+      <div class="themes">
+        <div class="th"><b>Strategy</b><div class="n">1 <small>of 2 this week</small></div><div class="bar"><i style="width:50%;background:var(--amber)"></i></div><div class="s">1 more due by Sunday · 9 pieces in the plan</div></div>
+        <div class="th"><b>Newsjacking</b><div class="n">1 <small>of 1 this week</small></div><div class="bar"><i style="width:100%;background:var(--green)"></i></div><div class="s">On track · 9 pieces in the plan</div></div>
+        <div class="th"><b>Videos</b><div class="n">12 <small>clips in progress</small></div>
+          <div class="stages"><i style="width:34%;background:#9A9DA1"></i><i style="width:17%;background:#8B5CF6"></i><i style="width:17%;background:#7C3AED"></i><i style="width:17%;background:#6D28D9"></i><i style="width:15%;background:#0EA5E9"></i></div>
+          <div class="s">4 to do · 2 ready to edit · 2 editing · 2 in review · 2 ready to publish</div></div>
+      </div>
+    </section>
+
+    <p class="sec">For managers</p>
+    <div class="mgr">
+      <section class="card"><h3>Team load this week</h3><p class="sub">Planned hours against capacity.</p><div id="load"></div></section>
+      <section class="card"><h3>Late in their stage <a href="#">Board</a></h3><p class="sub">Past the stage’s time limit.</p><div id="late"></div></section>
+      <section class="card"><h3>Hours not logged</h3><p class="sub">For yesterday, Sunday 29 Nov.</p><div class="who" id="hours"></div><button class="next" type="button" style="margin-top:12px">Remind them</button></section>
+    </div>
+  </main>
+</div>
+
+<div class="notes">
+  <div>
+    <h2>How it works</h2>
+    <ul>
+      <li><b>Alerts bar:</b> shown at the top of Home only while alerts are off on this device. <b>Turn on</b> asks the browser’s Allow right away; <b>Not now</b> hides it for 14 days (it’s always in Notification settings → This device). Gone once alerts are on. On an iPhone outside the Home Screen app it shows the three “Add to Home Screen” steps instead, as Notification settings does.</li>
+      <li><b>Nav:</b> Home becomes the first item and the page you land on; Working Hours stays as its own page, with today’s hours summed up in the greeting.</li>
+      <li><b>Needs you:</b> one list, overdue first. Each row says why it’s yours (assigned, your stage, your review) and has <b>Move to …</b> for the next stage, with the board’s rules; anything else opens the task.</li>
+      <li><b>Per role:</b> a Video Editor sees clips in Editing and Edit Review; a Content Creator sees writing and review; the manager section shows only to the Marketing Manager and admins.</li>
+      <li><b>Content on track:</b> from each theme’s posting plan (Strategy 2 a week, Newsjacking 1 a week) and what was published this week.</li>
+      <li><b>Empty days:</b> “Nothing needs you right now” with Quick actions, instead of empty cards.</li>
+    </ul>
+  </div>
+  <div>
+    <div class="phone"><div class="ps"><div class="isl"></div><div class="stat"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="alertbar"><div class="bell">🔔</div><div class="tx"><b>Get Momentum alerts on this phone</b><small>Even when the app is closed. You can also do it later in <em>Notification settings → This device</em>.</small></div><button class="btn lime" type="button">Turn on</button><button class="btn ghost" type="button">Not now</button></div>
+      <h2>Good morning, Raneem</h2>
+      <div class="chips"><span class="chip r">2 overdue</span><span class="chip a">3 due today</span><span class="chip p">4 to review</span></div>
+      <section class="card" style="padding:12px 14px"><h3 style="font-size:15px">Needs you</h3><div id="needs-phone"></div></section>
+    </div></div>
+    <div class="cap">On a phone: the same order, one column.</div>
+  </div>
+</div>
+
+<script>
+{
+  const stage = { 'Writing': '#3B82F6', 'Content Review': '#2563EB', 'Ready to Edit': '#8B5CF6', 'Editing': '#7C3AED', 'Edit Review': '#6D28D9', 'Ready to Publish': '#0EA5E9', 'To Do': '#9A9DA1' }
+  const type = { Post: '#1D4ED8', Reel: '#C2185B', Article: '#047857' }
+  const needs = [
+    { n: 'AI Pillar SM Campaign – Post 2', t: 'Post', th: 'Strategy', s: 'Writing', why: 'Assigned to you', due: '3 days late', c: 'r', next: 'Move to Content Review' },
+    { n: 'Can Your Team See the Strategy?', t: 'Reel', th: 'Strategy', s: 'Editing', why: 'Assigned to you', due: '1 day late', c: 'r', next: 'Move to Edit Review' },
+    { n: 'Tie Rewards to What Matters Most', t: 'Reel', th: 'Strategy', s: 'Edit Review', why: 'Your review', due: 'Today', c: 'a', next: 'Approve' },
+    { n: 'Clear Roles Make Strategy Work', t: 'Reel', th: 'Strategy', s: 'Edit Review', why: 'Your review', due: 'Today', c: 'a', next: 'Approve' },
+    { n: 'Connecting Every Team to the Strategy', t: 'Reel', th: 'Strategy', s: 'Ready to Publish', why: 'Your stage', due: 'Today', c: 'a', next: 'Mark published' },
+    { n: 'A CEO Guide to a Missed Opportunity', t: 'Article', th: 'Strategy', s: 'Content Review', why: 'Your review', due: 'Thu 3 Dec', c: 'n', next: 'Approve' },
+  ]
+  const row = (x, short) => `<div class="task"><div><div class="nm">${x.n}</div><div class="meta"><span class="pill" style="background:${type[x.t]}">${x.t}</span><span class="st" style="--d:${stage[x.s]}">${x.s}</span>${short ? '' : `<span>${x.th}</span>`}<span class="why">${x.why}</span></div></div><div class="due ${x.c}">${x.due}</div>${short ? '' : `<button class="next" type="button">${x.next}</button>`}</div>`
+  document.getElementById('needs').innerHTML = needs.map(x => row(x)).join('')
+  document.getElementById('needs-phone').innerHTML = needs.slice(0, 3).map(x => row(x, true)).join('')
+  const av = (ini, c) => `<div class="av" style="background:${c}">${ini}</div>`
+  document.getElementById('mentions').innerHTML = [
+    ['VE', '#E4572E', '<b>Video Editor</b> mentioned you in <b>Tie Rewards to What Matters Most</b>', '“@Raneem the subtitles are in, can you check?”', '12m'],
+    ['CC', '#7C3AED', '<b>Content Creator</b> replied to your comment on <b>A CEO Guide to a Missed Opportunity</b>', '“Updated the intro as you asked.”', '1h'],
+    ['GD', '#4A4F5C', '<b>Graphic Designer</b> mentioned you in <b>Connecting Every Team to the Strategy</b>', '“Final cover attached.”', '3h'],
+  ].map(([i, c, t, q, tm]) => `<div class="men">${av(i, c)}<div><div class="tx">${t}</div><div class="q">${q}</div><div class="tm">${tm} ago</div></div></div>`).join('')
+  const days = [['Mon 30', true, [['Tie Rewards to What Matters Most', 'Edit Review'], ['Clear Roles Make Strategy Work', 'Edit Review'], ['Connecting Every Team…', 'Ready to Publish']]],
+    ['Tue 1', false, [['Political Dynamics: Two Ways…', 'Ready to Edit']]], ['Wed 2', false, [['Execution Under Pressure…', 'To Do'], ['Interview clip 10', 'To Do']]],
+    ['Thu 3', false, [['A CEO Guide to a Missed Opportunity', 'Content Review']]], ['Fri 4', false, []], ['Sat 5', false, []], ['Sun 6', false, [['Strategy post #2 to publish', 'Ready to Publish']]]]
+  document.getElementById('week').innerHTML = days.map(([d, today, its]) => `<div class="day${today ? ' today' : ''}"><div class="d"><span>${d}${today ? ' · today' : ''}</span><span>${its.length || ''}</span></div>${its.slice(0, 3).map(([n, s]) => `<div class="it" style="--c:${stage[s]}">${n}</div>`).join('') || '<div class="more">Nothing due</div>'}</div>`).join('')
+  document.getElementById('load').innerHTML = [['Video Editor', 46, 40], ['Graphic Designer', 38, 40], ['Content Creator', 31, 40], ['Raneem', 24, 40], ['Digital Marketing', 12, 40]]
+    .map(([n, h, cap]) => `<div class="load"><span>${n}</span><span class="b"><i style="width:${Math.min(100, h / cap * 100)}%;background:${h > cap ? 'var(--red)' : h > cap * .85 ? 'var(--amber)' : 'var(--green)'}"></i></span><span class="v" style="color:${h > cap ? 'var(--red)' : 'inherit'}">${h}/${cap}h</span></div>`).join('')
+  document.getElementById('late').innerHTML = [['Can Your Team See the Strategy?', 'Editing', '+3 days'], ['AI Pillar SM Campaign – Post 2', 'Writing', '+5 days'], ['Political Dynamics: Two Ways…', 'Ready to Edit', '+1 day']]
+    .map(([n, s, k]) => `<div class="late"><span>${n}<br><span class="st" style="--d:${stage[s]};margin-top:3px">${s}</span></span><span class="k">${k}</span></div>`).join('')
+  document.getElementById('hours').innerHTML = [['CC', '#7C3AED', 'Content Creator'], ['DM', '#3FA34D', 'Digital Marketing Specialist'], ['IS', '#B4863F', 'Islam']]
+    .map(([i, c, n]) => `<span class="tag">${av(i, c)}${n}</span>`).join('')
+}
+</script>
+</body>
+</html>
