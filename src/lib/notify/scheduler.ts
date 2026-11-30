@@ -27,7 +27,8 @@ import { notify, deliver } from './notify'
 import { dueState, teamDay, teamClock, DEFAULT_TZ } from './days'
 import { mergeSettings, effective } from './settings'
 import { renderNotification, targetPath, translatorFor } from './render'
-import { emailHtml, emailReady, sendEmail } from './email'
+import { appUrl, emailHtml, emailReady, sendEmail } from './email'
+import { avatarUrl } from './avatar'
 
 const TZ = () => process.env.NOTIFY_TZ || DEFAULT_TZ
 /** The every-minute catch-up looks back a day, so turning email on never mails an old backlog. */
@@ -95,7 +96,7 @@ export async function runInstantEmails(now = new Date(), ids?: string[]): Promis
     take: 200,
   })
   const actorIds = [...new Set(rows.flatMap(r => r.actor_ids))]
-  const actors = new Map((await prisma.member.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true, gender: true } })).map(a => [a.id, a]))
+  const actors = new Map((await prisma.member.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true, gender: true, avatar_url: true } })).map(a => [a.id, a]))
   let sent = 0
   for (const n of rows) {
     const r = n.recipient
@@ -106,7 +107,7 @@ export async function runInstantEmails(now = new Date(), ids?: string[]): Promis
     const ownParent = n.kind === 'reply' ? n.comment?.parent?.author_id === r.id : undefined
     const { text, html } = renderNotification(asItem(n), actors, r.locale, { ownParent })
     const meta = n.meta as unknown as NotificationMeta
-    const ok = await sendEmail(r.email, text, emailHtml(r.locale, [{ html, url: targetPath(n), snippet: meta.snippet }]))
+    const ok = await sendEmail(r.email, text, emailHtml(r.locale, [{ html, url: targetPath(n), snippet: meta.snippet, avatar: avatarUrl(appUrl(), actors.get(n.actor_ids[0])) }]))
     // Not sent: give the claim back so a later tick tries again.
     if (!ok) await prisma.notification.update({ where: { id: n.id }, data: { emailed_at: null, email_tries: { increment: 1 } } })
     else sent++
@@ -135,11 +136,11 @@ export async function runDailySummary(now = new Date()): Promise<number> {
     catch (e) { if (isClash(e)) continue; throw e }
     if (!rows.length) continue
     const actorIds = [...new Set(rows.flatMap(r => r.actor_ids))]
-    const actors = new Map((await prisma.member.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true, gender: true } })).map(a => [a.id, a]))
+    const actors = new Map((await prisma.member.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true, gender: true, avatar_url: true } })).map(a => [a.id, a]))
     const { t } = translatorFor(m.locale)
     const items = rows.map(n => {
       const { html } = renderNotification(asItem(n), actors, m.locale, { ownParent: n.kind === 'reply' ? n.comment?.parent?.author_id === m.id : undefined })
-      return { html, url: targetPath(n), snippet: (n.meta as unknown as NotificationMeta).snippet }
+      return { html, url: targetPath(n), snippet: (n.meta as unknown as NotificationMeta).snippet, avatar: avatarUrl(appUrl(), actors.get(n.actor_ids[0])) }
     })
     if (await sendEmail(m.email, t('email.subjectDaily', { n: rows.length }), emailHtml(m.locale, items, t('email.dailyIntro')))) sent++
   }

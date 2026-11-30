@@ -13,6 +13,8 @@ import { prisma } from '@/lib/prisma'
 import { mergeSettings, effective } from './settings'
 import { renderNotification, targetPath, translatorFor } from './render'
 import type { NotificationKind, NotificationMeta } from '@/types/index'
+import { appUrl } from './email'
+import { alertWords, avatarUrl } from './avatar'
 
 const ACTIVE_MS = 60_000
 let configured: boolean | null = null
@@ -37,7 +39,8 @@ export async function pushNotifications(ids: string[]): Promise<void> {
   })
   const now = Date.now()
   const actorIds = [...new Set(rows.flatMap(r => r.actor_ids))]
-  const actors = new Map((await prisma.member.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true, gender: true } })).map(a => [a.id, a]))
+  const actors = new Map((await prisma.member.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true, gender: true, avatar_url: true } })).map(a => [a.id, a]))
+  const base = appUrl()
   for (const n of rows) {
     const r = n.recipient
     if (!r.push_subscriptions.length || r.notify_dnd) continue
@@ -48,8 +51,12 @@ export async function pushNotifications(ids: string[]): Promise<void> {
       { kind: n.kind as NotificationKind, actorIds: n.actor_ids, count: n.count, meta: n.meta as unknown as NotificationMeta, stageId: n.stage_id },
       actors, r.locale, { ownParent },
     )
+    // Like Facebook (design/notification-avatars.html): the latest person's name leads, their picture
+    // with the Momentum badge is the alert's image (Android, computers; iPhone keeps the app icon).
+    const actor = n.actor_ids[0] ? actors.get(n.actor_ids[0]) : undefined
+    const words = alertWords(text, actor?.name, n.actor_ids.length, (n.meta as unknown as NotificationMeta)?.snippet)
     const payload = JSON.stringify({
-      title: 'Momentum', body: text, tag: n.id, url: targetPath(n),
+      title: words.title, body: words.body, icon: avatarUrl(base, actor), tag: n.id, url: targetPath(n),
       dir: r.locale === 'ar' ? 'rtl' : 'ltr', lang: r.locale,
       openLabel: translatorFor(r.locale).t('title'),
     })
