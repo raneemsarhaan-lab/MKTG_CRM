@@ -161,7 +161,7 @@ body{margin:0;background:#E9E9EF;color:var(--text);font:14px/1.5 Inter,system-ui
     <ul>
       <li><b>Alerts bar:</b> shown at the top of Home only while alerts are off on this device. <b>Turn on</b> asks the browser’s Allow right away; <b>Not now</b> hides it for 14 days (it’s always in Notification settings → This device). Gone once alerts are on. On an iPhone outside the Home Screen app it shows the three “Add to Home Screen” steps instead.</li>
       <li><b>The badges</b> by the greeting: overdue, due today, and waiting for your review, as an icon and a number (the words show on hover and to screen readers).</li>
-      <li><b>Assigned to you:</b> overdue first. Each row: the task title, where it lives as a pill (Content › theme › pillar, or Video › the video), when it’s due, and an open icon that opens the task.</li>
+      <li><b>Assigned to you:</b> overdue first. Each row: the task title, its folder as a pill (Content or Video), when it’s due, and an open icon that opens the task.</li>
       <li><b>Mentions and replies:</b> the latest unread mentions and replies; each opens the task at the comment. <b>All notifications</b> opens the full list.</li>
       <li><b>Nav:</b> Home becomes the first item and the page you land on; Working Hours stays as its own page.</li>
       <li><b>Nothing assigned:</b> “Nothing assigned to you right now”, in place of the list.</li>
@@ -183,12 +183,12 @@ body{margin:0;background:#E9E9EF;color:var(--text);font:14px/1.5 Inter,system-ui
   const stage = { 'Writing': '#3B82F6', 'Content Review': '#2563EB', 'Ready to Edit': '#8B5CF6', 'Editing': '#7C3AED', 'Edit Review': '#6D28D9', 'Ready to Publish': '#0EA5E9', 'To Do': '#9A9DA1' }
   const type = { Post: '#1D4ED8', Reel: '#C2185B', Article: '#047857' }
   const needs = [
-    { n: 'AI Pillar SM Campaign – Post 2', loc: 'Content › Strategy › AI', t: 'Post', th: 'Strategy', s: 'Writing', why: 'Assigned to you', due: '3 days late', c: 'r', next: 'Move to Content Review' },
-    { n: 'Can Your Team See the Strategy?', loc: 'Video › Strategy Execution and Leadership', t: 'Reel', th: 'Strategy', s: 'Editing', why: 'Assigned to you', due: '1 day late', c: 'r', next: 'Move to Edit Review' },
-    { n: 'Tie Rewards to What Matters Most', loc: 'Video › Strategy Execution and Leadership', t: 'Reel', th: 'Strategy', s: 'Edit Review', why: 'Your review', due: 'Today', c: 'a', next: 'Approve' },
-    { n: 'Clear Roles Make Strategy Work', loc: 'Video › Strategy Execution and Leadership', t: 'Reel', th: 'Strategy', s: 'Edit Review', why: 'Your review', due: 'Today', c: 'a', next: 'Approve' },
-    { n: 'Connecting Every Team to the Strategy', loc: 'Video › Strategy Execution and Leadership', t: 'Reel', th: 'Strategy', s: 'Ready to Publish', why: 'Your stage', due: 'Today', c: 'a', next: 'Mark published' },
-    { n: 'A CEO Guide to a Missed Opportunity', loc: 'Content › Strategy › Decision Making', t: 'Article', th: 'Strategy', s: 'Content Review', why: 'Your review', due: 'Thu 3 Dec', c: 'n', next: 'Approve' },
+    { n: 'AI Pillar SM Campaign – Post 2', loc: 'Content', t: 'Post', th: 'Strategy', s: 'Writing', why: 'Assigned to you', due: '3 days late', c: 'r', next: 'Move to Content Review' },
+    { n: 'Can Your Team See the Strategy?', loc: 'Video', t: 'Reel', th: 'Strategy', s: 'Editing', why: 'Assigned to you', due: '1 day late', c: 'r', next: 'Move to Edit Review' },
+    { n: 'Tie Rewards to What Matters Most', loc: 'Video', t: 'Reel', th: 'Strategy', s: 'Edit Review', why: 'Your review', due: 'Today', c: 'a', next: 'Approve' },
+    { n: 'Clear Roles Make Strategy Work', loc: 'Video', t: 'Reel', th: 'Strategy', s: 'Edit Review', why: 'Your review', due: 'Today', c: 'a', next: 'Approve' },
+    { n: 'Connecting Every Team to the Strategy', loc: 'Video', t: 'Reel', th: 'Strategy', s: 'Ready to Publish', why: 'Your stage', due: 'Today', c: 'a', next: 'Mark published' },
+    { n: 'A CEO Guide to a Missed Opportunity', loc: 'Content', t: 'Article', th: 'Strategy', s: 'Content Review', why: 'Your review', due: 'Thu 3 Dec', c: 'n', next: 'Approve' },
   ]
   const folder = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>'
   const arrow = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>'
