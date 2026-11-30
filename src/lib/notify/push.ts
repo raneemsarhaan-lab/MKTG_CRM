@@ -1,7 +1,9 @@
 /**
  * Phone alerts (spec 012 R8, FR-091–FR-093). Server-only.
  *
- * Web Push with VAPID keys from the environment. A notification is pushed
+ * Web Push with VAPID keys: VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY from the
+ * environment if set, otherwise a pair the app makes once and keeps in
+ * workspace_settings, so phone alerts work with nothing to set up. A notification is pushed
  * when the kind is on for the phone, Do not disturb is off, and the member
  * hasn't been active in Momentum for a minute (otherwise they get a toast).
  * The alert's tag is the notification id, so a growing group replaces its
@@ -17,19 +19,47 @@ import { appUrl } from './email'
 import { alertWords, avatarUrl } from './avatar'
 
 const ACTIVE_MS = 60_000
-let configured: boolean | null = null
+let keys: Promise<{ publicKey: string; privateKey: string } | null> | null = null
 
-export function pushReady(): boolean {
-  if (configured !== null) return configured
-  const pub = process.env.VAPID_PUBLIC_KEY, priv = process.env.VAPID_PRIVATE_KEY
-  if (!pub || !priv) return (configured = false)
-  webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:notifications@forefront.consulting', pub, priv)
-  return (configured = true)
+/**
+ * The key pair phone alerts are signed with: the environment's, else the one
+ * kept in workspace_settings, made on first use. Two instances starting at
+ * once can't end up with different pairs: only the first write lands, and both
+ * read back what was stored.
+ */
+export function vapidKeys(): Promise<{ publicKey: string; privateKey: string } | null> {
+  if (!keys) {
+    keys = (async () => {
+      const envPub = process.env.VAPID_PUBLIC_KEY, envPriv = process.env.VAPID_PRIVATE_KEY
+      if (envPub && envPriv) return { publicKey: envPub, privateKey: envPriv }
+      const read = () => prisma.workspaceSettings.findUnique({ where: { id: 1 }, select: { vapid_public_key: true, vapid_private_key: true } })
+      let row = await read()
+      if (!row) return null
+      if (!row.vapid_public_key || !row.vapid_private_key) {
+        const made = webpush.generateVAPIDKeys()
+        await prisma.workspaceSettings.updateMany({
+          where: { id: 1, vapid_public_key: null },
+          data: { vapid_public_key: made.publicKey, vapid_private_key: made.privateKey },
+        })
+        row = await read()
+      }
+      return row?.vapid_public_key && row.vapid_private_key ? { publicKey: row.vapid_public_key, privateKey: row.vapid_private_key } : null
+    })().catch(e => { console.error('[notify] phone alert keys unavailable', e); keys = null; return null })
+  }
+  return keys
+}
+
+/** Whether phone alerts can be sent; sets up web-push's signing the first time. */
+export async function pushReady(): Promise<boolean> {
+  const k = await vapidKeys()
+  if (!k) return false
+  webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:notifications@forefront.consulting', k.publicKey, k.privateKey)
+  return true
 }
 
 /** Send phone alerts for these notifications, to whoever should get one. Never throws. */
 export async function pushNotifications(ids: string[]): Promise<void> {
-  if (!ids.length || !pushReady()) return
+  if (!ids.length || !(await pushReady())) return
   const rows = await prisma.notification.findMany({
     where: { id: { in: ids }, read_at: null },
     include: {
@@ -81,7 +111,7 @@ export async function pushNotifications(ids: string[]): Promise<void> {
  * member turned alerts on for, even while they're in the app, with what happened.
  */
 export async function pushTest(memberId: string, payload: object): Promise<{ sent: number; total: number; reason?: string }> {
-  if (!pushReady()) return { sent: 0, total: 0, reason: 'not_set_up' }
+  if (!(await pushReady())) return { sent: 0, total: 0, reason: 'not_set_up' }
   const subs = await prisma.pushSubscription.findMany({ where: { member_id: memberId } })
   let sent = 0, reason: string | undefined
   for (const s of subs) {
