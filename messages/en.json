@@ -3667,7 +3667,8 @@
     "spaceReadOnly": "Shows in is changed in the task panel.",
     "unknownTag": "No tag is called “{text}”.",
     "unknownTheme": "No theme is called “{text}”.",
-    "unknownPillar": "“{text}” isn’t a pillar of {theme}."
+    "unknownPillar": "“{text}” isn’t a pillar of {theme}.",
+    "pickBrand": "Pick a brand from the list."
   },
   "dates": {
     "publish": "Publishing date",

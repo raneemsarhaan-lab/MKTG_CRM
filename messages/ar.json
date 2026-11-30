@@ -3667,7 +3667,8 @@
     "spaceReadOnly": "يتغيّر «يظهر في» من لوحة المهمة.",
     "unknownTag": "لا يوجد وسم باسم «{text}».",
     "unknownTheme": "لا يوجد محور باسم «{text}».",
-    "unknownPillar": "«{text}» ليست ركيزة في {theme}."
+    "unknownPillar": "«{text}» ليست ركيزة في {theme}.",
+    "pickBrand": "اختر العلامة من القائمة."
   },
   "dates": {
     "publish": "تاريخ النشر",

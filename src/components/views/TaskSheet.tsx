@@ -113,6 +113,8 @@ export function TaskSheet({ data, tasks, groups, hideBrand = false, showSpace = 
   const me = data.currentUser
   const [active, setActive] = useState<ActiveCell | null>(null)
   const [cellNotes, setCellNotes] = useState<Record<string, string | undefined>>({})
+  // Owner, 30 Nov 2026: Brand is set from a list only (typing a brand name is off).
+  const [brandAt, setBrandAt] = useState<{ task: ViewTask; anchor: HTMLElement } | null>(null)
   const [over, setOver] = useState<Record<string, Partial<ViewTask>>>({})
   const [mine, setMine] = useState<Record<string, string>>({})
   const [say, setSay] = useState('')
@@ -388,10 +390,8 @@ export function TaskSheet({ data, tasks, groups, hideBrand = false, showSpace = 
         const ty = data.contentTypes.find(c => norm(c.label) === norm(text) || (!!c.name_ar && norm(c.name_ar) === norm(text)))
         return ty ? patch(x, { content_type_label: ty.label }, { content_type_label: ty.label }) : t('unknownType', { text })
       }
-      case 'brand': {
-        const b = brands.find(c => norm(c.name) === norm(text))
-        return b ? patch(x, { brand_id: b.id }, { brand_id: b.id }) : t('unknownBrand', { text })
-      }
+      // Owner, 30 Nov 2026: Brand is picked from its list; typed or pasted names are refused.
+      case 'brand': return t('pickBrand')
       case 'platform':
         return patch(x, { platform: text }, { platform: text })
       case 'status': {
@@ -428,11 +428,11 @@ export function TaskSheet({ data, tasks, groups, hideBrand = false, showSpace = 
   const isText = (row: Row, col: GridCol) => {
     if (row.kind !== 'task' || col === 'rowNo') return false
     if (col === NOTES) return true
-    if (col === 'media') return false
+    if (col === 'media' || col === 'brand') return false
     if (isCustom(col)) return cl.custom.isText(row.task as unknown as Task, col)
     return true
   }
-  const isMenu = (row: Row, col: GridCol) => row.kind === 'task' && ((col === 'media' && !row.task.media_board) || (isCustom(col) && cl.custom.isMenu(col)))
+  const isMenu = (row: Row, col: GridCol) => row.kind === 'task' && (col === 'brand' || (col === 'media' && !row.task.media_board) || (isCustom(col) && cl.custom.isMenu(col)))
 
   // Row numbers count tasks only; group rows show none.
   const numbers = useMemo(() => { let n = 0; return new Map(baseRows.filter(r => r.kind === 'task').map(r => [r.key, ++n])) }, [baseRows])
@@ -533,6 +533,11 @@ export function TaskSheet({ data, tasks, groups, hideBrand = false, showSpace = 
       if (row.kind !== 'task') return
       if (col === 'media') { if (!row.task.media_board) ml.open(row.task, anchor); return }
       if (isCustom(col)) { cl.custom.open(row.task as unknown as Task, col, anchor, row.key); return }
+      if (col === 'brand') {
+        const note = model.readOnlyNote?.(row, col)
+        if (note) { setCellNotes(c => ({ ...c, [`${row.key}|brand`]: note })); return }
+        setBrandAt({ task: row.task, anchor }); return
+      }
       selectTask(row.task.id)
     },
     onPaste: () => {},
@@ -647,6 +652,9 @@ export function TaskSheet({ data, tasks, groups, hideBrand = false, showSpace = 
       {cl.layer}
       {ml.layer}
       {addAt && <SheetMenu anchor={addAt} label={tf('addTitle')} items={addItems} onClose={() => setAddAt(null)} />}
+      {brandAt && <SheetMenu anchor={brandAt.anchor} label={t('col.brand')} onClose={() => setBrandAt(null)}
+        items={brands.map(b => ({ key: b.id, text: b.name, label: b.name, tone: b.id === brandAt.task.brand_id ? ('next' as const) : undefined,
+          onSelect: () => { const x = brandAt.task; setBrandAt(null); void patch(x, { brand_id: b.id }, { brand_id: b.id }).then(err => { if (err) sayNow(err) }) } }))} />}
       {ac.node}
       {drawer && inWorkbook && (() => {
         const laid = cl.laid.filter(c => !(hideBrand && c.key === 'brand'))

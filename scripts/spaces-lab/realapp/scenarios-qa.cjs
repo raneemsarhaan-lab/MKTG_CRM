@@ -719,5 +719,36 @@ module.exports = (EMAIL, psql, ok) => {
         } finally { drop([t]); psql(`delete from task_fields where id='${f}'`) }
       },
     },
+    {
+      // Owner, 30 Nov 2026: in the My tasks sheet, Brand is picked from a list; typing a brand name changes nothing.
+      id: 'qa-mytasks-brand-from-list-only', as: 'admin',
+      async run({ page, go }) {
+        const n = rnd(), t = task(`Lab brand list ${n}`)
+        const other = psql(`select id||'|'||name from brands where id <> (select brand_id from tasks where id='${t}') order by name limit 1`).split('|')
+        const brandOf = () => psql(`select brand_id from tasks where id='${t}'`)
+        const before = brandOf()
+        try {
+          await go('/me?view=sheet')
+          await page.waitForSelector('[data-add-field]', { timeout: 60000 })
+          if (!(await page.$(`[data-task-sheet] [data-cell$="${t}|brand"]`))) {
+            await page.click('[data-add-field]'); await page.waitForTimeout(500)
+            const it = page.locator('[role="menuitem"]').filter({ hasText: /^Brand$/ }).first()
+            if (await it.count()) { await it.click(); await page.waitForTimeout(900) } else await page.keyboard.press('Escape')
+          }
+          const cell = await page.waitForSelector(`[data-task-sheet] [data-cell$="${t}|brand"]`, { timeout: 60000 })
+          // Typing a brand name is refused.
+          await cell.click(); await page.keyboard.type(other[1]); await page.keyboard.press('Enter'); await page.waitForTimeout(2000); await page.keyboard.press('Escape')
+          ok(brandOf() === before, 'typing a brand name does not change the brand')
+          // Clicking opens the list; picking saves.
+          await page.keyboard.press('Escape')
+          await (await page.waitForSelector(`[data-task-sheet] [data-cell$="${t}|brand"]`)).click(); await page.waitForTimeout(300)
+          await page.keyboard.press('Enter'); await page.waitForTimeout(600)
+          const item = page.locator('[role="menu"] [role="menuitem"], [role="menuitemradio"]').filter({ hasText: other[1] }).first()
+          ok(await item.count() === 1, 'the cell opens the list of brands')
+          await item.click(); await page.waitForTimeout(2500)
+          ok(brandOf() === other[0], `picking a brand saves it: ${brandOf()}`)
+        } finally { drop([t]) }
+      },
+    },
   ]
 }
