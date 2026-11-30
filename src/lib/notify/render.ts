@@ -35,6 +35,7 @@ export function renderNotification(
 
 /** Where a notification leads: the board with the task open, and the notification to mark read. */
 export function targetPath(n: { id: string; kind: string; task_id: string | null; comment_id: string | null; meta?: unknown }): string {
+  if (n.kind === 'test') return '/notifications/settings'
   const sheet = sheetTarget(n)
   if (sheet) return `${sheet}&n=${n.id}`
   if (!n.task_id) return `/board?n=${n.id}`

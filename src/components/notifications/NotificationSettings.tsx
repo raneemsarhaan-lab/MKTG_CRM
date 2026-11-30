@@ -17,7 +17,7 @@ import type { EmailMode, NotificationKind } from '@/types/index'
 import type { KindSettings } from '@/lib/notify/settings'
 import { useNotify } from './NotifyProvider'
 import { PushOffer } from './PushOffer'
-import type { SettingsView } from './types'
+import type { SettingsView, TestChannel, TestResult } from './types'
 import { applyLocale } from '@/lib/locale-switch'
 import { useUIStore } from '@/store/useUIStore'
 
@@ -205,6 +205,66 @@ export function NotificationSettings() {
           </span>
         </div>
       </section>
+
+      <TestCard />
     </div>
+  )
+}
+
+/**
+ * "Send a test" (design/notification-test.html): one notification to yourself
+ * in the app, to your devices and by email, then what happened on each.
+ */
+function TestCard() {
+  const ctx = useNotify()
+  const tp = useTranslations('notifications.settingsPage')
+  const locale = useLocale()
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState<TestResult | null>(null)
+  const [note, setNote] = useState('')
+
+  async function run() {
+    if (!ctx || busy) return
+    setBusy(true); setNote('')
+    const r = await ctx.api.sendTest()
+    setBusy(false)
+    if (r.success) { setResult(r); return }
+    setNote('wait' in r ? tp('testTooSoon', { n: r.wait }) : tp('testError'))
+  }
+
+  // This device's own permission: the server can't see it.
+  const deviceOff = typeof Notification !== 'undefined' && Notification.permission !== 'granted'
+  const row = (key: 'inApp' | 'push' | 'email', label: string, c: TestChannel) => {
+    const text = tp(`test_${key}_${c.code}` as 'test_inApp_sent', { sent: c.sent ?? 0, total: c.total ?? 0, detail: c.detail ?? '' })
+    const extra = key === 'push' && deviceOff && c.code !== 'not_set_up' && c.code !== 'dnd' ? tp('test_push_thisDevice') : ''
+    const state = extra && c.state === 'ok' ? 'warn' : c.state
+    return (
+      <li className={`fx-nt-test-${state}`} data-test-channel={key} data-test-state={state} data-test-code={c.code}>
+        <i aria-hidden="true">{state === 'ok' ? '✓' : state === 'warn' ? '!' : '✕'}</i>
+        <span><b>{label}</b>{text}{extra && <> {extra}</>}</span>
+      </li>
+    )
+  }
+
+  return (
+    <section className="fx-nt-card fx-nt-opts fx-nt-test" data-nt-test="">
+      <div className="fx-nt-opt">
+        <span><b>{tp('testTitle')}</b><small>{tp('testHelp')}</small></span>
+        <button type="button" className="fx-nt-test-btn" onClick={() => void run()} disabled={busy} data-nt-test-send="">
+          {busy ? tp('testSending') : result ? tp('testAgain') : tp('testSend')}
+        </button>
+      </div>
+      {note && <p className="fx-nt-warn" role="status" data-nt-test-note="">{note}</p>}
+      {result && (
+        <>
+          <ul className="fx-nt-test-res" aria-live="polite">
+            {row('inApp', tp('testInApp'), result.inApp)}
+            {row('push', tp('testPush'), result.push)}
+            {row('email', tp('testEmail'), result.email)}
+          </ul>
+          <small className="fx-nt-test-at">{tp('testAt', { time: new Date(result.at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })}</small>
+        </>
+      )}
+    </section>
   )
 }

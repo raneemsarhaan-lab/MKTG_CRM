@@ -333,6 +333,8 @@ export type NotificationKind =
   | 'assigned' | 'mention' | 'due_soon' | 'overdue'
   /** Spec 015: a sheet comment mentions you, or someone replies in a thread you're in. */
   | 'sheet_mention' | 'sheet_reply'
+  /** "Send a test" in Notification settings (design/notification-test.html); never in the settings table. */
+  | 'test'
 export const NOTIFICATION_KINDS: NotificationKind[] = [
   'mention', 'assigned', 'comment', 'reply', 'attachment', 'task_created_in_stage', 'task_moved_to_stage', 'due_soon', 'overdue',
   'sheet_mention', 'sheet_reply',

@@ -75,3 +75,25 @@ export async function pushNotifications(ids: string[]): Promise<void> {
     if (sent) await prisma.notification.update({ where: { id: n.id }, data: { pushed_at: new Date() } })
   }
 }
+
+/**
+ * "Send a test" (design/notification-test.html): one alert to every device the
+ * member turned alerts on for, even while they're in the app, with what happened.
+ */
+export async function pushTest(memberId: string, payload: object): Promise<{ sent: number; total: number; reason?: string }> {
+  if (!pushReady()) return { sent: 0, total: 0, reason: 'not_set_up' }
+  const subs = await prisma.pushSubscription.findMany({ where: { member_id: memberId } })
+  let sent = 0, reason: string | undefined
+  for (const s of subs) {
+    try {
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: 60 * 10 })
+      sent++
+      await prisma.pushSubscription.update({ where: { id: s.id }, data: { last_ok_at: new Date() } })
+    } catch (e: unknown) {
+      const err = e as { statusCode?: number; body?: string; message?: string }
+      if (err.statusCode === 404 || err.statusCode === 410) await prisma.pushSubscription.delete({ where: { id: s.id } }).catch(() => {})
+      reason = `${err.statusCode ?? ''} ${err.body || err.message || ''}`.trim().slice(0, 200)
+    }
+  }
+  return { sent, total: subs.length, reason }
+}
