@@ -1155,5 +1155,37 @@ module.exports = (EMAIL, psql, ok) => {
         }
       },
     },
+    {
+      // Owner, 30 Nov 2026: Settings › Team — a person's Title (picking one ticks its Spaces) and Spaces, saved with Save.
+      id: 'qa-team-title-and-spaces', as: 'admin',
+      async run({ page, go }) {
+        const m = who('content')
+        const sp = k => psql(`select id from team_spaces where key='${k}'`)
+        const inSp = k => psql(`select count(*) from team_space_members where member_id='${m}' and space_id='${sp(k)}'`) === '1'
+        const role = psql(`select role from members where id='${m}'`)
+        const before = psql(`select coalesce(string_agg(space_id::text, ','), '') from team_space_members where member_id='${m}'`)
+        const card = `[data-member-card="${m}"]`
+        try {
+          psql(`delete from team_space_members where member_id='${m}' and space_id='${sp('video')}'`)
+          await page.setViewportSize({ width: 390, height: 844 })
+          await go('/settings')
+          await page.waitForSelector(card, { timeout: 90000 })
+          ok(!(await page.$eval(card, el => el.scrollWidth > el.clientWidth + 2)), 'the card fits a phone, nothing cut off')
+          await page.selectOption(`${card} [data-member-title]`, 'Video Editor')
+          ok(await page.getAttribute(`${card} [data-member-space="${sp('video')}"]`, 'aria-pressed') === 'true', 'picking Video Editor ticks the Video Space')
+          ok(!inSp('video'), 'nothing is saved before Save')
+          // Untick Design if it's ticked, then Save.
+          if (await page.getAttribute(`${card} [data-member-space="${sp('design')}"]`, 'aria-pressed') === 'true') await page.click(`${card} [data-member-space="${sp('design')}"]`)
+          await page.click(`${card} [data-member-save]`)
+          await page.waitForFunction(sel => /Saved/.test(document.querySelector(sel)?.textContent ?? ''), card, { timeout: 15000 })
+          ok(psql(`select role from members where id='${m}'`) === 'Video Editor', 'the title is saved')
+          ok(inSp('video') && !inSp('design'), 'the Spaces are saved as ticked')
+        } finally {
+          psql(`update members set role=$$${role}$$ where id='${m}'`)
+          psql(`delete from team_space_members where member_id='${m}'`)
+          for (const id of before.split(',').filter(Boolean)) psql(`insert into team_space_members (space_id, member_id) values ('${id}', '${m}') on conflict do nothing`)
+        }
+      },
+    },
   ]
 }
