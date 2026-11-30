@@ -47,6 +47,8 @@ for (const sc of chosen) {
     hasTouch: !!sc.touch, isMobile: !!sc.touch,
     permissions: ['clipboard-read', 'clipboard-write'],
   })
+  // A scenario can start with saved preferences (e.g. a phone that chose Grid).
+  if (sc.storage) await context.addInitScript(kv => { try { for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, v) } catch { /* about:blank has no storage */ } }, sc.storage)
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', e => errors.push(e.message))

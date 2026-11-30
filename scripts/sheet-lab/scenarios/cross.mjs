@@ -80,8 +80,37 @@ export const cross = [
     },
   },
   {
+    // design/sheets-ux.html: a phone opens the Video sheet as cards; a card opens a drawer whose fields open the sheet's menus.
+    id: 'phone-cards',
+    viewport: { width: 390, height: 844 },
+    async run(t) {
+      const n = await t.page.locator('[data-video-cards] .fx-pc-card').count()
+      t.assert(n > 0, 'clips show as cards')
+      t.eq(await t.page.locator('[data-cell]').count(), 0, 'no grid behind the cards')
+      const m = await t.page.evaluate(() => ({ page: document.scrollingElement.scrollWidth, vw: innerWidth,
+        wide: [...document.querySelectorAll('.fx-pc-card')].filter(c => c.getBoundingClientRect().right > innerWidth + 1).length }))
+      t.assert(m.page <= m.vw && m.wide === 0, `cards fit the screen: ${JSON.stringify(m)}`)
+      await t.page.locator('[data-video-cards] .fx-pc-card-main').first().click()
+      await t.page.waitForSelector('[data-card-drawer] [role="dialog"]')
+      await t.page.locator('[data-card-drawer] [data-field="status"] button').click()
+      await t.page.waitForSelector('.fx-sheet-menu')
+      t.assert(await t.page.$eval('.fx-sheet-menu', e => +getComputedStyle(e).zIndex) > 70, 'the menu opens above the drawer')
+      await t.page.keyboard.press('Escape')
+      await t.page.waitForTimeout(100)
+      t.eq(await t.page.locator('.fx-sheet-menu').count(), 0, 'Esc closes the menu first')
+      t.eq(await t.page.locator('[data-card-drawer]').count(), 1, 'and the drawer stays')
+      await t.page.keyboard.press('Escape')
+      await t.page.waitForTimeout(100)
+      t.eq(await t.page.locator('[data-card-drawer]').count(), 0, 'a second Esc closes the drawer')
+      await t.page.locator('[data-phone-view] button').nth(1).click()
+      await t.page.waitForSelector('[data-cell]')
+      t.eq(await t.page.evaluate(() => localStorage.getItem('momentum.sheet.phoneView')), 'grid', 'Grid is remembered')
+    },
+  },
+  {
     id: 'phone-390',
     viewport: { width: 390, height: 844 },
+    storage: { 'momentum.sheet.phoneView': 'grid' },
     async run(t) {
       const m = await t.page.evaluate(() => ({
         page: document.scrollingElement.scrollWidth, vw: window.innerWidth,

@@ -478,7 +478,24 @@ export const content = [
     },
   },
   {
+    id: 'content-phone-cards', hash: C, viewport: { width: 390, height: 844 },
+    async run(t) {
+      t.assert(await t.page.locator('[data-content-cards] .fx-pc-card').count() > 0, 'pieces show as cards')
+      const m = await t.page.evaluate(() => ({ page: document.scrollingElement.scrollWidth, vw: innerWidth }))
+      t.assert(m.page <= m.vw, JSON.stringify(m))
+      await t.page.locator('[data-content-cards] .fx-pc-card-main').first().click()
+      await t.page.waitForSelector('[data-card-drawer]')
+      for (const f of ['status', 'assignee', 'type', 'date', 'doc', 'design', 'published']) {
+        t.eq(await t.page.locator(`[data-card-drawer] [data-field="${f}"]`).count(), 1, `the drawer has ${f}`)
+      }
+      await t.page.locator('[data-drawer-close]').click()
+      await t.page.waitForTimeout(100)
+      t.eq(await t.page.locator('[data-card-drawer]').count(), 0, 'Done closes the drawer')
+    },
+  },
+  {
     id: 'content-phone', hash: C, viewport: { width: 390, height: 844 },
+    storage: { 'momentum.sheet.phoneView': 'grid' },
     async run(t) {
       const m = await t.page.evaluate(() => ({ page: document.scrollingElement.scrollWidth, vw: innerWidth, grid: document.querySelector('.fx-sheet-scroll').scrollWidth, box: document.querySelector('.fx-sheet-scroll').clientWidth }))
       t.assert(m.page <= m.vw && m.grid > m.box, JSON.stringify(m))
