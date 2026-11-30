@@ -99,6 +99,8 @@ module.exports = (EMAIL, psql, ok) => {
         // Only this task in the panel, so the list can't shift under the pointer (lab runs leave undated tasks behind).
         await page.fill('[data-cal-find]', psql(`select name from tasks where id='${t}'`))
         await page.waitForTimeout(300)
+        // The day can sit below the screen (e.g. under the phone-alerts bar): scroll to it first, as a person would.
+        await page.locator(`[data-day="${iso(today)}"]`).scrollIntoViewIfNeeded()
         await page.dragAndDrop(`[data-undated-task="${t}"] [data-cal-task]`, `[data-day="${iso(today)}"]`, { targetPosition: { x: 30, y: 12 } })
         await page.waitForTimeout(1500)
         ok(psql(`select due_date::text from tasks where id='${t}'`) === iso(today), 'dragging from the panel onto a day sets the date')
