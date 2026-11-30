@@ -59,6 +59,7 @@ type Popup =
   | { kind: 'linkTask'; anchor: HTMLElement; rec: ContentRowRec }
   | { kind: 'changeTask'; anchor: HTMLElement; rec: ContentRowRec }
   | { kind: 'makeTask'; anchor: HTMLElement; rec: ContentRowRec }
+  | { kind: 'rowSpace'; anchor: HTMLElement; taskId: string }
   | { kind: 'addExisting'; anchor: HTMLElement }
 
 const KNOWN_ERRORS = ['changed_meanwhile', 'board_tab', 'already_linked', 'not_linked_tab', 'parent_plain', 'not_a_subtask', 'is_a_subtask', 'not_in_space', 'needs_space', 'not_allowed_in_space', 'type_not_allowed', 'not_linked', 'child_rows_off', 'one_level', 'not_a_child', 'needs_destination', 'already_theme', 'theme_exists', 'theme_name_empty', 'project_exists', 'already_in_sheet', 'linked', 'media_task', 'may_not_add', 'may_not_edit_theme', 'not_a_theme', 'bad_frequency', 'bad_audience', 'duplicate_pillar',
@@ -283,6 +284,11 @@ export function ContentSheet(p: ContentSheetProps) {
     } else if (editable && p.api.unlinkRow && !p.boardTasks) {
       items.push({ key: 'unlink', text: t('rows.unlink'), label: t('rows.unlink'), onSelect: pick(() => void p.api.unlinkRow!(rec.id).then(r => ok(r, t('rows.unlinked')))) })
     }
+    // Owner, 30 Nov 2026: a task's row can be put in another Space, or taken off one, from its menu.
+    if (rec.task_id && editable && p.api.bulkSpace && (p.spaces ?? []).length) {
+      const taskId = rec.task_id
+      items.push({ key: 'spaces', text: t('rows.spaces'), label: <span data-row-spaces="">{t('rows.spaces')}</span>, onSelect: () => setPopup({ kind: 'rowSpace', anchor, taskId }) })
+    }
     // Spec 027 (US3): in an added tab, a task's row comes off this tab only, or its task is archived.
     if (p.tab && rec.task_id && p.api.removeTabRow) {
       items.push({ key: 'removeTab', text: t('rows.removeFromTab'), label: t('rows.removeFromTab'), onSelect: pick(() => void p.api.removeTabRow!(rec.id, 'tab').then(r => ok(r, t('rows.removedFromTab')))) })
@@ -417,6 +423,17 @@ export function ContentSheet(p: ContentSheetProps) {
     say(t('bulk.undone'))
   }
   /** Pillar isn't one of the board's fields: each piece is saved as the Pillar cell saves it. */
+  /** Owner, 30 Nov 2026: add the selected pieces to a Space, or take them off it (never off their last Space); Undo does the opposite. */
+  async function bulkSpace(spaceId: string, op: 'add' | 'remove') {
+    if (!p.api.bulkSpace || !bulkTasks.length) return
+    const ids = bulkTasks.map(x => x.id)
+    setBulkBusy(true)
+    const r = await p.api.bulkSpace(ids, spaceId, op)
+    setBulkBusy(false)
+    if (!r.success) { say(t('notSaved', { reason: why(r.error) })); return }
+    const text = [bulkMessage(r.changed, r.refused), r.kept ? t('bulk.spaceKept', { n: r.kept }) : ''].filter(Boolean).join(' · ')
+    say(text, r.changed && op === 'add' ? () => void p.api.bulkSpace!(ids, spaceId, 'remove').then(() => say(t('bulk.undone'))) : undefined)
+  }
   async function bulkPillar(id: string | null) {
     const list = bulkTasks.filter(canEdit)
     const before = list.map(x => ({ id: x.id, old: x.pillar_id ?? null }))
@@ -1018,6 +1035,28 @@ export function ContentSheet(p: ContentSheetProps) {
             }} />
         </SheetPopover>
       )}
+      {popup?.kind === 'rowSpace' && p.api.bulkSpace && (() => {
+        const live = (p.spaces ?? []).filter(sp => !(sp as { archived_at?: string | null }).archived_at)
+        const run = async (spaceId: string, op: 'add' | 'remove') => {
+          const name = live.find(sp => sp.id === spaceId)?.name ?? ''
+          closePopup(true)
+          const r = await p.api.bulkSpace!([popup.taskId], spaceId, op)
+          if (!r.success) return void say(t('notSaved', { reason: why(r.error) }))
+          say(r.refused ? t('err.not_authorized') : r.kept ? t('bulk.spaceKept', { n: 1 }) : op === 'add' ? t('rows.spaceAdded', { space: name }) : t('rows.spaceRemoved', { space: name }))
+        }
+        const head: React.CSSProperties = { padding: '6px 10px 2px', fontSize: 11, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: '#6B7280' }
+        const btn: React.CSSProperties = { display: 'block', width: '100%', textAlign: 'start', padding: '7px 10px', border: 'none', background: 'transparent', borderRadius: 8, font: 'inherit', fontSize: 13, cursor: 'pointer' }
+        return (
+          <SheetPopover anchor={popup.anchor} label={t('rows.spaces')} onClose={closePopup}>
+            <div data-row-space-pop="" style={{ minWidth: 200, padding: 4 }}>
+              <div style={head}>{t('bulk.addTo')}</div>
+              {live.map(sp => <button key={`a${sp.id}`} type="button" className="fx-hov" style={btn} data-row-space-add={sp.id} onClick={() => void run(sp.id, 'add')}>{sp.name}</button>)}
+              <div style={{ ...head, borderTop: '1px solid #EDEDEC', marginTop: 4, paddingTop: 8 }}>{t('bulk.removeFrom')}</div>
+              {live.map(sp => <button key={`r${sp.id}`} type="button" className="fx-hov" style={btn} data-row-space-remove={sp.id} onClick={() => void run(sp.id, 'remove')}>{sp.name}</button>)}
+            </div>
+          </SheetPopover>
+        )
+      })()}
       {popup?.kind === 'linkTask' && (
         <SheetPopover anchor={popup.anchor} label={t('rows.linkTask')} onClose={closePopup}>
           <LinkTaskPick tasks={p.tasks} taken={new Set(recs.map(r => r.task_id).filter((x): x is string => !!x))} onCancel={() => closePopup(true)}
@@ -1044,10 +1083,12 @@ export function ContentSheet(p: ContentSheetProps) {
         <BulkBar
           count={bulkTasks.length}
           selectedBrands={bulkTasks.map(x => x.brand)}
-          fields={p.brands?.length ? ['stage', 'assignee', 'brand', 'type', 'pillar', 'due'] : ['stage', 'assignee', 'type', 'pillar', 'due']}
+          fields={p.brands?.length ? ['stage', 'space', 'assignee', 'brand', 'type', 'pillar', 'due'] : ['stage', 'space', 'assignee', 'type', 'pillar', 'due']}
+          spaces={p.api.bulkSpace ? (p.spaces ?? []).filter(sp => !(sp as { archived_at?: string | null }).archived_at).map(sp => ({ id: sp.id, name: sp.name })) : undefined}
+          onSpace={(spaceId, op) => void bulkSpace(spaceId, op)}
           labels={{
             count: t('bulk.count', { n: bulkTasks.length }), stage: t('bulk.stage'), assignee: t('bulk.assignee'), type: t('bulk.type'), brand: t('col.brand'), noBrand: t('noBrand'),
-            pillar: t('bulk.pillar'), due: t('bulk.date'), remove: t('bulk.archive'), confirm: t('bulk.archiveConfirm', { n: bulkTasks.length }),
+            pillar: t('bulk.pillar'), due: t('bulk.date'), space: t('bulk.space'), addTo: t('bulk.addTo'), removeFrom: t('bulk.removeFrom'), remove: t('bulk.archive'), confirm: t('bulk.archiveConfirm', { n: bulkTasks.length }),
             cancel: t('bulk.cancel'), clear: t('bulk.clear'), setDue: t('bulk.setDue'), noPillar: t('bulk.noPillar'), pillarOff: t('bulk.pillarOff'), saving: t('bulk.saving'),
           }}
           members={p.members}

@@ -21,6 +21,7 @@ import { addAssigneeSpaces, addSpaces, loadSpaceContext } from '@/lib/spaces-ser
 import { notify, follow, notifyAfter } from '@/lib/notify/notify'
 import type { MoveTaskResult, StageId } from '@/types/index'
 import { withAssignees } from '@/lib/assignees-server'
+import { assigneeIds } from '@/lib/mappers'
 
 type Result = { success: true } | { success: false; error: string }
 
@@ -43,6 +44,41 @@ export async function addTaskSpace(taskId: string, spaceId: string): Promise<Res
   })
   revalidateTaskViews()
   return { success: true }
+}
+
+/**
+ * Owner, 30 Nov 2026: the bulk bar's Space choice. Adds the selected tasks to a Space, or takes them off it.
+ * Each task is checked as an edit is (owner, any assignee, admins, superusers); the rest are counted as
+ * refused. A task is never taken off its last Space (it would show on no board): those are counted as kept.
+ */
+export async function bulkSetTaskSpace(
+  taskIds: string[], spaceId: string, op: 'add' | 'remove',
+): Promise<{ success: boolean; changed: number; refused: number; kept: number; error?: string }> {
+  const member = await getSessionMember()
+  if (!member) return { success: false, changed: 0, refused: 0, kept: 0, error: 'not_authenticated' }
+  const space = await prisma.teamSpace.findUnique({ where: { id: spaceId }, select: { archived_at: true } })
+  if (!space || space.archived_at) return { success: false, changed: 0, refused: 0, kept: 0, error: 'not_found' }
+  const tasks = await prisma.task.findMany({
+    where: { id: { in: taskIds.slice(0, 1000) } },
+    select: { id: true, task_owner_id: true, assignee_id: true, assignees: { select: { member_id: true, position: true } }, spaces: { select: { space_id: true } } },
+  })
+  let changed = 0, refused = 0, kept = 0
+  for (const t of tasks) {
+    if (!canActOn({ ...t, assignee_ids: assigneeIds(t.assignee_id, t.assignees) }, member)) { refused++; continue }
+    const has = t.spaces.some(s => s.space_id === spaceId)
+    if (op === 'add') {
+      if (has) continue
+      await prisma.taskSpace.create({ data: { task_id: t.id, space_id: spaceId, added_via: 'manual', added_by: member.id } })
+      changed++
+    } else {
+      if (!has) continue
+      if (t.spaces.length <= 1) { kept++; continue }
+      await prisma.taskSpace.deleteMany({ where: { task_id: t.id, space_id: spaceId } })
+      changed++
+    }
+  }
+  revalidateTaskViews()
+  return { success: true, changed, refused, kept }
 }
 
 export async function removeTaskSpace(taskId: string, spaceId: string): Promise<Result> {

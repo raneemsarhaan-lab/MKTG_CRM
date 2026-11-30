@@ -1,5 +1,6 @@
 'use client'
 
+import { bulkSetTaskSpace } from '@/actions/task-spaces'
 import { canActOn } from '@/lib/task-access'
 import { CardActionsProvider, useCardActions } from './CardActions'
 import { CardEditProvider } from '@/components/fields/CardEditor'
@@ -978,6 +979,7 @@ function KanbanBoardInner({
         moveRow: run((id: string, to: Parameters<typeof contentRows.moveRow>[1]) => contentRows.moveRow(id, { ...to, projectId: noTheme(to.projectId) })),
         indentRow: run(contentRows.indentRow), deleteRow: run(contentRows.deleteRow), rowToTask: run(contentRows.rowToTask),
         linkRowTask: run(contentRows.linkRowTask),
+        bulkSpace: run(bulkSetTaskSpace),
         // QA 26 Nov 2026 (F04): a row made into a task in a brand folder or on a Brand page takes that brand.
         makeTask: run((id: string, o: Parameters<typeof contentRows.makeTask>[1]) => contentRows.makeTask(id, { ...o, brandId: o?.brandId ?? sheetBrandId ?? null })), unlinkRow: run(contentRows.unlinkRow),
         reorderThemes: run((a: string, b: string, w: 'before' | 'after') => contentRows.reorderThemes(a, b, w, sheetSpaceRef.current, tabSheet?.id ?? null)),
@@ -1677,6 +1679,13 @@ function KanbanBoardInner({
         busy={bulkBusy}
         note={bulkNote}
         onApply={(patch: BulkPatch) => runBulk(() => bulkUpdateTasks([...selected], patch))}
+        // Owner, 30 Nov 2026: add the selection to a Space, or take it off one (never off its last Space).
+        spaces={spaces.filter(sp => !sp.archived_at).map(sp => ({ id: sp.id, name: sp.name }))}
+        onSpace={(spaceId, op) => runBulk(async () => {
+          const r = await bulkSetTaskSpace([...selected], spaceId, op)
+          if (r.kept) cardActions?.say(tActs('spaceKept', { n: r.kept }))
+          return r
+        })}
         // Owner, 30 Nov 2026 (a): only the tasks you may delete are sent; the rest are named in a notice that stays.
         deletable={deletableIds.length}
         onDelete={() => {

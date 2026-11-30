@@ -55,6 +55,7 @@ import { PrintDialog, type PrintData } from './print/PrintDialog'
 import { type SplitOpts, advancedPlan, applyOp, blanksFromAbove, changeCase, dedupePlan, readCriteria, splitPlan, storedAsText, toNumber, trimClean } from '@/lib/sheet-clean'
 import { group as outlineGroup, hiddenIds, showLevel, spans as olSpansOf, toggle as olToggle, ungroup as outlineUngroup } from '@/lib/sheet-outline'
 import { fitWidth } from './format/fit'
+import { betweenMany } from '@/lib/sheet-positions'
 
 const MAX_CELL = 50_000
 /** Spec 020: the status bar's figures for the selection (Excel's Average, Count, Sum). */
@@ -980,6 +981,12 @@ export function BlankSheet(p: BlankSheetProps) {
     onPaste: () => {},
     onResize: (col, w) => { if (!ro) setWidths([col], w) },
     selection: true,
+    // Owner, 30 Nov 2026: selected rows move by dragging their number (click the number first, then drag).
+    rowDrag: ro ? undefined : {
+      can: row => wholeRowsSel().has(row.id),
+      accepts: (_from, to, where) => where !== 'on' && !wholeRowsSel().has(to.id),
+      drop: (_from, to, where) => { if (where !== 'on') moveRowsTo(to, where) },
+    },
     spreadsheet: true,
     multiline: true,
     writeCells,
@@ -1440,6 +1447,33 @@ export function BlankSheet(p: BlankSheetProps) {
     if (fArea?.header) { const h = vRows.find(r => r.id === fArea.header); const inScope = new Set(filterScope); return { rows: [...(h ? [h] : []), ...vRows.filter(r => inScope.has(r.id))], header: !!h } }
     const a = activeAt(), g = region(a.r, a.c)
     return { rows: vRows.slice(g.r0, g.r1 + 1), header: null }
+  }
+  /** Owner, 30 Nov 2026: the rows selected by their numbers (whole rows), in sheet order. */
+  function wholeRowsSel(): Set<string> {
+    const out = new Set<string>()
+    for (const q of areasRef.current) {
+      if (q.c0 > 0 || q.c1 < vCols.length - 1) continue
+      for (let r = Math.max(0, q.r0); r <= q.r1 && r < vRows.length; r++) out.add(vRows[r].id)
+    }
+    return out
+  }
+  /**
+   * Owner, 30 Nov 2026: drag selected rows by their number to move them before or after another row. One
+   * step (Undo puts them back). Not across merged cells or a table, which would come apart.
+   */
+  function moveRowsTo(to: Row, where: 'before' | 'after') {
+    if (ro) { p.onNotice(ro); return }
+    const ids = wholeRowsSel()
+    if (!ids.size || ids.has(to.id)) return
+    const moving = doc.rows.filter(r => ids.has(r.id))
+    const touched = new Set([...moving.map(r => vRowIndex.get(r.id) ?? -1), vRowIndex.get(to.id) ?? -1])
+    if (boxes.some(b => [...touched].some(i => i >= b.r0 && i <= b.r1))) { p.onNotice(sheetT('moveMerged')); return }
+    if (tableBoxes.some(b => [...moving.map(r => r.id), to.id].some(id => b.pos.has(id)))) { p.onNotice(sheetT('moveTable')); return }
+    const rest = doc.rows.filter(r => !ids.has(r.id))
+    const at = rest.findIndex(r => r.id === to.id) + (where === 'after' ? 1 : 0)
+    const slots = betweenMany(rest[at - 1]?.position ?? null, rest[at]?.position ?? null, moving.length)
+    const moved = moving.map((r, i) => ({ id: r.id, before: r.position, after: slots[i] })).filter(x => x.before !== x.after)
+    if (moved.length) applyR('moveRows', [{ kind: 'rowOrder', rows: moved }])
   }
   function sortBy(keys: SortKey[], header: boolean | null, fromFilter = false) {
     if (ro) { p.onNotice(ro); return }

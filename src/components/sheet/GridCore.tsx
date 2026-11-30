@@ -1586,6 +1586,8 @@ export function GridCore<R extends { key: string }>({ model: m, active: activeIn
                     if (isEditing || e.button !== 0 || (e.target as HTMLElement).closest('[data-row-resize], a, button')) return
                     if (isNo && !m.spreadsheet) return
                     if (isNo) {
+                      // Owner, 30 Nov 2026: pressing the number of a row that's already selected starts dragging it.
+                      if (!e.shiftKey && !addKey(e) && m.rowDrag?.can(row)) return
                       // A row number selects its row; Shift extends from the active row (FR-010); Ctrl/Cmd adds it (spec 017).
                       e.preventDefault()
                       if (e.shiftKey && active) { setFocusEnd({ key: row.key, col: m.cols[m.cols.length - 1] }); setActive({ key: active.key, col: m.cols[0] }) }

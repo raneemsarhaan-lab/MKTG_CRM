@@ -29,14 +29,14 @@ export interface BulkPatch {
 }
 
 /** The choices the bar can offer. The board shows its six; the Video sheet picks its own (design/video-sheet-bulk-bar.html). */
-export type BulkField = 'stage' | 'assignee' | 'owner' | 'brand' | 'type' | 'priority' | 'due' | 'pillar'
+export type BulkField = 'stage' | 'assignee' | 'owner' | 'brand' | 'type' | 'priority' | 'due' | 'pillar' | 'space'
 
 interface BulkBarProps {
   count:     number
   /** Which choices, in order (default: the board's). */
   fields?:   BulkField[]
   /** Words for the count, each choice and the remove button (default: the board's English). */
-  labels?:   Partial<Record<BulkField | 'count' | 'remove' | 'confirm' | 'cancel' | 'clear' | 'noBrand' | 'setDue' | 'noPillar' | 'pillarOff' | 'saving', string>>
+  labels?:   Partial<Record<BulkField | 'count' | 'remove' | 'confirm' | 'cancel' | 'clear' | 'noBrand' | 'setDue' | 'noPillar' | 'pillarOff' | 'saving' | 'addTo' | 'removeFrom', string>>
   members:   Member[]
   brands:    Brand[]
   types:     ContentType[]
@@ -54,11 +54,14 @@ interface BulkBarProps {
   /** Spec 021 (US4): the selected tasks' brands, so switched-off fields are left out. */
   selectedBrands?: ({ features?: BrandFeatures | null } | null | undefined)[]
   onPillar?: (id: string | null) => void
+  /** Owner, 30 Nov 2026: the Space choice — the live Spaces, and what to do with one. Without them there is no Space button. */
+  spaces?: { id: string; name: string }[]
+  onSpace?: (spaceId: string, op: 'add' | 'remove') => void
 }
 
 type MenuKind = BulkField | null
 const FIELD_FEATURE: Partial<Record<BulkField, BrandFeatureKey>> = { type: 'type', priority: 'priorities', pillar: 'pillars' }
-const BOARD_FIELDS: BulkField[] = ['stage', 'assignee', 'brand', 'type', 'priority', 'due']
+const BOARD_FIELDS: BulkField[] = ['stage', 'space', 'assignee', 'brand', 'type', 'priority', 'due']
 
 const BTN: React.CSSProperties = {
   display: 'inline-flex', alignItems: 'center', gap: 7, height: 36,
@@ -152,13 +155,14 @@ function Item({ onClick, children, stage }: { onClick: () => void; children: Rea
 }
 
 export function BulkBar({
-  count, members, brands, types, busy, note, onApply, onDelete, onClear, deletable = count, fields: allFields = BOARD_FIELDS, labels = {}, stageName, pillars, onPillar, selectedBrands,
+  count, members, brands, types, busy, note, onApply, onDelete, onClear, deletable = count, fields: allFields = BOARD_FIELDS, labels = {}, stageName, pillars, onPillar, selectedBrands, spaces, onSpace,
 }: BulkBarProps) {
-  // Spec 021 (US4): a field every selected task's brand has switched off isn't offered.
-  const fields = selectedBrands ? allFields.filter(f => !FIELD_FEATURE[f] || featureOnAny(selectedBrands, FIELD_FEATURE[f]!)) : allFields
+  // Spec 021 (US4): a field every selected task's brand has switched off isn't offered. Space only where the view gives its Spaces.
+  const offered = allFields.filter(f => f !== 'space' || (!!spaces?.length && !!onSpace))
+  const fields = selectedBrands ? offered.filter(f => !FIELD_FEATURE[f] || featureOnAny(selectedBrands, FIELD_FEATURE[f]!)) : offered
   const L = {
     count: `${count} selected`, stage: 'Stage', assignee: 'Assignee', owner: 'Owner', brand: 'Brand', type: 'Type', priority: 'Priority',
-    due: 'Due date', remove: 'Delete', confirm: deletable === count ? `Delete ${count}? Yes` : `Delete ${deletable} of ${count}? Yes`, cantDelete: "You can't delete these: only their owner, assignees, admins and superusers can.", cancel: 'Cancel', clear: 'Clear selection', noBrand: 'No brand', setDue: 'Set due date', pillar: 'Pillar', noPillar: 'No pillar', pillarOff: 'Pick pieces from one theme', saving: 'Saving…', ...labels,
+    due: 'Due date', space: 'Space', addTo: 'Add to', removeFrom: 'Remove from', remove: 'Delete', confirm: deletable === count ? `Delete ${count}? Yes` : `Delete ${deletable} of ${count}? Yes`, cantDelete: "You can't delete these: only their owner, assignees, admins and superusers can.", cancel: 'Cancel', clear: 'Clear selection', noBrand: 'No brand', setDue: 'Set due date', pillar: 'Pillar', noPillar: 'No pillar', pillarOff: 'Pick pieces from one theme', saving: 'Saving…', ...labels,
   }
   const [menu, setMenu]       = useState<MenuKind>(null)
   const [dueDraft, setDue]    = useState('')
@@ -204,6 +208,12 @@ export function BulkBar({
         case 'pillar': return [
           ...(pillars ?? []).map(pl => <Item key={pl.id} onClick={() => { close(); onPillar?.(pl.id) }}>{pl.name}</Item>),
           <Item key="" onClick={() => { close(); onPillar?.(null) }}>{L.noPillar}</Item>,
+        ]
+        case 'space': return [
+          <div key="h-add" role="presentation" style={{ padding: '6px 10px 2px', fontSize: 11, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: PIPE.textMuted }}>{L.addTo}</div>,
+          ...(spaces ?? []).map(sp => <Item key={`a${sp.id}`} onClick={() => { close(); onSpace?.(sp.id, 'add') }}><span data-bulk-space-add={sp.id}>{sp.name}</span></Item>),
+          <div key="h-rm" role="presentation" style={{ padding: '8px 10px 2px', fontSize: 11, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: PIPE.textMuted, borderTop: `1px solid ${PIPE.border}`, marginTop: 4 }}>{L.removeFrom}</div>,
+          ...(spaces ?? []).map(sp => <Item key={`r${sp.id}`} onClick={() => { close(); onSpace?.(sp.id, 'remove') }}><span data-bulk-space-remove={sp.id}>{sp.name}</span></Item>),
         ]
         case 'priority': return PRIORITIES.map(p => <Item key={p} onClick={() => apply({ priority: p })}><span style={{ color: PRIORITY_COLOR[p] }}>⚑</span> {p === 'None' ? '–' : p}</Item>)
         case 'due': return (

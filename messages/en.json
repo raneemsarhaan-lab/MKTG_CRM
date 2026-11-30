@@ -941,7 +941,11 @@
       "done": "{n, plural, one {# piece changed} other {# pieces changed}}.",
       "doneSome": "{n, plural, one {# piece changed} other {# pieces changed}} · {m} not changed (the board's rules).",
       "undone": "Put back as they were.",
-      "archived": "{n, plural, one {# piece archived} other {# pieces archived}}."
+      "archived": "{n, plural, one {# piece archived} other {# pieces archived}}.",
+      "space": "Space",
+      "addTo": "Add to",
+      "removeFrom": "Remove from",
+      "spaceKept": "{n, plural, one {# stays: it's its only Space} other {# stay: it's their only Space}}"
     },
     "rows": {
       "add": "+ Row",
@@ -999,7 +1003,10 @@
       "addedExisting": "Task added to this tab",
       "chooseSpace": "Choose a Space",
       "changeTask": "Change task",
-      "changedTask": "The row is linked to the other task."
+      "changedTask": "The row is linked to the other task.",
+      "spaces": "Spaces…",
+      "spaceAdded": "Added to {space}.",
+      "spaceRemoved": "Taken off {space}."
     },
     "themes": {
       "addTitle": "Add a theme",
@@ -2134,7 +2141,9 @@
         "down": "Move down",
         "noRules": "This sheet has no rules yet.",
         "sortedLinked": "Sorted within each group. The board's order is unchanged.",
-        "filteredLinked": "Filtered within each group. The board is unchanged."
+        "filteredLinked": "Filtered within each group. The board is unchanged.",
+        "moveMerged": "Rows with merged cells can't be moved. Unmerge the cells first.",
+        "moveTable": "Rows in a table can't be dragged out of it or into it."
       }
     },
     "comments": {
@@ -4528,7 +4537,8 @@
     "notAllowed": "Only the task's owner, its assignees, admins and superusers can do that.",
     "failed": "That didn't work. Try again.",
     "bulkDeleted": "{n, plural, one {# task deleted.} other {# tasks deleted.}}",
-    "bulkNotDeleted": "{done, plural, one {# task deleted.} other {# tasks deleted.}} {n, plural, one {# wasn't} other {# weren't}}: only their owner, assignees, admins and superusers can delete them."
+    "bulkNotDeleted": "{done, plural, one {# task deleted.} other {# tasks deleted.}} {n, plural, one {# wasn't} other {# weren't}}: only their owner, assignees, admins and superusers can delete them.",
+    "spaceKept": "{n, plural, one {# task stays in this Space: it's its only Space.} other {# tasks stay in this Space: it's their only Space.}}"
   },
   "home": {
     "assigned": "Assigned to you",

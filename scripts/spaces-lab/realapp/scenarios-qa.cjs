@@ -1026,5 +1026,90 @@ module.exports = (EMAIL, psql, ok) => {
         }
       },
     },
+    {
+      // Owner, 30 Nov 2026: the bulk bar's Space choice — add the selection to a Space, take it off one, never off its last.
+      id: 'qa-bulk-space-add-and-remove', as: 'admin',
+      async run({ page, go }) {
+        const n = rnd()
+        const a = task(`Lab bulk sp A ${n}`, { owner: 'content' }), b = task(`Lab bulk sp B ${n}`, { owner: 'content' })
+        const sp = k => psql(`select id from team_spaces where key='${k}'`)
+        const inSp = (id, k) => psql(`select count(*) from task_spaces where task_id='${id}' and space_id='${sp(k)}'`) === '1'
+        const tick = async (id, name) => { await page.locator(`[data-task-card="${id}"]`).scrollIntoViewIfNeeded(); await page.hover(`[data-task-card="${id}"]`); await page.click(`input[type="checkbox"][aria-label="Select ${name}"]`); await page.waitForTimeout(400) }
+        const pick = async (attr, k) => { await page.click('[data-bulk="space"]'); await page.click(`[${attr}="${sp(k)}"]`); await page.waitForTimeout(2500) }
+        try {
+          await go('/spaces/content?view=board')
+          await page.waitForSelector(`[data-task-card="${a}"]`, { timeout: 60000 })
+          await tick(a, `Lab bulk sp A ${n}`); await tick(b, `Lab bulk sp B ${n}`)
+          ok(!!(await page.$('[data-bulk="space"]')), 'the bulk bar has a Space choice')
+          await pick('data-bulk-space-add', 'design')
+          ok(inSp(a, 'design') && inSp(b, 'design'), 'Add to Design puts both in Design')
+          ok(inSp(a, 'content') && inSp(b, 'content'), 'and they stay in Content')
+          await pick('data-bulk-space-remove', 'design')
+          ok(!inSp(a, 'design') && !inSp(b, 'design'), 'Remove from Design takes both off it')
+          await pick('data-bulk-space-remove', 'content')
+          ok(inSp(a, 'content') && inSp(b, 'content'), "Content stays: it's their only Space")
+          ok(/only Space/.test((await page.textContent('[data-card-note]').catch(() => '')) ?? ''), 'a notice says why')
+        } finally { drop([a, b]) }
+      },
+    },
+    {
+      // Owner, 30 Nov 2026: in a spreadsheet tab, a row selected by its number is dragged by its number to move it.
+      id: 'qa-spreadsheet-drag-a-row', as: 'admin',
+      async run({ page, go }) {
+        const before = psql(`select coalesce(string_agg(id::text, ','), '') from sheets`).split(',')
+        let tab = null
+        const row = r => page.locator('[data-blank-sheet] .fx-sheet-tr[data-row]').nth(r)
+        const order = () => psql(`select string_agg(c.value, ',' order by r.position) from sheet_cells c join sheet_rows r on r.id=c.row_id where c.sheet_id='${tab}'`)
+        try {
+          await go('/spaces/content?view=sheet')
+          await page.waitForSelector('[data-new-sheet]', { timeout: 60000 })
+          await page.click('[data-new-sheet]'); await page.waitForSelector('[data-blank-sheet]', { timeout: 30000 })
+          tab = psql(`select id from sheets order by created_at desc limit 1`)
+          for (const [i, v] of ['One', 'Two', 'Three'].entries()) { await row(i).locator('.fx-sheet-td').nth(1).click(); await page.keyboard.type(v); await page.keyboard.press('Enter') }
+          await page.waitForSelector('[data-save-status="saved"]', { timeout: 20000 }); await page.waitForTimeout(800)
+          ok(order() === 'One,Two,Three', `three rows: ${order()}`)
+          // Click row 1's number (selects the row), then drag it below row 3.
+          const no = i => row(i).locator('.fx-sheet-td').nth(0)
+          await no(0).click(); await page.waitForTimeout(300)
+          ok(await no(0).getAttribute('draggable') === 'true', 'a selected row can be dragged by its number')
+          const box = await no(2).boundingBox()
+          await no(0).dragTo(no(2), { targetPosition: { x: 10, y: Math.max(1, box.height - 3) } })
+          await page.waitForSelector('[data-save-status="saved"]', { timeout: 20000 }); await page.waitForTimeout(1200)
+          ok(order() === 'Two,Three,One', `the row moved below the third: ${order()}`)
+          await page.keyboard.press('Control+z'); await page.waitForTimeout(1500)
+          await page.waitForSelector('[data-save-status="saved"]', { timeout: 20000 }); await page.waitForTimeout(800)
+          ok(order() === 'One,Two,Three', `Undo puts it back: ${order()}`)
+        } finally {
+          if (tab && !before.includes(tab)) psql(`delete from sheets where id='${tab}'`)
+        }
+      },
+    },
+    {
+      // Owner, 30 Nov 2026: a task's row menu has Spaces… (add it to a Space, or take it off one).
+      id: 'qa-row-menu-spaces', as: 'admin',
+      async run({ page, go }) {
+        const n = rnd()
+        const sp = k => psql(`select id from team_spaces where key='${k}'`)
+        const tab = psql(`insert into sheets (id, folder_id, kind, name, position, linked, space_id, created_by, updated_by)
+          select gen_random_uuid(), (select id from sheet_folders where kind='content' limit 1), 'rows', 'Lab spaces ${n}', 90, true, '${sp('content')}', '${who('admin')}', '${who('admin')}' returning id`).split(/\n/)[0]
+        const a = task(`Lab row sp ${n}`, { owner: 'admin' })
+        psql(`insert into content_rows (id, sheet_id, title, position, created_by, task_id) values (gen_random_uuid(), '${tab}', 'Lab row sp ${n}', 1, '${who('admin')}', '${a}')`)
+        const inSp = k => psql(`select count(*) from task_spaces where task_id='${a}' and space_id='${sp(k)}'`) === '1'
+        const open = async () => { await page.click(`[data-cell="k:${a}|rowNo"]`); await page.click('[role="menu"] [data-row-spaces]'); await page.waitForSelector('[data-row-space-pop]', { timeout: 10000 }) }
+        try {
+          await go(`/spaces/content?view=sheet&tab=${tab}`)
+          await page.waitForSelector(`[data-cell="k:${a}|rowNo"]`, { timeout: 60000 })
+          await open()
+          await page.click(`[data-row-space-add="${sp('design')}"]`); await page.waitForTimeout(2500)
+          ok(inSp('design') && inSp('content'), 'Spaces… › Add to Design: in Design, still in Content')
+          await open()
+          await page.click(`[data-row-space-remove="${sp('design')}"]`); await page.waitForTimeout(2500)
+          ok(!inSp('design') && inSp('content'), 'Remove from Design takes it off Design')
+        } finally {
+          psql(`delete from content_rows where sheet_id='${tab}'`); psql(`delete from sheets where id='${tab}'`)
+          drop([a])
+        }
+      },
+    },
   ]
 }
