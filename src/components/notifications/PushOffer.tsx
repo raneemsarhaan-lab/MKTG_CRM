@@ -15,9 +15,8 @@ import { useTranslations } from 'next-intl'
 import { useNotify } from './NotifyProvider'
 
 const DISMISS_KEY = 'momentum.push.offer'
-/** The bar (design/home.html), on every page: "Not now" hides it for 14 days. */
+/** The bar (design/home.html), on every page: "Not now" hides it for good on this device (owner, 30 Nov 2026; it was 14 days). */
 const HOME_KEY = 'momentum.push.home'
-const HOME_SNOOZE_MS = 14 * 24 * 3600_000
 
 type State = 'loading' | 'unsupported' | 'ios' | 'not-ready' | 'blocked' | 'off' | 'on'
 
@@ -62,8 +61,7 @@ export function PushOffer({ variant }: { variant: 'panel' | 'settings' | 'bar' }
   const check = useCallback(async () => {
     try {
       if (variant === 'bar') {
-        const at = Number(window.localStorage.getItem(HOME_KEY))
-        setDismissed(!!at && Date.now() - at < HOME_SNOOZE_MS)
+        setDismissed(!!window.localStorage.getItem(HOME_KEY))
       } else setDismissed(window.localStorage.getItem(DISMISS_KEY) === '1')
     } catch { setDismissed(false) }
     if (isIosOutsideHomeScreen()) { setState('ios'); return }
