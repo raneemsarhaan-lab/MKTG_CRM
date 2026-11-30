@@ -46,6 +46,7 @@ module.exports = (EMAIL, psql, ok) => {
         await page.click('[data-due-reset]')
         await page.waitForTimeout(1800)
         ok(dates(t) === '2026-12-22|2026-12-15|false', `Reset to auto works it out again: ${dates(t)}`)
+        await page.waitForSelector('[data-due-reset]', { state: 'detached', timeout: 15000 }).catch(() => {})
         ok(!(await page.$('[data-due-reset]')), 'Reset to auto goes once it is automatic')
       },
     },

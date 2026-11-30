@@ -196,8 +196,10 @@ module.exports.views = (EMAIL, psql, ok) => [
       await page.click('[data-view-save]')
       await page.waitForTimeout(1200)
       ok(psql(`select owner_id is null from saved_views where name='Lab shared list'`) === 't', 'shared view has no owner')
-      const rows = await page.$$eval('[data-saved-view] [data-row]', els => els.length)
       const n = psql(`select count(*) from tasks where brand_id='${b}' and dropped_at is null and content_task_id is null and content_type_label='${want}'`)
+      // The list redraws after the save; wait for it rather than a fixed pause.
+      await page.waitForFunction(n => document.querySelectorAll('[data-saved-view] [data-row]').length === Number(n), n, { timeout: 15000 }).catch(() => {})
+      const rows = await page.$$eval('[data-saved-view] [data-row]', els => els.length)
       ok(String(rows) === n, `the filter narrows the list: ${rows} vs ${n}`)
     },
   },
