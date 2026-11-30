@@ -67,6 +67,8 @@ async function seedOnce(kind: string, key: string, ensure: () => Promise<void>) 
 }
 
 async function main() {
+  // When this start-up began: a one-time step that looks at recent changes ignores the ones the steps before it made.
+  const seedStart = new Date()
   const defaultPassword = await bcrypt.hash('FluxoAdmin2026!', 10)
   const adminPassword   = await bcrypt.hash('Fluxo-rSpNJNGb9c7prM', 10)
 
@@ -597,6 +599,57 @@ async function main() {
     const { giveMissingSpaces } = await import('../src/lib/space-members')
     const r = await giveMissingSpaces(prisma)
     return `${r.members} members, ${r.rows} memberships added`
+  })
+
+  // Release of 30 Nov 2026 (owner): the live app ran the old version from the rollback of 25 Nov
+  // (11:59 UTC) until this release. The one-time steps above had already run, so they don't see what
+  // was added or changed in that time. This catches it up, by the same rules, and only adds or renames:
+  //   - every task added or changed since the rollback gets its board Spaces, as every other task has
+  //     them: Content, plus Design or Video from Ready For Design on. Rows are only added. (Not its
+  //     assignee's Spaces: no task before the rollback took those, and Digital Media has none.)
+  //   - priority Medium is called Normal again (the rollback had renamed it back to Medium);
+  //   - a due date with no publishing date stays as it is, marked "set by hand" (decision of 24 Nov).
+  // Every task it touches is listed in after-rollback-catch-up.csv (Settings › Diagnostics).
+  await once('after-rollback-catch-up-v1', 'caught up the tasks added or changed while the old version ran', async () => {
+    const since = new Date('2026-11-25T11:59:54Z')
+    const before = await prisma.task.count()
+    const spaces = await prisma.teamSpace.findMany()
+    const keyOf = new Map(spaces.map(s => [s.id, s.key]))
+    const tasks = await prisma.task.findMany({
+      where: { dropped_at: null, OR: [{ created_at: { gt: since, lte: seedStart } }, { updated_at: { gt: since, lte: seedStart } }] },
+      select: { id: true, name: true, status: true, nine_stage: true, kind: true, content_type_label: true, assignee_id: true, spaces: { select: { space_id: true } } },
+    })
+    const record: string[][] = []
+    const rows: { task_id: string; space_id: string; added_via: string }[] = []
+    for (const t of tasks) {
+      const has = new Set(t.spaces.map(s => s.space_id))
+      const add = startingSpaces(t, spaces, {}).filter(id => !has.has(id))
+      if (!add.length) continue
+      for (const space_id of add) rows.push({ task_id: t.id, space_id, added_via: 'migration' })
+      record.push([t.id, t.name, t.status, 'added to Spaces', add.map(id => keyOf.get(id) ?? id).join(' ')])
+    }
+    if (rows.length) await prisma.taskSpace.createMany({ data: rows, skipDuplicates: true })
+
+    const medium = await prisma.task.findMany({ where: { priority: 'Medium' }, select: { id: true, name: true, status: true } })
+    const pr = await prisma.task.updateMany({ where: { priority: 'Medium' }, data: { priority: 'Normal' } })
+    await prisma.contentType.updateMany({ where: { default_priority: 'Medium' }, data: { default_priority: 'Normal' } })
+    for (const t of medium) record.push([t.id, t.name, t.status, 'priority', 'Medium → Normal'])
+
+    const handDue = await prisma.task.findMany({ where: { due_date: { not: null }, publish_date: null, due_manual: false }, select: { id: true, name: true, status: true } })
+    const due = await prisma.task.updateMany({ where: { id: { in: handDue.map(t => t.id) } }, data: { due_manual: true } })
+    for (const t of handDue) record.push([t.id, t.name, t.status, 'due date', 'kept, marked set by hand'])
+
+    const cell = (v: unknown) => { const x = v == null ? '' : String(v); return /[",\n\r]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x }
+    const content = ['task id,name,stage,what,change', ...record.map(r => r.map(cell).join(','))].join('\r\n') + '\r\n'
+    await prisma.dataExport.upsert({
+      where: { name: 'after-rollback-catch-up.csv' },
+      create: { name: 'after-rollback-catch-up.csv', title: 'Tasks caught up at the release of 30 Nov 2026 (added or changed while the old version ran)', content, rows: record.length },
+      update: {},
+    })
+    const after = await prisma.task.count()
+    if (after !== before) throw new Error(`task count changed during after-rollback-catch-up-v1: ${before} → ${after}`)
+    const placed = new Set(rows.map(r => r.task_id)).size
+    return `${placed} tasks given their Spaces (${rows.length} rows), ${pr.count} priorities Medium → Normal, ${due.count} due dates marked set by hand`
   })
   {
     // The release check: list anyone still without a Space (an admin adds them in Space settings).
