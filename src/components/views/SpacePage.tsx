@@ -8,6 +8,7 @@
  * The Content and Video Spaces' Sheet tab is today's Content sheet and Video
  * sheet, unchanged (FR-012). Other Spaces get the task Sheet (TaskSheet).
  */
+import { ViewFieldEditing } from '@/components/fields/ViewFieldEditing'
 import { isMine, useMineScope } from './mine-scope'
 import { setWorkWeekend } from '@/lib/utils'
 import { useMemo } from 'react'
@@ -155,9 +156,9 @@ export function SpacePage({ data, spaceId, brandId = null }: {
         // Spec 027: a saved Sheet view is the new sheet too, narrowed by the view's filters.
         // Fields (§5): a saved List view, grouped by its grouping (a field included).
         if (tab === 'list') return <>
-          <ListView key={view?.id} fields={shownKeys} custom={custom} tasks={shownTasks} brands={data.brands} members={data.members} slaConfig={data.slaConfig} today={data.today}
+          <ViewFieldEditing data={data} spaceId={spaceId}><ListView key={view?.id} fields={shownKeys} custom={custom} tasks={shownTasks} brands={data.brands} members={data.members} slaConfig={data.slaConfig} today={data.today}
             canGroupByBrand={!folderBrand} stageName={stageName} spaceStages={ss} onOpen={open}
-            initialGroup={view && !isFieldViewKey(view.config.group) ? view.config.group : null} fieldGroups={view ? fv.groupsFor(view.config, shownTasks) : null} />
+            initialGroup={view && !isFieldViewKey(view.config.group) ? view.config.group : null} fieldGroups={view ? fv.groupsFor(view.config, shownTasks) : null} /></ViewFieldEditing>
           <TaskPanel data={data} spaceId={spaceId} />{taskForm}
         </>
         if (tab === 'sheet') return (<>
@@ -173,7 +174,7 @@ export function SpacePage({ data, spaceId, brandId = null }: {
         const body = <CalendarView tasks={shownTasks} brands={data.brands} colorBy={folderBrand ? 'stage' : 'brand'} statusName={statusName} onOpen={open}
               milestones={{ list: data.milestones, brandIds: [...new Set(shownTasks.map(x => x.brand_id).filter(Boolean))] as string[], canEdit: data.currentUser.access !== 'user' }}
               link={board ? undefined : { spaceId, media: viewTasks(data) }} />
-        return <>{body}<TaskPanel data={data} spaceId={spaceId} />{taskForm}</>
+        return <><ViewFieldEditing data={data} spaceId={spaceId}>{body}</ViewFieldEditing><TaskPanel data={data} spaceId={spaceId} />{taskForm}</>
       }}
     />
     </>

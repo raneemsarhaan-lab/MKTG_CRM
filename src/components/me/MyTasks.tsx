@@ -7,6 +7,7 @@
  * Handed off. The List groups them as Working on, Handed off · I own it,
  * Planning and Published.
  */
+import { ViewFieldEditing } from '@/components/fields/ViewFieldEditing'
 import { useFavourite } from '@/components/views/simple-head'
 import { setWorkWeekend } from '@/lib/utils'
 import { useMemo, useState } from 'react'
@@ -98,9 +99,9 @@ export function MyTasks({ data }: { data: BoardData }) {
         // T081: My tasks' Sheet is my own workbook: the Tasks tab (with My notes), then my blank tabs.
         if (tab === 'sheet') return <><NodeWorkbook key={view?.id} data={data} node="me"
           linked={<TaskSheet data={data} tasks={tasks} groups={groups.filter(([, g]) => g.length)} notes fields={shownKeys} sheetKey={`tasks:me:${data.currentUser.id}`} label={t('title')} />} /><TaskPanel data={data} /></>
-        if (tab === 'calendar') return <><CalendarView tasks={ids ? tasks.filter(x => ids.has(x.id)) : tasks} brands={data.brands} colorBy="brand" onOpen={open} milestones={{ list: data.milestones, brandIds: [...new Set(tasks.map(x => x.brand_id).filter(Boolean))] as string[], canEdit: data.currentUser.access !== 'user' }} /><TaskPanel data={data} /></>
+        if (tab === 'calendar') return <><ViewFieldEditing data={data}><CalendarView tasks={ids ? tasks.filter(x => ids.has(x.id)) : tasks} brands={data.brands} colorBy="brand" onOpen={open} milestones={{ list: data.milestones, brandIds: [...new Set(tasks.map(x => x.brand_id).filter(Boolean))] as string[], canEdit: data.currentUser.access !== 'user' }} /></ViewFieldEditing><TaskPanel data={data} /></>
         return (
-          <div data-my-tasks>
+          <ViewFieldEditing data={data}><div data-my-tasks>
             {groups.filter(([, g]) => g.length).map(([label, g]) => (
               <section key={label} data-my-group={label}>
                 <h2 style={{ margin: '16px 38px 0', fontSize: 12, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: PIPE.textMuted }}>{label} · {g.length}</h2>
@@ -108,7 +109,7 @@ export function MyTasks({ data }: { data: BoardData }) {
               </section>
             ))}
             <TaskPanel data={data} />
-          </div>
+          </div></ViewFieldEditing>
         )
       }}
     />

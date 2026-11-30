@@ -171,7 +171,7 @@ export function toServer(chs: BlankChange[]): SheetChanges {
   }
   for (const ch of chs) {
     switch (ch.kind) {
-      case 'cells': push('cells', ch.cells.map(x => ({ rowId: x.rowId, colId: x.colId, value: x.after }))); break
+      case 'cells': push('cells', ch.cells.map(x => ({ rowId: x.rowId, colId: x.colId, value: x.after, before: x.before }))); break
       case 'insertRows': push('insertRows', ch.rows.map(r => ({ id: r.id, position: r.position, height: r.height }))); break
       case 'deleteRows': push('deleteRows', ch.rows.map(r => r.id)); break
       case 'insertCols': push('insertCols', ch.cols.map(c => ({ id: c.id, position: c.position, width: c.width }))); break

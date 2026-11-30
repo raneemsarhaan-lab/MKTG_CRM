@@ -9,6 +9,7 @@
  *   - Settings (admins): C-Check, fields switched off, default priority.
  * The Library (everything it has published) is still reachable by address.
  */
+import { ViewFieldEditing } from '@/components/fields/ViewFieldEditing'
 import { isMine, useMineScope } from './mine-scope'
 import { setWorkWeekend } from '@/lib/utils'
 import { useMemo, useCallback } from 'react'
@@ -148,7 +149,7 @@ export function BrandPage({ data, brandId, folder }: {
       <ViewHost {...common} simple={simpleFor(folderName ?? undefined)} title={folderName!} tag={t('folderTag')} sub={t('libraryLede')}
         tabs={[{ key: 'gallery', label: tv('gallery') }, { key: 'list', label: tv('list') }]}
         render={tab => withPanel(tab === 'list'
-          ? <ListView custom={custom} tasks={published} brands={data.brands} members={data.members} slaConfig={data.slaConfig} today={data.today} onOpen={open} />
+          ? <ViewFieldEditing data={data}><ListView custom={custom} tasks={published} brands={data.brands} members={data.members} slaConfig={data.slaConfig} today={data.today} onOpen={open} /></ViewFieldEditing>
           : <BrandLibrary tasks={published} color={color} onOpen={open} />)} />
     )
   }
@@ -185,11 +186,11 @@ export function BrandPage({ data, brandId, folder }: {
             : <TaskSheet data={data} tasks={shownTasks.filter(x => !x.dropped_at)} hideBrand showSpace fields={shownKeys} label={name} />)
           : tab === 'calendar'
             // The brand's publishing calendar (spec 025): by publishing date, campaigns as a filter.
-            ? <CalendarView tasks={shownTasks.filter(x => !(x.migrated_simple && x.status === 'publish'))} brands={data.brands} colorBy="stage" campaigns={campaigns} onOpen={open} defaultBy="publish" milestones={brandId ? { list: data.milestones, brandIds: [brandId], canEdit: data.currentUser.access !== 'user' } : undefined} />
+            ? <ViewFieldEditing data={data}><CalendarView tasks={shownTasks.filter(x => !(x.migrated_simple && x.status === 'publish'))} brands={data.brands} colorBy="stage" campaigns={campaigns} onOpen={open} defaultBy="publish" milestones={brandId ? { list: data.milestones, brandIds: [brandId], canEdit: data.currentUser.access !== 'user' } : undefined} /></ViewFieldEditing>
             : tab === 'workload'
               ? <WorkloadView tasks={shownTasks} members={data.members} brands={data.brands} />
-              : <ListView key={view?.id} fields={shownKeys} custom={custom} tasks={shownTasks} brands={data.brands} members={data.members} slaConfig={data.slaConfig} today={data.today} initialGroup={view && !isFieldViewKey(view.config.group) ? view.config.group : null} fieldGroups={view ? fv.groupsFor(view.config, shownTasks) : null} onOpen={open}
-                  projectGroups={brandId ? { spacesOf, noProject: t('noProjectGroup') } : undefined} />)
+              : <ViewFieldEditing data={data}><ListView key={view?.id} fields={shownKeys} custom={custom} tasks={shownTasks} brands={data.brands} members={data.members} slaConfig={data.slaConfig} today={data.today} initialGroup={view && !isFieldViewKey(view.config.group) ? view.config.group : null} fieldGroups={view ? fv.groupsFor(view.config, shownTasks) : null} onOpen={open}
+                  projectGroups={brandId ? { spacesOf, noProject: t('noProjectGroup') } : undefined} /></ViewFieldEditing>)
       }} />
   )
 }

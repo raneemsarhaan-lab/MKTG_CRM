@@ -23,7 +23,7 @@ import { TAB_COLORS } from '@/types/index'
 import type { BlankChange } from '@/lib/sheet-undo'
 import { canRedo, canUndo, emptyStack, makeStep, push, redo, undo, type Stack } from '@/lib/sheet-undo'
 import { BLANK_COL_LIMIT, BLANK_ROW_LIMIT, applyAll, growTo, toServer } from '@/lib/sheet-doc'
-import { validateSheetName, SHEET_NAME_MAX } from '@/lib/sheet-names'
+import { validateSheetName, SHEET_NAME_MAX, shownSheetName } from '@/lib/sheet-names'
 import type { SheetsApi } from './types'
 import { useOutbox } from './useOutbox'
 import { BlankSheet } from './BlankSheet'
@@ -160,11 +160,14 @@ export function Workbook(p: WorkbookProps) {
   const [toast, setToast] = useState<string | null>(null)
   // Spec 020: a cleanup's note offers Undo, as the design's toasts do.
   const [toastUndo, setToastUndo] = useState(false)
+  // UT-05: a note can offer its own action instead (Put theirs back).
+  const [toastAct, setToastAct] = useState<{ label: string; run(): void } | null>(null)
   const toastTimer = useRef<number | undefined>(undefined)
-  const say = useCallback((text: string, undo = false) => {
-    setToast(text); setToastUndo(undo)
+  const applyRef = useRef<(id: string, label: string, forward: BlankChange[]) => void>(() => {})
+  const say = useCallback((text: string, undo = false, act: { label: string; run(): void } | null = null) => {
+    setToast(text); setToastUndo(undo); setToastAct(act)
     window.clearTimeout(toastTimer.current)
-    toastTimer.current = window.setTimeout(() => setToast(null), 6000)
+    toastTimer.current = window.setTimeout(() => setToast(null), act ? 15000 : 6000)
   }, [])
   const errText = useCallback((e: string) => (t.has(`err.${e}`) ? t(`err.${e}`, { max: SHEET_NAME_MAX }) : t('err.generic')), [t])
 
@@ -202,6 +205,19 @@ export function Workbook(p: WorkbookProps) {
       }
       // A row or column someone else removed: show the sheet as it is now (FR-086).
       if (res.skipped.length) { say(t('grid.reason.gone', { n: res.skipped.length })); void reload(id) }
+      // UT-05 (30 Nov 2026): this save replaced what someone else had just typed there: say so, and offer it back.
+      else if (res.replaced?.length) {
+        const r = res.replaced
+        const who = r.find(x => x.by)?.by ?? null
+        say(who ? t('conflict.replacedBy', { n: r.length, name: who, value: r[0].theirs || t('conflict.empty') }) : t('conflict.replaced', { n: r.length, value: r[0].theirs || t('conflict.empty') }), false, {
+          label: t('conflict.putBack'),
+          run: () => {
+            const doc = docsRef.current[id]
+            if (!doc) return
+            applyRef.current(id, t('conflict.putBack'), [{ kind: 'cells', cells: r.map(x => ({ rowId: x.rowId, colId: x.colId, before: doc.cells[x.rowId]?.[x.colId] ?? '', after: x.theirs })) }])
+          },
+        })
+      }
     },
   })
 
@@ -239,6 +255,8 @@ export function Workbook(p: WorkbookProps) {
     setStacks(s => ({ ...s, [id]: push(s[id] ?? emptyStack(), makeStep(label, forward)) }))
     outbox.enqueue(id, toServer(forward))
   }, [outbox])
+  // UT-05: the outbox's save handler (made above) puts a replaced value back through the same path.
+  applyRef.current = apply
 
   const doUndo = useCallback(() => {
     const id = openRef.current
@@ -469,9 +487,10 @@ export function Workbook(p: WorkbookProps) {
   // ── names ───────────────────────────────────────────────────────────────
   const folderName = folder.kind === 'content' ? t('folder.content') : folder.kind === 'video' ? t('folder.video') : folder.name ?? ''
   const boardTabName = p.boardTabName
-  const nameOf = useCallback((s: SheetSummary) => (boardTabName && (s.kind === 'linked_content' || s.kind === 'linked_video' || s.kind === 'linked_tasks') ? boardTabName
-    : s.kind === 'linked_content' ? t('sheet.content') : s.kind === 'linked_video' ? t('sheet.video') : s.kind === 'linked_tasks' ? t('sheet.tasks') : s.name ?? ''), [t, boardTabName])
   const pattern = t.raw('sheet.defaultName') as string
+  // UT-08: a tab still called by its default name reads in the reader's language.
+  const nameOf = useCallback((s: SheetSummary) => (boardTabName && (s.kind === 'linked_content' || s.kind === 'linked_video' || s.kind === 'linked_tasks') ? boardTabName
+    : s.kind === 'linked_content' ? t('sheet.content') : s.kind === 'linked_video' ? t('sheet.video') : s.kind === 'linked_tasks' ? t('sheet.tasks') : shownSheetName(s.name, pattern)), [t, boardTabName, pattern])
 
   // ── tabs ────────────────────────────────────────────────────────────────
   const [grouped, setGrouped] = useState<Set<string>>(() => new Set([openId]))
@@ -1270,7 +1289,8 @@ export function Workbook(p: WorkbookProps) {
       {/* The live region stays mounted; the note in it comes and goes, so screen readers hear each one. */}
       <div className="fx-sh-live" role="status">
         {toast && <div className="fx-sh-toast" data-sheets-toast="">{toast}
-          {toastUndo && <button type="button" className="fx-sh-toast-undo" data-toast-undo="" onClick={() => { setToast(null); if (openBlank) doUndo() }}>{t('undo')}</button>}</div>}
+          {toastUndo && <button type="button" className="fx-sh-toast-undo" data-toast-undo="" onClick={() => { setToast(null); if (openBlank) doUndo() }}>{t('undo')}</button>}
+          {toastAct && <button type="button" className="fx-sh-toast-undo" data-toast-act="" onClick={() => { const a = toastAct; setToast(null); setToastAct(null); a.run() }}>{toastAct.label}</button>}</div>}
       </div>
     </div>
   )

@@ -633,7 +633,9 @@ const clampOrNull = (v: number | null | undefined, b: { min: number; max: number
  * positions come back so the client can adopt them.
  */
 export async function applySheetChanges(sheetId: string, changes: SheetChanges): Promise<
-  | { success: true; updatedAt: string; skipped: { rowId?: string; colId?: string; reason: 'gone' }[]; positions?: { rows?: { id: string; position: number }[]; cols?: { id: string; position: number }[] } }
+  | { success: true; updatedAt: string; skipped: { rowId?: string; colId?: string; reason: 'gone' }[]; positions?: { rows?: { id: string; position: number }[]; cols?: { id: string; position: number }[] }
+      /** UT-05: cells someone else had changed since this person saw them — their value, now replaced. */
+      replaced?: { rowId: string; colId: string; theirs: string; by: string | null }[] }
   | Fail
 > {
   const m = await me()
@@ -686,6 +688,7 @@ export async function applySheetChanges(sheetId: string, changes: SheetChanges):
 
       // Cells: only where the row and column still exist.
       const skipped: { rowId?: string; colId?: string; reason: 'gone' }[] = []
+      const replaced: { rowId: string; colId: string; theirs: string; by: string | null }[] = []
       if (cells.length) {
         const rowIds = [...new Set(cells.map(c => c.rowId))], colIds = [...new Set(cells.map(c => c.colId))]
         const [liveRows, liveCols] = await Promise.all([
@@ -698,6 +701,25 @@ export async function applySheetChanges(sheetId: string, changes: SheetChanges):
         for (const c of cells) {
           if (!rOk.has(c.rowId) || !cOk.has(c.colId)) { skipped.push({ rowId: c.rowId, colId: c.colId, reason: 'gone' }); continue }
           byCell.set(`${c.rowId}|${c.colId}`, c)
+        }
+        // UT-05 (30 Nov 2026): a cell someone else changed after this person saw it is still saved (the latest
+        // edit wins, as before), but the value it replaces is reported back, so nobody's edit is lost unseen.
+        const seen = new Map<string, string>()
+        for (const c of cells) { const k = `${c.rowId}|${c.colId}`; if (typeof c.before === 'string' && !seen.has(k)) seen.set(k, c.before) }
+        if (seen.size) {
+          const keys = [...seen.keys()].filter(k => byCell.has(k)).map(k => k.split('|'))
+          const now = keys.length ? await tx.sheetCell.findMany({
+            where: { sheet_id: sheetId, OR: keys.map(([row_id, col_id]) => ({ row_id, col_id })) },
+            select: { row_id: true, col_id: true, value: true, updated_by: true },
+          }) : []
+          const cur = new Map(now.map(x => [`${x.row_id}|${x.col_id}`, x]))
+          const names = new Map((await tx.member.findMany({ where: { id: { in: [...new Set(now.map(x => x.updated_by).filter((x): x is string => !!x && x !== m.id))] } }, select: { id: true, name: true } })).map(x => [x.id, x.name]))
+          for (const [k, before] of seen) {
+            const c = byCell.get(k); if (!c) continue
+            const x = cur.get(k), theirs = x?.value ?? ''
+            if (theirs === before || theirs === c.value || (x && x.updated_by === m.id)) continue
+            replaced.push({ rowId: c.rowId, colId: c.colId, theirs, by: x?.updated_by ? names.get(x.updated_by) ?? null : null })
+          }
         }
         const put = [...byCell.values()].filter(c => c.value !== '')
         const clear = [...byCell.values()].filter(c => c.value === '')
@@ -794,7 +816,7 @@ export async function applySheetChanges(sheetId: string, changes: SheetChanges):
       const now = new Date()
       await tx.sheet.update({ where: { id: sheetId }, data: { row_count: rowCount, col_count: colCount, updated_at: now, updated_by: m.id } })
       await bumpFolder(tx, sheet.folder_id, m.id)
-      return { success: true as const, updatedAt: now.toISOString(), skipped, ...(positions.rows || positions.cols ? { positions } : {}) }
+      return { success: true as const, updatedAt: now.toISOString(), skipped, ...(positions.rows || positions.cols ? { positions } : {}), ...(replaced.length ? { replaced } : {}) }
     }, { timeout: 30_000 })
   } catch (e) {
     if (e instanceof Refuse) return fail(e.code)

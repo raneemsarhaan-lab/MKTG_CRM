@@ -3,6 +3,7 @@
 module.exports = (EMAIL, psql, ok) => {
   const rnd = () => String(Math.floor(1e5 + Math.random() * 9e5))
   const first = sql => psql(sql).split(/\n/)[0]
+  const BASE_URL = () => process.env.BASE ?? 'http://localhost:3100'
   const space = key => psql(`select id from team_spaces where key='${key}'`)
   const who = key => psql(`select id from members where email='${EMAIL[key]}'`)
   const BASE = process.env.BASE ?? 'http://localhost:3100'
@@ -641,7 +642,7 @@ module.exports = (EMAIL, psql, ok) => {
           ok(+psql('select count(*) from tasks') === t0, 'linking the column makes no task by itself')
           // Choose the row by a plain cell of it (a Task cell may hold a button).
           await page.locator('[data-blank-sheet] .fx-sheet-tr[data-row]').filter({ hasText: `Lab sheet row ${n}` }).first().locator('.fx-sheet-td').nth(2).click(); await page.waitForTimeout(300)
-          await board('Create tasks'); await page.waitForSelector('[data-create-tasks]', { timeout: 10000 })
+          await board('Make tasks'); await page.waitForSelector('[data-create-tasks]', { timeout: 10000 })
           ok(await page.locator('[data-create-tasks] [data-create-row]').count() === 1, 'the preview lists the one chosen row')
           await page.click('[data-create-tasks] [data-ok]'); await page.waitForTimeout(3000)
           ok(+psql('select count(*) from tasks') === t0 + 1, `exactly one task made: ${+psql('select count(*) from tasks') - t0}`)
@@ -752,6 +753,99 @@ module.exports = (EMAIL, psql, ok) => {
           await item.click(); await page.waitForTimeout(2500)
           ok(brandOf() === other[0], `picking a brand saves it: ${brandOf()}`)
         } finally { drop([t]) }
+      },
+    },
+    {
+      // Part 3 (owner, 30 Nov 2026): a List row's fields are edited in place; the task's name still opens it.
+      id: 'qa-list-edits-fields-in-place', as: 'admin',
+      async run({ page, go }) {
+        const n = rnd(), t = task(`Lab list edit ${n}`)
+        const ff = psql(`select brand_id from tasks where id='${t}'`)
+        const other = psql(`select name from members where email='${EMAIL.design}'`)
+        const row = `[data-list-view] [data-row="${t}"]`
+        const pick = async (key, text) => {
+          await page.locator(`${row} [data-card-edit="${key}"]`).first().click(); await page.waitForTimeout(500)
+          await page.locator('[role="menuitem"], [role="option"], [role="menuitemradio"]').filter({ hasText: text }).first().click(); await page.waitForTimeout(2500)
+        }
+        try {
+          await go(`/brands/${ff}?view=list`)
+          await page.waitForSelector(row, { timeout: 60000 })
+          await page.locator(row).scrollIntoViewIfNeeded()
+          await pick('priority', 'Urgent')
+          ok(psql(`select priority from tasks where id='${t}'`) === 'Urgent', 'priority set from the list row')
+          await pick('assignee', other)
+          ok(psql(`select (select name from members where id=assignee_id) from tasks where id='${t}'`) === other, 'assignee set from the list row')
+          await page.locator(`${row} [data-card-edit="due"]`).first().click()
+          await page.fill('[data-card-editor="due"] input', '2026-12-21'); await page.click('[data-card-editor-save]'); await page.waitForTimeout(2500)
+          ok(psql(`select due_date::date::text from tasks where id='${t}'`) === '2026-12-21', 'due date set from the list row')
+          ok(!(await page.$('[data-panel-sections]')), 'editing a field did not open the task')
+          await page.click(`${row} [data-row-open]`); await page.waitForSelector('[data-panel-sections]', { timeout: 20000 })
+          ok(true, "the task's name still opens it")
+        } finally { drop([t]) }
+      },
+    },
+    {
+      // Part 3: a Calendar item's ✎ lists its fields; each is edited in place; the item still opens the task.
+      id: 'qa-calendar-edits-fields', as: 'admin',
+      async run({ page, go }) {
+        const n = rnd(), t = task(`Lab cal edit ${n}`)
+        psql(`update tasks set due_date = date_trunc('month', now()) + interval '14 days', due_manual = true where id='${t}'`)
+        const other = psql(`select name from members where email='${EMAIL.design}'`)
+        const pick = async (key, text) => {
+          await page.locator(`[data-task-fields="${t}"] [data-card-edit="${key}"]`).first().click(); await page.waitForTimeout(500)
+          await page.locator('[role="menuitem"], [role="option"], [role="menuitemradio"]').filter({ hasText: text }).first().click(); await page.waitForTimeout(2500)
+        }
+        try {
+          await go('/spaces/content?view=calendar')
+          await page.waitForSelector('[data-calendar-view]', { timeout: 60000 })
+          await page.click('[data-cal-by="due"]').catch(() => {}); await page.waitForTimeout(800)
+          await page.waitForSelector(`[data-cal-task="${t}"]`, { timeout: 60000 })
+          await page.hover(`[data-cal-task="${t}"]`)
+          await page.click(`[data-cal-edit="${t}"]`)
+          await page.waitForSelector(`[data-task-fields="${t}"]`, { timeout: 10000 })
+          ok((await page.$$(`[data-task-fields="${t}"] [data-task-field]`)).length >= 8, 'the item lists its fields')
+          await pick('priority', 'Urgent')
+          ok(psql(`select priority from tasks where id='${t}'`) === 'Urgent', 'priority set from the calendar')
+          await page.waitForSelector(`[data-task-fields="${t}"]`, { timeout: 10000 })
+          await pick('owner', other)
+          ok(psql(`select (select name from members where id=task_owner_id) from tasks where id='${t}'`) === other, 'owner set from the calendar')
+          await page.click('[data-task-fields-close]')
+          ok(!(await page.$('[data-panel-sections]')), 'editing fields did not open the task')
+          await page.click(`[data-cal-task="${t}"]`); await page.waitForSelector('[data-panel-sections]', { timeout: 20000 })
+          ok(true, 'the item still opens the task')
+        } finally { drop([t]) }
+      },
+    },
+    {
+      // UT-05 (30 Nov 2026): two people type in the same spreadsheet cell: the second is told whose value they
+      // replaced, and can put it back.
+      id: 'qa-same-cell-two-people-is-flagged', as: 'admin',
+      async run({ page, go, signInAs }) {
+        const before = psql(`select coalesce(string_agg(id::text, ','), '') from sheets`).split(',')
+        let tab = null, other = null
+        const cellIn = (pg, r, c) => pg.locator('[data-blank-sheet] .fx-sheet-tr[data-row]').nth(r).locator('.fx-sheet-td').nth(c + 1)
+        try {
+          await go('/spaces/content?view=sheet')
+          await page.waitForSelector('[data-new-sheet]', { timeout: 60000 })
+          await page.click('[data-new-sheet]'); await page.waitForSelector('[data-blank-sheet]', { timeout: 30000 })
+          tab = psql(`select id from sheets order by created_at desc limit 1`)
+          ok(!before.includes(tab), 'a new spreadsheet tab')
+          other = await signInAs('content')
+          await other.page.goto(`${BASE_URL()}/spaces/content?view=sheet&tab=${tab}`, { waitUntil: 'networkidle', timeout: 120000 })
+          await other.page.waitForSelector('[data-blank-sheet]', { timeout: 60000 })
+          // Admin types first; the other person, whose page still shows the cell empty, types second.
+          await cellIn(page, 1, 1).click(); await page.keyboard.type('Alpha'); await page.keyboard.press('Enter')
+          await page.waitForSelector('[data-save-status="saved"]', { timeout: 20000 }); await page.waitForTimeout(800)
+          await cellIn(other.page, 1, 1).click(); await other.page.keyboard.type('Beta'); await other.page.keyboard.press('Enter')
+          await other.page.waitForSelector('[data-toast-act]', { timeout: 20000 })
+          const note = await other.page.textContent('[data-sheets-toast]')
+          ok(/Alpha/.test(note) && /Raneem/i.test(note), `the second person is told whose value they replaced: ${note}`)
+          await other.page.click('[data-toast-act]'); await other.page.waitForTimeout(2500)
+          ok(psql(`select string_agg(value, ',') from sheet_cells where sheet_id='${tab}'`) === 'Alpha', 'Put theirs back restores it')
+        } finally {
+          if (other) await other.ctx.close().catch(() => {})
+          if (tab && !before.includes(tab)) psql(`delete from sheets where id='${tab}'`)
+        }
       },
     },
   ]

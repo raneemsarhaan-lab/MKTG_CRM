@@ -681,7 +681,8 @@ export interface SheetDoc {
 
 /** One saved batch of changes to a blank sheet (contracts/server.md). */
 export interface SheetChanges {
-  cells?: { rowId: string; colId: string; value: string }[]
+  /** UT-05 (30 Nov 2026): `before` is the value the person saw there; a different value saved by someone else since is reported back. */
+  cells?: { rowId: string; colId: string; value: string; before?: string }[]
   insertRows?: { id: string; position: number; height?: number | null }[]
   deleteRows?: string[]
   insertCols?: { id: string; position: number; width?: number | null }[]

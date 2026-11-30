@@ -22,6 +22,8 @@ import { applies, fieldName, formatValue, isEmpty } from '@/lib/task-fields'
 import { typeName } from '@/lib/task-types'
 import { TypeIcon } from '@/components/types/TypeIcon'
 import { TagChip } from '@/components/tags/TagPicker'
+import { CardEditTarget } from '@/components/fields/CardEditor'
+import { useCardFields } from '@/components/fields/CardFields'
 
 type Group = 'brand' | 'project' | 'stage' | 'statusGroup'
 
@@ -62,6 +64,11 @@ export function ListView({ tasks, brands, members, slaConfig, today, canGroupByB
   const t = useTranslations('spaces')
   const tSheet = useTranslations('taskSheet')
   const tRepeat = useTranslations('repeat')
+  const tEdit = useTranslations('cardEdit')
+  const tPanel = useTranslations('panel')
+  const edit = (field: string) => tEdit('change', { field })
+  // Owner, 30 Nov 2026 (part 3): Theme › Pillar names, from the page's field data when it has them.
+  const themes = useCardFields()?.themes ?? []
   const tg = useTranslations('statusGroups')
   const [group, setGroup] = useState<Group>(initialGroup ?? (projectGroups ? 'project' : canGroupByBrand ? 'brand' : 'stage'))
   const byId = useMemo(() => new Map(members.map(m => [m.id, m])), [members])
@@ -124,40 +131,55 @@ export function ListView({ tasks, brands, members, slaConfig, today, canGroupByB
             const sla = task.status !== 'publish' && featureOn(task.brand, 'sla') ? getAlertStatus(task, slaConfig, today) : 'On Track'
             const late = sla === 'Overdue' || sla === 'Stuck' || sla === 'Will Miss'
             return (
-              <button key={task.id} type="button" data-row={task.id} onClick={() => onOpen(task.id)}
+              // Owner, 30 Nov 2026 (part 3): the row opens the task; each field on it is edited by a click on it.
+              <div key={task.id} data-row={task.id} onClick={() => onOpen(task.id)}
                 style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: 12, alignItems: 'center', textAlign: 'start',
                   padding: '9px 12px', border: `1px solid ${PIPE.border}`, borderRadius: 12, background: '#FFFFFF', cursor: 'pointer', fontFamily: 'inherit' }}>
                 <span style={{ minWidth: 0, display: 'grid', gap: 2 }}>
-                  <span style={{ fontWeight: 600, fontSize: 13.5, color: PIPE.ink, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{task.name}{task.repeat_rule_id && <span data-repeat-mark="" title={tRepeat('mark')} aria-label={tRepeat('mark')} style={{ marginInlineStart: 6, color: PIPE.textSecondary }}>↻</span>}</span>
-                  <span style={{ fontSize: 11.5, color: PIPE.textMuted, display: 'inline-flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
-                    {shows('brand') && (task.brand?.name ?? t('noBrand'))}
+                  <button type="button" data-row-open={task.id} onClick={e => { e.stopPropagation(); onOpen(task.id) }}
+                    style={{ all: 'unset', cursor: 'pointer', fontWeight: 600, fontSize: 13.5, color: PIPE.ink, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{task.name}{task.repeat_rule_id && <span data-repeat-mark="" title={tRepeat('mark')} aria-label={tRepeat('mark')} style={{ marginInlineStart: 6, color: PIPE.textSecondary }}>↻</span>}</button>
+                  <span style={{ fontSize: 11.5, color: PIPE.textMuted, display: 'inline-flex', alignItems: 'center', gap: 4, minWidth: 0, flexWrap: 'wrap' }}>
+                    {shows('brand') && <CardEditTarget task={task} field="brand" label={edit(tPanel('brand'))}><span>{task.brand?.name ?? t('noBrand')}</span></CardEditTarget>}
                     {task.content_type_label && featureOn(task.brand, 'type') && shows('type') && (() => {
                       const ty = typeOf(task.content_type_label)
-                      return <>{shows('brand') && ' · '}<TypeIcon icon={ty?.icon} color={ty?.color} size={11} />{ty ? typeName(ty, locale) : task.content_type_label}</>
+                      return <>{shows('brand') && ' · '}<CardEditTarget task={task} field="type" label={edit(tPanel('type'))}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><TypeIcon icon={ty?.icon} color={ty?.color} size={11} />{ty ? typeName(ty, locale) : task.content_type_label}</span></CardEditTarget></>
                     })()}
                   </span>
+                  {(shows('owner') || shows('start') || shows('theme') || shows('pillar')) && (() => {
+                    const th = themes.find(x => x.id === task.project_id), pl = th?.pillars.find(x => x.id === task.pillar_id)
+                    return (
+                      <span data-list-extra="" style={{ fontSize: 11.5, color: PIPE.textMuted, display: 'flex', flexWrap: 'wrap', gap: '2px 10px' }}>
+                        {shows('owner') && <CardEditTarget task={task} field="owner" label={edit(tEdit('owner'))}><span data-list-owner="">{tEdit('ownerLine', { name: byId.get(task.task_owner_id)?.name ?? tEdit('empty') })}</span></CardEditTarget>}
+                        {shows('start') && <CardEditTarget task={task} field="start" label={edit(tEdit('start'))}><span data-list-start="">{tEdit('startLine', { date: task.start_date ? task.start_date.slice(0, 10) : tEdit('empty') })}</span></CardEditTarget>}
+                        {shows('theme') && <CardEditTarget task={task} field="theme" label={edit(tEdit('theme'))}><span data-list-theme="">{th?.name ?? tEdit('noTheme')}</span></CardEditTarget>}
+                        {shows('pillar') && <CardEditTarget task={task} field="pillar" label={edit(tEdit('pillar'))}><span data-list-pillar="">{pl?.name ?? tEdit('noPillar')}</span></CardEditTarget>}
+                      </span>
+                    )
+                  })()}
                   {(task.tag_ids?.length ?? 0) > 0 && featureOn(task.brand, 'tags') && shows('tags') && custom?.tags && (
-                    <span data-list-tags style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>{task.tag_ids!.map(id => custom.tags!.find(g => g.id === id)).filter(Boolean).slice(0, 4).map(g => <TagChip key={g!.id} tag={g!} small />)}</span>
+                    <CardEditTarget task={task} field="tags" label={edit(tEdit('tags'))}><span data-list-tags style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>{task.tag_ids!.map(id => custom.tags!.find(g => g.id === id)).filter(Boolean).slice(0, 4).map(g => <TagChip key={g!.id} tag={g!} small />)}</span></CardEditTarget>
                   )}
                   {shownCustom.length > 0 && <FieldChips task={task} list={shownCustom} custom={custom!} members={members} locale={locale} />}
                 </span>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                   {late && <span style={{ fontSize: 10.5, fontWeight: 800, padding: '1px 6px', borderRadius: 6, background: ALERT_BADGE_STYLES[sla].bg, color: ALERT_BADGE_STYLES[sla].text }}>SLA</span>}
-                  {shows('priority') && task.priority && (task.priority as string) !== 'None' && <span data-list-priority style={{ fontSize: 11, fontWeight: 700, color: ['High', 'Urgent'].includes(task.priority) ? '#D22040' : PIPE.textMuted }}>{(task.priority as string) === 'Medium' ? 'Normal' : task.priority}</span>}
+                  {shows('priority') && task.priority && (task.priority as string) !== 'None' && <CardEditTarget task={task} field="priority" label={edit(tPanel('priority'))}><span data-list-priority style={{ fontSize: 11, fontWeight: 700, color: ['High', 'Urgent'].includes(task.priority) ? '#D22040' : PIPE.textMuted }}>{(task.priority as string) === 'Medium' ? 'Normal' : task.priority}</span></CardEditTarget>}
                   {group === 'project' && projectGroups?.spacesOf(task.id).map(sp => (
                     <span key={sp.id} data-task-space={sp.name} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 600, color: PIPE.ink, border: `1px solid ${PIPE.border}`, borderRadius: 999, padding: '1px 8px' }}>
                       <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', background: sp.color }} />{sp.name}
                     </span>
                   ))}
                   {(group === 'brand' || group === 'project') && shows('status') && <Pill stage={task.status} label={spaceStages?.name(task) ?? name(task.status)} board={STAGE_META[task.status]?.label_en} />}
-                  {who && shows('assignee') && <span title={who.name} style={{ width: 22, height: 22, borderRadius: '50%', background: avatarColor(who.name), color: '#FFFFFF', display: 'grid', placeItems: 'center', fontSize: 9.5, fontWeight: 800 }}>{initials(who.name)}</span>}
-                  {/* Publishing and due dates, each labelled (spec: both on every task). */}
-                  {(shows('publish') || shows('due')) && (() => {
-                    const d = { ...task, publish_date: shows('publish') ? task.publish_date : null, due_date: shows('due') ? task.due_date : null } as typeof task
-                    return <span style={{ minWidth: 44, textAlign: 'end' }}>{d.publish_date || d.due_date ? <TaskDates task={d} /> : <span style={{ fontSize: 11.5, color: PIPE.textMuted }}>—</span>}</span>
-                  })()}
+                  {shows('assignee') && <CardEditTarget task={task} field="assignee" label={edit(tEdit('assignee'))}>{who
+                    ? <span title={who.name} style={{ width: 22, height: 22, borderRadius: '50%', background: avatarColor(who.name), color: '#FFFFFF', display: 'grid', placeItems: 'center', fontSize: 9.5, fontWeight: 800 }}>{initials(who.name)}</span>
+                    : <span data-list-unassigned="" title={tEdit('unassigned')} style={{ width: 22, height: 22, borderRadius: '50%', border: `1px dashed ${PIPE.border}`, display: 'grid', placeItems: 'center', fontSize: 11, color: PIPE.textMuted }}>+</span>}</CardEditTarget>}
+                  {/* Publishing and due dates, each labelled (spec: both on every task); each is edited on its own. */}
+                  {shows('publish') && task.publish_date && <CardEditTarget task={task} field="publish" label={edit(tEdit('publish'))}><TaskDates task={{ ...task, due_date: null } as typeof task} /></CardEditTarget>}
+                  {shows('due') && <CardEditTarget task={task} field="due" label={edit(tPanel('dueDate'))}>{task.due_date
+                    ? <TaskDates task={{ ...task, publish_date: null } as typeof task} />
+                    : <span data-list-due-empty="" style={{ fontSize: 11.5, color: PIPE.textMuted }}>{tEdit('dueLine', { date: tEdit('empty') })}</span>}</CardEditTarget>}
                 </span>
-              </button>
+              </div>
             )
           })}
         </section>
@@ -177,10 +199,12 @@ function FieldChips({ task, list, custom, members, locale }: { task: ViewTask; l
   return (
     <span data-list-fields style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 10px', fontSize: 11.5 }}>
       {items.map(({ f, text }) => (
-        <span key={f.id} data-list-field={f.id} style={{ display: 'inline-flex', gap: 4, minWidth: 0, maxWidth: 260 }}>
+        <CardEditTarget key={f.id} task={{ id: task.id }} field={`f:${f.id}`} label={fieldName(f, locale)}>
+        <span data-list-field={f.id} style={{ display: 'inline-flex', gap: 4, minWidth: 0, maxWidth: 260 }}>
           <span style={{ color: PIPE.textMuted }}>{fieldName(f, locale)}</span>
           <span style={{ color: PIPE.ink, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{text}</span>
         </span>
+        </CardEditTarget>
       ))}
     </span>
   )

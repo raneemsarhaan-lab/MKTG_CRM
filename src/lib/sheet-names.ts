@@ -33,14 +33,34 @@ export function validateFolderName(raw: string, others: string[]): { ok: true; n
   return { ok: true, name }
 }
 
+/** UT-08 (30 Nov 2026): the default tab name in each language the app has (messages sheet.defaultName). */
+export const DEFAULT_SHEET_PATTERNS = ['Sheet {n}', 'ورقة {n}'] as const
+const escapeRe = (s: string) => s.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&')
+const patternRe = (p: string) => { const [before, after = ''] = p.trim().split('{n}'); return new RegExp(`^${escapeRe(before)}(\\d{1,4})${escapeRe(after)}$`, 'i') }
+
+/** The number of a tab still called by a default name ("Sheet 3", "ورقة 3"), in any language; null otherwise. */
+export function defaultSheetNumber(name: string | null | undefined): number | null {
+  const s = (name ?? '').trim()
+  for (const p of DEFAULT_SHEET_PATTERNS) { const m = patternRe(p).exec(s); if (m) return Number(m[1]) }
+  return null
+}
+
+/** A tab's name as the reader sees it: a default name in the reader's language ("ورقة 3" reads "Sheet 3" in English). */
+export function shownSheetName(name: string | null | undefined, pattern: string): string {
+  const n = defaultSheetNumber(name)
+  return n === null ? name ?? '' : pattern.replace('{n}', String(n))
+}
+
 /**
  * "Sheet N" with the lowest N not used (FR-051). `pattern` is the
- * translated name with {n}, e.g. "Sheet {n}" or "ورقة {n}".
+ * translated name with {n}, e.g. "Sheet {n}" or "ورقة {n}". UT-08: a number taken by a
+ * default name in another language counts as used, so "Sheet 1" and "ورقة 1" never sit side by side.
  */
 export function nextSheetName(existing: string[], pattern = 'Sheet {n}'): string {
   const used = new Set(existing.map(key))
+  const numbers = new Set(existing.map(defaultSheetNumber).filter((n): n is number => n !== null))
   let n = 1
-  while (used.has(key(pattern.replace('{n}', String(n))))) n++
+  while (numbers.has(n) || used.has(key(pattern.replace('{n}', String(n))))) n++
   return pattern.replace('{n}', String(n))
 }
 

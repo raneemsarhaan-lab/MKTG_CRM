@@ -22,6 +22,8 @@ import { dayOf, isoOf, monthGrid, moveMonth, moveWeek, weekGrid } from '@/lib/ca
 import { spanDays } from '@/lib/start-dates'
 import type { ViewTask } from './types'
 import { useCalendarLink, type MediaTaskLike } from '@/components/media/MediaLinks'
+import { useCardEdit } from '@/components/fields/CardEditor'
+import { TaskFieldsPopover, type FieldsTask } from '@/components/fields/TaskFieldsPopover'
 
 const BY_KEY = 'momentum.calendar.by'
 const MODE_KEY = 'momentum.calendar.mode'
@@ -76,6 +78,10 @@ export function CalendarView({ tasks, brands, colorBy = 'brand', campaigns = [],
   const [templates, setTemplates] = useState<TaskTemplate[]>([])
   useEffect(() => { listTemplates().then(setTemplates).catch(() => null) }, [])
   const [tplPop, setTplPop] = useState<{ day: string; at: DOMRect } | null>(null)
+  // Owner, 30 Nov 2026 (part 3): ✎ on an item lists its fields, each edited in place (where the page has the editor).
+  const editing = useCardEdit()
+  const tEdit = useTranslations('cardEdit')
+  const [fieldsOf, setFieldsOf] = useState<{ id: string; at: DOMRect } | null>(null)
   const cal = useCalendarLink({ spaceId: link?.spaceId ?? null, media: link?.media ?? [], say: text => setToast({ text }) })
 
   useEffect(() => {
@@ -165,7 +171,8 @@ export function CalendarView({ tasks, brands, colorBy = 'brand', campaigns = [],
 
   const dow = Array.from({ length: 7 }, (_, i) => new Date(2026, 10, 16 + i).toLocaleDateString(locale, { weekday: 'short' }))
   const chip = (x: ViewTask) => (
-    <button key={x.id} type="button" draggable data-cal-task={x.id}
+    <span key={x.id} className="fx-cal-item" style={{ position: 'relative', display: 'block' }}>
+    <button type="button" draggable data-cal-task={x.id}
       onDragStart={e => e.dataTransfer.setData('text/plain', x.id)}
       onClick={() => onOpen(x.id)}
       data-overdue={isOverdue(x) ? 'true' : undefined}
@@ -177,6 +184,13 @@ export function CalendarView({ tasks, brands, colorBy = 'brand', campaigns = [],
         overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
       {done(x) ? '✓ ' : ''}{x.name}
     </button>
+    {editing && (
+      <button type="button" className="fx-cal-edit" data-cal-edit={x.id} aria-label={tEdit('fieldsOf', { name: x.name })} title={tEdit('fieldsOf', { name: x.name })}
+        onClick={e => { e.stopPropagation(); setFieldsOf({ id: x.id, at: e.currentTarget.getBoundingClientRect() }) }}
+        style={{ position: 'absolute', insetInlineEnd: 2, top: '50%', transform: 'translateY(-50%)', border: 'none', borderRadius: 5, background: '#FFFFFF', color: PIPE.ink,
+          cursor: 'pointer', fontSize: 11, lineHeight: 1, padding: '2px 4px', boxShadow: '0 0 0 1px rgba(20,19,26,.12)' }}>✎</button>
+    )}
+    </span>
   )
   const spanChip = (x: ViewTask, day: string) => (
     <button key={`${x.id}:${day}`} type="button" data-cal-span={x.id} onClick={() => onOpen(x.id)}
@@ -317,7 +331,11 @@ export function CalendarView({ tasks, brands, colorBy = 'brand', campaigns = [],
       </div>
       <p style={{ margin: 0, fontSize: 12, color: PIPE.textMuted }}>{t('note')}</p>
       {cal.layer}
-      <style>{`.fx-cal-mark{opacity:0;transition:opacity .12s}.fx-cal-day:hover .fx-cal-mark,.fx-cal-mark:focus-visible{opacity:1}@media (hover:none){.fx-cal-mark{opacity:1}}`}</style>
+      <style>{`.fx-cal-mark,.fx-cal-edit{opacity:0;transition:opacity .12s}.fx-cal-day:hover .fx-cal-mark,.fx-cal-mark:focus-visible,.fx-cal-item:hover .fx-cal-edit,.fx-cal-edit:focus-visible{opacity:1}@media (hover:none){.fx-cal-mark,.fx-cal-edit{opacity:1}}`}</style>
+      {fieldsOf && (() => {
+        const x = tasks.find(task => task.id === fieldsOf.id)
+        return x ? <TaskFieldsPopover task={x as unknown as FieldsTask} brands={brands} at={fieldsOf.at} onClose={() => setFieldsOf(null)} /> : null
+      })()}
       {tplPop && (
         <TemplatePopover pop={tplPop} templates={templates} brands={brands} onClose={() => setTplPop(null)}
           onCreate={async (templateId, brandId) => {

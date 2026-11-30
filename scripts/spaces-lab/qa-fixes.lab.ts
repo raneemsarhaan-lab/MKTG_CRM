@@ -9,6 +9,7 @@ import { startingSpacesFor, DEFAULT_SPACES } from '../../src/lib/spaces'
 import { readDay, readPlan } from '../../src/components/content/parse-plan'
 import { applyPersonal } from '../../src/lib/sheet-columns'
 import { newChoiceId, optionIdsIn } from '../../src/lib/task-fields'
+import { nextSheetName, shownSheetName } from '../../src/lib/sheet-names'
 import { shownFields } from '../../src/lib/view-config'
 import { mayViewTask, openSpaceIds } from '../../src/lib/task-visibility'
 
@@ -95,7 +96,9 @@ const check = (name: string, ok: boolean, detail?: unknown) => {
   const def = shownFields(null, 'board', [], new Set(), [])
   check('Cards: Owner, Start, Theme, Pillar off by default', !['owner', 'start', 'theme', 'pillar'].some(k => def.includes(k)) && def.includes('due') && def.includes('tags'), def)
   const sheetDef = shownFields(null, 'sheet', [], new Set(), [])
-  check('Sheets and lists: Start still shows by default', sheetDef.includes('start') && sheetDef.includes('due'), sheetDef)
+  check('Sheets: Start still shows by default', sheetDef.includes('start') && sheetDef.includes('due'), sheetDef)
+  const listDef = shownFields(null, 'list', [], new Set(), [])
+  check('Lists: Owner, Start, Theme, Pillar off by default (part 3 draws them)', !['owner', 'start', 'theme', 'pillar'].some(k => listDef.includes(k)) && listDef.includes('due'), listDef)
 }
 
 // UT-09 (28 Nov 2026): search lists only tasks the person may see — the Brand page rule.
@@ -117,6 +120,14 @@ const check = (name: string, ok: boolean, detail?: unknown) => {
   check('QF-09 after removing o2, a new option is not o2', newChoiceId([{ id: 'o1' }], ['o1', 'o2']) === 'o3', newChoiceId([{ id: 'o1' }], ['o1', 'o2']))
   check('QF-09 ids still stored on tasks are skipped too', newChoiceId([{ id: 'o1' }], optionIdsIn(['o2', 'o3'])) === 'o4')
   check('QF-09 a value holds its ids (choice or multi)', optionIdsIn('o1').join() === 'o1' && optionIdsIn(['o1', 'o2', 3]).join() === 'o1,o2' && optionIdsIn(null).length === 0)
+}
+
+// UT-08 (30 Nov 2026): default tab names read in the reader's language and never repeat a number.
+{
+  check('UT-08 after "Sheet 1" an Arabic reader gets ورقة 2', nextSheetName(['Sheet 1'], 'ورقة {n}') === 'ورقة 2')
+  check('UT-08 numbers count across languages', nextSheetName(['ورقة 1', 'Sheet 2', 'Notes'], 'Sheet {n}') === 'Sheet 3')
+  check('UT-08 "ورقة 3" reads "Sheet 3" in English', shownSheetName('ورقة 3', 'Sheet {n}') === 'Sheet 3')
+  check('UT-08 a typed name stays as typed', shownSheetName('May plan', 'ورقة {n}') === 'May plan' && shownSheetName('Sheet 1 copy', 'ورقة {n}') === 'Sheet 1 copy')
 }
 
 console.log(bad ? `\n${bad} failed` : '\nall passed')

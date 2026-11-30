@@ -2150,15 +2150,15 @@
       "clearSkipped": "Some comments weren’t yours, so they were left: {n}."
     },
     "links": {
-      "board": "Board",
-      "boardTip": "Link this sheet's rows to board tasks",
+      "board": "Tasks",
+      "boardTip": "Turn rows into tasks, or link them to tasks on the board",
       "menu": {
         "link": "Link to board…",
         "change": "Change link and fields…",
         "add": "Add tasks…",
-        "create": "Create tasks for rows…",
+        "create": "Make tasks from selected rows…",
         "refresh": "Refresh from the board",
-        "unlink": "Unlink sheet…",
+        "unlink": "Unlink from board…",
         "cantCreate": "Members who can only view tasks can't create them.",
         "noUnlinked": "Select rows that aren't linked yet."
       },
@@ -2213,7 +2213,7 @@
         "cancel": "Cancel",
         "review": "Review rows",
         "save": "Save fields",
-        "unlinkTitle": "Unlink this sheet?",
+        "unlinkTitle": "Unlink this tab from the board?",
         "unlinkBody": "Rows stop following their tasks. Every cell keeps its current value as plain text. Nothing changes on the board.",
         "unlink": "Unlink",
         "linking": "Linking rows…"
@@ -2237,8 +2237,8 @@
         "dropped": "dropped"
       },
       "create": {
-        "title": "Create tasks for rows",
-        "body": "Each row becomes a board task in To do, with no theme or pillar. You'll own it unless the row names an owner.",
+        "title": "Make tasks from rows",
+        "body": "Each row becomes a task in To Do on this tab's Space board, with this tab's brand and no theme or pillar. You own it unless the row names an owner.",
         "toCreate": "To create",
         "problems": "Needs a fix",
         "leftOut": "Left out",
@@ -3047,6 +3047,12 @@
       "label": "Sheet toolbar",
       "theme": "Theme",
       "formatting": "Formatting"
+    },
+    "conflict": {
+      "replacedBy": "{name} had just changed {n, plural, one {this cell} other {# cells}} (“{value}”). Your edit replaced it.",
+      "replaced": "Someone had just changed {n, plural, one {this cell} other {# cells}} (“{value}”). Your edit replaced it.",
+      "putBack": "Put theirs back",
+      "empty": "empty"
     }
   },
   "hours": {
@@ -4467,6 +4473,8 @@
     "ownerLine": "Owner {name}",
     "startLine": "Start {date}",
     "empty": "—",
-    "dueLine": "Due {date}"
+    "dueLine": "Due {date}",
+    "fieldsOf": "Fields of {name}",
+    "close": "Close"
   }
 }

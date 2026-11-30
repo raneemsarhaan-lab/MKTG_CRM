@@ -57,7 +57,7 @@ function wire() {
 
 export function useOutbox(api: SheetsApi, handlers: {
   onRefused(sheetId: string, error: string): void
-  onSaved?(sheetId: string, res: { positions?: { rows?: { id: string; position: number }[]; cols?: { id: string; position: number }[] }; skipped: unknown[] }): void
+  onSaved?(sheetId: string, res: { positions?: { rows?: { id: string; position: number }[]; cols?: { id: string; position: number }[] }; skipped: unknown[]; replaced?: { rowId: string; colId: string; theirs: string; by: string | null }[] }): void
 }): Outbox {
   const queue = useRef(new Map<string, SheetChanges>())
   const busy = useRef(false)
