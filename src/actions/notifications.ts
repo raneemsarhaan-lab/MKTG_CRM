@@ -9,7 +9,7 @@ import { sheetTarget } from '@/lib/notify/render'
 import { getSessionMember } from '@/lib/authz'
 import type { AppNotification, EmailMode, NotificationKind, NotificationMeta } from '@/types/index'
 import { NOTIFICATION_KINDS } from '@/types/index'
-import { mergeSettings, diffFromDefaults, type KindSettings } from '@/lib/notify/settings'
+import { mergeSettings, diffFromDefaults, DEFAULT_EMAIL_MODE, type KindSettings } from '@/lib/notify/settings'
 import { setMuted } from '@/lib/notify/notify'
 import { emailReady } from '@/lib/notify/email'
 
@@ -108,6 +108,7 @@ export async function openNotification(id: string): Promise<{ success: true; tar
   const n = await prisma.notification.findFirst({ where: { id, recipient_id: me.id } })
   if (!n) return { success: false, error: 'not_found' }
   if (!n.read_at) await prisma.notification.update({ where: { id }, data: { read_at: new Date() } })
+  if (n.kind === 'test') return { success: true, target: null, href: '/notifications/settings' }
   // Spec 015: a sheet comment opens the sheet at the cell, if the sheet is still there.
   const sheet = sheetTarget(n)
   if (sheet) {
@@ -181,7 +182,7 @@ export async function getNotificationSettings(): Promise<({ success: true } & No
   return {
     success: true,
     kinds: mergeSettings(rows),
-    emailMode: (member?.email_mode ?? 'daily') as EmailMode,
+    emailMode: (member?.email_mode ?? DEFAULT_EMAIL_MODE) as EmailMode,
     dnd: !!member?.notify_dnd,
     celebrations: !!member?.celebrations,
     emailReady: emailReady(),
@@ -227,4 +228,70 @@ export async function setGender(gender: 'f' | 'm' | null): Promise<{ success: tr
   if (gender !== null && gender !== 'f' && gender !== 'm') return { success: false, error: 'bad_gender' }
   await prisma.member.update({ where: { id: me.id }, data: { gender } })
   return { success: true }
+}
+
+// ─── "Send a test" (design/notification-test.html) ──────────────────────────
+
+/** One channel's outcome: ok, a warning (off or not set up), or a failure with the service's reason. */
+export interface TestChannel { state: 'ok' | 'warn' | 'bad'; code: string; detail?: string; sent?: number; total?: number }
+export interface TestResult { success: true; at: string; inApp: TestChannel; push: TestChannel; email: TestChannel }
+
+const TEST_GAP_MS = 30_000
+
+/** "r•••@forefront.consulting": enough to recognise, not the whole address on screen. */
+const maskEmail = (e: string) => { const [u, d] = e.split('@'); return d ? `${u.slice(0, 1)}•••@${d}` : '•••' }
+
+/**
+ * Sends the member one test notification in the app, to their devices and by
+ * email, following their settings, and says what happened on each. Only ever
+ * to themselves; one every 30 seconds.
+ */
+export async function sendTestNotification(): Promise<TestResult | Fail | { success: false; error: 'too_soon'; wait: number }> {
+  const me = await getSessionMember()
+  if (!me) return { success: false, error: 'not_authenticated' }
+  const last = await prisma.notification.findFirst({ where: { recipient_id: me.id, kind: 'test' }, orderBy: { created_at: 'desc' }, select: { created_at: true } })
+  const since = last ? Date.now() - last.created_at.getTime() : Infinity
+  if (since < TEST_GAP_MS) return { success: false, error: 'too_soon', wait: Math.ceil((TEST_GAP_MS - since) / 1000) }
+  const m = await prisma.member.findUnique({ where: { id: me.id }, select: { id: true, name: true, email: true, locale: true, email_mode: true, notify_dnd: true, avatar_url: true } })
+  if (!m) return { success: false, error: 'not_authenticated' }
+  const { translatorFor } = await import('@/lib/notify/render')
+  const { emailHtml, appUrl, emailReady: ready, sendEmailResult } = await import('@/lib/notify/email')
+  const { avatarUrl } = await import('@/lib/notify/avatar')
+  const { pushTest } = await import('@/lib/notify/push')
+  const { t } = translatorFor(m.locale)
+  const base = appUrl()
+
+  // In the app: a real notification in the bell (it opens Notification settings).
+  const n = await prisma.notification.create({
+    data: { recipient_id: m.id, kind: 'test', actor_ids: [m.id], meta: { task_name: '' } },
+  })
+  const inApp: TestChannel = { state: 'ok', code: 'sent' }
+
+  // Phone alerts: every device with alerts on, even while in the app; Do not disturb still wins.
+  let push: TestChannel
+  if (m.notify_dnd) push = { state: 'warn', code: 'dnd' }
+  else {
+    const r = await pushTest(m.id, {
+      title: t('test.alertTitle'), body: t('test.alertBody'), icon: avatarUrl(base, m), tag: `test-${n.id}`, url: '/notifications/settings',
+      dir: m.locale === 'ar' ? 'rtl' : 'ltr', lang: m.locale,
+    })
+    push = r.reason === 'not_set_up' ? { state: 'warn', code: 'not_set_up' }
+      : !r.total ? { state: 'warn', code: 'no_device' }
+      : r.sent ? { state: 'ok', code: 'sent', sent: r.sent, total: r.total }
+      : { state: 'bad', code: 'failed', detail: r.reason, total: r.total }
+  }
+
+  // Email: straight away, even on Daily summary; Off says so.
+  let email: TestChannel
+  if (!ready()) email = { state: 'warn', code: 'not_set_up' }
+  else if (m.email_mode === 'off') email = { state: 'warn', code: 'off' }
+  else {
+    const html = emailHtml(m.locale, [{ html: t.markup('test.emailLine', { b: c => `<b>${c}</b>` }), url: '/notifications/settings', avatar: avatarUrl(base, m), linkLabel: t('test.emailLink') }])
+    const r = await sendEmailResult(m.email, t('test.emailSubject'), html)
+    email = r.ok ? { state: 'ok', code: 'sent', detail: maskEmail(m.email) } : { state: 'bad', code: 'failed', detail: r.reason }
+  }
+  if (push.state === 'ok' || email.state === 'ok') {
+    await prisma.notification.update({ where: { id: n.id }, data: { ...(push.state === 'ok' ? { pushed_at: new Date() } : {}), ...(email.state === 'ok' ? { emailed_at: new Date() } : {}) } })
+  }
+  return { success: true, at: new Date().toISOString(), inApp, push, email }
 }

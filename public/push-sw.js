@@ -19,7 +19,7 @@ self.addEventListener('push', event => {
     renotify: !!data.tag,
     dir: data.dir || 'auto',
     lang: data.lang || '',
-    icon: '/icon-192.png',
+    icon: data.icon || '/icon-192.png',   // the person's picture with the Momentum badge, when there is one
     badge: '/icon-192.png',
     data: { url: data.url || '/board' },
   }))

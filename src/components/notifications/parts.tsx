@@ -35,6 +35,7 @@ const PATHS: Record<NotificationKind, ReactNode> = {
   sheet_mention: <><circle cx="12" cy="12" r="4" /><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8" /></>,
   sheet_reply: <><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 6 6v4" /></>,
   urgent: <><path d="M4 22V4" /><path d="M4 4h12l-2 4 2 4H4" /></>,
+  test: <><path d="M9 3h6" /><path d="M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3" /></>,
 }
 
 export function KindIcon({ kind, color = '#fff', size = 11 }: { kind: NotificationKind; color?: string; size?: number }) {

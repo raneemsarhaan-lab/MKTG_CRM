@@ -47,7 +47,7 @@ model Member {
   /// Spec 012: Do not disturb, no toasts and no phone alerts.
   notify_dnd      Boolean   @default(false)
   /// Spec 012: 'instant' | 'daily' | 'off'.
-  email_mode      String    @default("daily")
+  email_mode      String    @default("instant")
   /// The stage-move celebration (animation and sound). Off unless the member turns it on.
   celebrations    Boolean   @default(false)
   /// Spec 012 (R7): last time the app was open and in use, for toasts and push.
@@ -636,6 +636,11 @@ model WorkspaceSettings {
   due_weekend_shift         String    @default("earlier")
   /// When the one-time due-date migration ran (null until it has).
   due_dates_migrated_at     DateTime? @db.Timestamptz(6)
+  /// Phone alerts' signing key pair, made by the app on first use so there is nothing to set up
+  /// (src/lib/notify/push.ts). Never change or clear it once devices have turned alerts on:
+  /// every device would have to turn them on again.
+  vapid_public_key          String?
+  vapid_private_key         String?
 
   updated_at DateTime @default(now()) @db.Timestamptz(6)
 

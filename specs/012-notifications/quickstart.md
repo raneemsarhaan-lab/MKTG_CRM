@@ -88,7 +88,7 @@ Start `next dev` with `NOTIFY_SCHEDULER=1`, then sign in as an admin and as the 
 
 ## 4. Phone alerts (a real phone against a deployed preview)
 
-1. **Keys.** Generate VAPID keys once: `npx web-push generate-vapid-keys`. Set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT=mailto:…`.
+1. **Keys.** Nothing to set: the app makes its own signing keys on first use (Dec 2026; there are no VAPID settings).
 2. **Android Chrome.**
    1. Open the bell and tap "Get alerts on this phone", then allow.
    2. Close the app.
@@ -105,8 +105,8 @@ Start `next dev` with `NOTIFY_SCHEDULER=1`, then sign in as an admin and as the 
 
 1. **Set-up.** Set `RESEND_API_KEY` and `EMAIL_FROM` (a verified sender domain). Settings must no longer say "Email isn't set up yet".
 2. **Instant.** Mentions on for email, mode Instant.
-   - A mention left unread for 10 minutes sends one email.
-   - A mention read within 10 minutes sends none.
+   - A mention sends one email straight away (Instant mode).
+   - Another comment joining the same unread group sends another email, with the new count.
 3. **Daily summary.** At 08:30 Cairo (or by calling the tick route), one email lists what's unread. When nothing is unread, nothing is sent.
 4. **Arabic.** The email reads right to left, and its links open the exact target after sign-in.
 

@@ -50,6 +50,9 @@ export interface SettingsView {
   gender: 'f' | 'm' | null
 }
 
+export type { TestChannel, TestResult } from '@/actions/notifications'
+import type { TestResult } from '@/actions/notifications'
+
 export interface NotifyApi {
   pulse(active: boolean): Promise<Pulse | null>
   list(q: ListQuery): Promise<ListPage | Fail>
@@ -68,4 +71,6 @@ export interface NotifyApi {
   pushKey(): Promise<string | null>
   pushSave(subscription: PushSubscriptionJSON): Promise<boolean>
   pushDelete(endpoint: string): Promise<boolean>
+  /** "Send a test" (design/notification-test.html): one to yourself on every channel, and what happened. */
+  sendTest(): Promise<TestResult | Fail | { success: false; error: 'too_soon'; wait: number }>
 }

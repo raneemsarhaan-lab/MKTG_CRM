@@ -570,6 +570,8 @@ export type NotificationKind =
   | 'sheet_mention' | 'sheet_reply'
   /** Spec 023 (D8): a task you're on became Urgent. */
   | 'urgent'
+  /** "Send a test" in Notification settings (design/notification-test.html); never in the settings table. */
+  | 'test'
 export const NOTIFICATION_KINDS: NotificationKind[] = [
   'mention', 'assigned', 'urgent', 'comment', 'reply', 'attachment', 'task_created_in_stage', 'task_moved_to_stage', 'due_soon', 'overdue',
   'sheet_mention', 'sheet_reply',

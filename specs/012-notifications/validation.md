@@ -68,7 +68,7 @@ Local PostgreSQL and a production build (`next build && next start`), with `NOTI
 
 **Not yet checked.** They need a deployed preview with keys:
 
-1. Phone alerts: run `npx web-push generate-vapid-keys` and set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (a `mailto:` address) on Cranl.
+1. Phone alerts: nothing to set; the app makes its own signing keys (Dec 2026).
 2. Email: a Resend account with a verified sender; set `RESEND_API_KEY` and `EMAIL_FROM`.
 3. Set `APP_URL` (or `NEXTAUTH_URL`) so links in alerts and emails point at the app.
 

@@ -93,8 +93,9 @@ export async function notify(db: Tx, event: NotifyEvent, extra: NotifyExtra = {}
           data: {
             actor_ids: next.actor_ids, count: next.count, last_event_at: now, updated_at: now, meta: metaNow,
             ...(commentId ? { comment_id: commentId } : {}), ...(attachmentId ? { attachment_id: attachmentId } : {}),
-            // A grown group alerts again (the phone replaces the alert by its tag).
-            pushed_at: null,
+            // A grown group alerts again (the phone replaces the alert by its tag),
+            // and an Instant email goes out again with the new count.
+            pushed_at: null, emailed_at: null,
           },
         })
         ids.push(row.id)
@@ -183,13 +184,13 @@ export async function setMuted(db: Tx, taskId: string, memberId: string, muted: 
   })
 }
 
-/** After the action's transaction commits: send phone alerts (R8). Never throws. */
+/** After the action's transaction commits: phone alerts (R8) and Instant emails, straight away. Never throws. */
 export async function deliver(ids: string[]): Promise<void> {
   if (!ids.length) return
-  try {
-    const { pushNotifications } = await import('./push')
-    await pushNotifications(ids)
-  } catch (e) { console.error('[notify] delivery failed', e) }
+  await Promise.all([
+    import('./push').then(m => m.pushNotifications(ids)).catch(e => console.error('[notify] push failed', e)),
+    import('./scheduler').then(m => m.runInstantEmails(new Date(), ids)).catch(e => console.error('[notify] email failed', e)),
+  ])
 }
 
 /**

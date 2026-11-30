@@ -21,6 +21,8 @@ export interface NavItem {
 }
 
 export const NAV: readonly NavItem[] = [
+  // Home (design/home.html): first, and where everyone lands.
+  { href: '/home',     key: 'home',     adminOnly: false },
   { href: '/overview', key: 'overview', adminOnly: false },
   // My tasks (user, 2026-11-23): my tasks and private to-dos, next to Hours.
   { href: '/my-tasks', key: 'myTasks', adminOnly: false },
@@ -58,6 +60,9 @@ export const NAV_ICON: Record<string, React.ReactNode> = {
   // Task types & fields: a tag with a list.
   taskTypes: (<>
     <path d="M3 5a2 2 0 0 1 2-2h6l10 10-8 8L3 11z" /><circle cx="8" cy="8" r="1.5" />
+  </>),
+  home: (<>
+    <path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
   </>),
   // Working Hours: a clock with a tick, hours logged.
   overview: (<>
