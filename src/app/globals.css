@@ -3701,8 +3701,8 @@ a.fx-sheet-open:hover { color: var(--sheet-ink); }
   .fx-hd-inbox { gap: 0; }
 }
 
-/* Owner, 30 Nov 2026: a row's 🗑 beside its number, shown when the row is hovered. */
-.fx-row-del { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-inline-start: 4px; padding: 0; border: none; border-radius: 5px; background: transparent; color: #B4232F; cursor: pointer; opacity: 0; vertical-align: middle; }
+/* Owner, 30 Nov 2026: a row's 🗑 at the end of its Title, shown when the row is hovered. */
+.fx-row-del { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; margin-inline-start: auto; padding: 0; border: none; border-radius: 5px; background: transparent; color: #B4232F; cursor: pointer; opacity: 0; vertical-align: middle; }
 .fx-sheet-tr:hover .fx-row-del, .fx-row-del:focus-visible { opacity: .85; }
 .fx-row-del:hover { opacity: 1; background: rgba(180, 35, 47, .1); }
 @media (pointer: coarse) { .fx-row-del { opacity: .6; } }

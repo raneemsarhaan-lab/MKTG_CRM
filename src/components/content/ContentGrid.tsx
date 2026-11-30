@@ -209,7 +209,7 @@ export function ContentGrid(p: ContentGridProps) {
 
   const cl = p.columns
   const isCustom = (col: GridCol) => cl.custom.is(col)
-  /** Owner, 30 Nov 2026: 🗑 beside the row number, shown when the row is hovered. */
+  /** Owner, 30 Nov 2026: 🗑 at the end of the row's Title, shown when the row is hovered (not by the number, whose click opens the row's menu). */
   const rowDel = (row: ContentRow) => {
     const label = p.onRowDelete ? p.rowDeleteLabel?.(row) ?? null : null
     if (!label) return null
@@ -449,13 +449,14 @@ export function ContentGrid(p: ContentGridProps) {
         const r = row.rec
         if (isCustom(col)) return r.values[String(col)] ? <span className="fx-sheet-ellipsis">{r.values[String(col)]}</span> : null
         switch (col) {
-          case 'rowNo': return <>{row.n}{rowDel(row)}</>
+          case 'rowNo': return row.n
           case 'title': {
             const deep = (r.pillar_id ? 2 : 1) + row.depth
             return (
               <span className="fx-sheet-title" data-line={r.id}>
                 {Array.from({ length: deep }, (_, i) => <span key={i} className="fx-sheet-indent" aria-hidden="true" />)}
                 <span className="fx-sheet-ellipsis" title={r.title}>{r.title}</span>
+                {rowDel(row)}
               </span>
             )
           }
@@ -493,7 +494,7 @@ export function ContentGrid(p: ContentGridProps) {
       const isClip = row.kind === 'clip'
       if (isCustom(col)) return cl.custom.render(task, col)
       switch (col) {
-        case 'rowNo': return isClip ? row.n : <>{row.n}{rowDel(row)}</>
+        case 'rowNo': return row.n
         case 'media': return isClip ? null : p.media?.render(task) ?? null
         case 'title': {
           const deep = (isClip ? 3 : task.pillar_id ? 2 : 1) + (row.kind === 'piece' ? row.depth : 0)
@@ -506,6 +507,7 @@ export function ContentGrid(p: ContentGridProps) {
               )}
               <span className="fx-sheet-ellipsis" title={task.name}>{task.name}</span>
               {task.dropped_at && <span className="fx-sheet-sr">, {t('archive.archivedSr')}</span>}
+              {!isClip && rowDel(row)}
             </span>
           )
         }

@@ -903,6 +903,7 @@ module.exports = (EMAIL, psql, ok) => {
           await page.waitForTimeout(1500)
           await page.screenshot({ path: `${SHOT}/del-2-archived-undo.png` }).catch(() => {})
           ok(psql(`select (dropped_at is not null)::text from tasks where id='${a}'`) === 'true', 'Archive takes it off the board (kept, not deleted)')
+          await page.waitForSelector(`[data-task-card="${a}"]`, { state: 'detached', timeout: 30000 }).catch(() => {})
           ok(!(await page.$(`[data-task-card="${a}"]`)), 'the card is gone from the board')
           await page.click('[data-card-note-undo]'); await page.waitForTimeout(2500)
           ok(psql(`select (dropped_at is null)::text from tasks where id='${a}'`) === 'true', 'Undo brings it back')
