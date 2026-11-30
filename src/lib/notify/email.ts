@@ -54,16 +54,24 @@ export function appUrl(): string {
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string)
 
 /** One email's HTML: the items (sentence + link), in the member's language and direction. */
-export function emailHtml(locale: string, items: { html: string; url: string; snippet?: string }[], intro?: string): string {
+export function emailHtml(locale: string, items: { html: string; url: string; snippet?: string; avatar?: string }[], intro?: string): string {
   const { locale: l, t } = translatorFor(locale)
   const dir = l === 'ar' ? 'rtl' : 'ltr'
   const base = appUrl()
-  const rows = items.map(i => `
-    <tr><td style="padding:14px 0;border-bottom:1px solid #ECECF1">
+  // Each item leads with the person's picture and the Momentum badge (design/notification-avatars.html).
+  const rows = items.map(i => {
+    const text = `
       <div style="font-size:15px;line-height:1.5;color:#1F2430">${i.html}</div>
       ${i.snippet ? `<div style="font-size:13px;color:#6B7280;margin-top:4px">“${esc(i.snippet)}”</div>` : ''}
-      <a href="${base}${i.url}" style="display:inline-block;margin-top:8px;color:#2563EB;font-weight:600;font-size:13px;text-decoration:none">${t('email.open')}</a>
-    </td></tr>`).join('')
+      <a href="${base}${i.url}" style="display:inline-block;margin-top:8px;color:#2563EB;font-weight:600;font-size:13px;text-decoration:none">${t('email.open')}</a>`
+    const pic = i.avatar
+      ? `<td width="56" valign="top" style="width:56px;padding-${dir === 'rtl' ? 'left' : 'right'}:12px"><img src="${esc(i.avatar)}" width="48" height="48" alt="" style="display:block;width:48px;height:48px;border:0"></td>`
+      : ''
+    return `
+    <tr><td style="padding:14px 0;border-bottom:1px solid #ECECF1">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" dir="${dir}"><tr>${pic}<td valign="top">${text}</td></tr></table>
+    </td></tr>`
+  }).join('')
   return `<!doctype html><html lang="${l}" dir="${dir}"><body style="margin:0;background:#F3F3F7;font-family:Inter,Segoe UI,Arial,sans-serif">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px"><tr><td align="center">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:16px;padding:20px 24px;text-align:${dir === 'rtl' ? 'right' : 'left'}" dir="${dir}">

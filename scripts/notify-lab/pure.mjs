@@ -50,9 +50,8 @@ export async function runPure(bundle, root) {
     eq(sorted(h.resolveRecipients({ kind: 'due_soon', actorId: null, taskId: 't1', dueDate: '2026-11-09' }, ctx())), ['ad', 'cc'], 'due: assignee and stage holders')
   })
   check('settings', () => {
-    eq(h.effective(h.DEFAULT_SETTINGS, 'mention', 'push'), true, 'mentions push by default')
-    eq(h.effective(h.DEFAULT_SETTINGS, 'comment', 'push'), false, 'comments do not push by default')
-    eq(h.effective(h.DEFAULT_SETTINGS, 'comment', 'email'), false, 'email off by default')
+    for (const k of h.NOTIFICATION_KINDS) for (const ch of ['in_app', 'push', 'email']) eq(h.effective(h.DEFAULT_SETTINGS, k, ch), true, `${k} ${ch} on by default`)
+    eq(h.DEFAULT_EMAIL_MODE, 'instant', 'Instant email by default')
     const s = h.mergeSettings([{ kind: 'mention', in_app: false, push: true, email: true }])
     eq([h.effective(s, 'mention', 'in_app'), h.effective(s, 'mention', 'push'), h.effective(s, 'mention', 'email')], [false, false, false], 'off in the app is off everywhere')
     eq(h.resolveRecipients({ kind: 'comment', actorId: 'mm1', taskId: 't1', commentId: 'c' }, ctx({ settingsOf: id => (id === 'cc' ? h.mergeSettings([{ kind: 'comment', in_app: false, push: false, email: false }]) : h.DEFAULT_SETTINGS) })).includes('cc'), false, 'a kind off is not recorded')
@@ -145,6 +144,17 @@ export async function runPure(bundle, root) {
     const flat = (o, p = '') => Object.entries(o).flatMap(([k, v]) => (typeof v === 'object' ? flat(v, `${p}${k}.`) : [`${p}${k}`]))
     const read = l => JSON.parse(fs.readFileSync(path.join(root, 'messages', `${l}.json`), 'utf8')).notifications
     eq(flat(read('ar')).sort(), flat(read('en')).sort(), 'notifications.* in both languages')
+  })
+  // Alerts like Facebook (design/notification-avatars.html): the person's name leads, their picture is the image.
+  check('alert-words', () => {
+    eq(h.alertWords('Raneem commented on Report', 'Raneem', 1, 'First cut is up'), { title: 'Raneem', body: 'commented on Report: “First cut is up”' }, 'name leads; the comment follows')
+    eq(h.alertWords('Raneem and Omar commented on Report', 'Raneem', 2), { title: 'Raneem', body: 'Raneem and Omar commented on Report' }, 'a group keeps its whole sentence')
+    eq(h.alertWords('علّقت رنيم على التقرير', 'رنيم', 1), { title: 'رنيم', body: 'علّقت رنيم على التقرير' }, 'Arabic starts with the verb: kept whole')
+    eq(h.alertWords('Report is due tomorrow', undefined, 0), { title: 'Momentum', body: 'Report is due tomorrow' }, 'no person: Momentum')
+    const m = { id: '00000000-0000-0000-0000-000000000001', name: 'Raneem', avatar_url: null }
+    ok(h.avatarUrl('https://m.example', m).startsWith('https://m.example/api/avatar/00000000-0000-0000-0000-000000000001?v='), 'the picture address')
+    eq(h.avatarUrl('', m), undefined, 'no APP_URL: no picture')
+    ok(h.avatarVersion(m) !== h.avatarVersion({ ...m, avatar_url: 'https://x/p.png' }), 'a new photo, a new address')
   })
   // Email provider and sender, as on the Forefront website.
   check('email-provider', () => {

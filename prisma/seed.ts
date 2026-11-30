@@ -225,6 +225,22 @@ async function main() {
    * stay unassigned, and an unguarded backfill would hand it straight back to
    * the owner on the next container start.
    */
+  // Notifications on by default (Dec 2026): the app, the phone and email for every kind, with Instant
+  // email. Before, phone alerts were on only for mentions, assignments and due dates, email was off,
+  // and the email mode was Daily summary. A stored row only records what a member changed, so an
+  // email "off" or a non-urgent phone "off" in one is the old default, never a choice: they turn on.
+  // A phone "off" on an urgent kind was a choice (it was on by default) and stays. Daily summary was
+  // the default nobody picked, so it becomes Instant; a member who chose Off stays Off.
+  await once('notify-defaults-on-v1', 'turned notification email and phone alerts on by default', async () => {
+    const urgent = ['mention', 'assigned', 'due_soon', 'overdue']
+    const email = await prisma.notificationSetting.updateMany({ where: { in_app: true, email: false }, data: { email: true } })
+    const push = await prisma.notificationSetting.updateMany({ where: { in_app: true, push: false, kind: { notIn: urgent } }, data: { push: true } })
+    // Rows that now match the defaults record nothing; drop them.
+    await prisma.notificationSetting.deleteMany({ where: { in_app: true, push: true, email: true } })
+    const modes = await prisma.member.updateMany({ where: { email_mode: 'daily' }, data: { email_mode: 'instant' } })
+    return `${modes.count} members to Instant, ${email.count} email and ${push.count} phone settings on`
+  })
+
   // Roll back of 25 Nov 2026: the newer version called priority Medium "Normal". This version knows
   // Medium; the newer one reads Medium as Normal, so nothing is lost either way.
   await once('rollback-priority-medium-v1', 'named priority Normal back to Medium for this version', async () => {

@@ -42,7 +42,7 @@ model Member {
   /// Spec 012: Do not disturb, no toasts and no phone alerts.
   notify_dnd      Boolean   @default(false)
   /// Spec 012: 'instant' | 'daily' | 'off'.
-  email_mode      String    @default("daily")
+  email_mode      String    @default("instant")
   /// The stage-move celebration (animation and sound). Off unless the member turns it on.
   celebrations    Boolean   @default(false)
   /// Spec 012 (R7): last time the app was open and in use, for toasts and push.

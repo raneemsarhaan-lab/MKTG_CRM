@@ -1118,7 +1118,7 @@
       "instant": "Instant",
       "daily": "Daily summary",
       "off": "Off",
-      "instantHelp": "Only for what you haven’t seen in 10 minutes",
+      "instantHelp": "As soon as it happens",
       "dailyHelp": "One email at 08:30 with what’s unread",
       "offHelp": "No emails",
       "emailNotReady": "Email isn’t set up yet.",
