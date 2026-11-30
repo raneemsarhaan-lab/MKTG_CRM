@@ -629,9 +629,9 @@ model WorkspaceSettings {
   due_weekend_shift         String    @default("earlier")
   /// When the one-time due-date migration ran (null until it has).
   due_dates_migrated_at     DateTime? @db.Timestamptz(6)
-  /// Phone alerts' VAPID key pair, made by the app on first use so nobody has to set one up
-  /// (src/lib/notify/push.ts). VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY in the environment win.
-  /// Never change them once devices have subscribed: every device would have to turn alerts on again.
+  /// Phone alerts' signing key pair, made by the app on first use so there is nothing to set up
+  /// (src/lib/notify/push.ts). Never change or clear it once devices have turned alerts on:
+  /// every device would have to turn them on again.
   vapid_public_key          String?
   vapid_private_key         String?
 

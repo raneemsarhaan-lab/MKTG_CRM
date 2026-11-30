@@ -1106,7 +1106,7 @@
       "ios1": "Tap the Share button at the bottom of Safari.",
       "ios2": "Choose “Add to Home Screen”.",
       "ios3": "Open Momentum from the new icon, then turn alerts on here.",
-      "notReady": "Phone alerts aren’t set up yet."
+      "notReady": "Phone alerts aren’t available right now."
     },
     "settingsPage": {
       "title": "Notification settings",
@@ -1152,7 +1152,7 @@
       "test_push_sent": "Sent to {sent} of your {total, plural, one {# device} other {# devices}} with alerts on.",
       "test_push_no_device": "No device has alerts on yet. Turn them on under This device above.",
       "test_push_dnd": "Do not disturb is on, so no alert was sent.",
-      "test_push_not_set_up": "Phone alerts aren’t set up yet (admin: add the VAPID keys in CranL).",
+      "test_push_not_set_up": "Phone alerts aren’t available right now. Try again in a minute.",
       "test_push_failed": "The alert service refused it: “{detail}”",
       "test_push_thisDevice": "Alerts aren’t allowed on this device. Turn them on under This device above.",
       "test_email_sent": "Sent to {detail}. It can take a minute to arrive; check spam if it doesn’t.",
