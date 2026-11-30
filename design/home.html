@@ -49,7 +49,10 @@ body{margin:0;background:#E9E9EF;color:var(--text);font:14px/1.5 Inter,system-ui
 .st{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;padding:0 8px;font-size:12px;font-weight:600;color:var(--text);background:#fff}
 .st::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--d,#9A9DA1)}
 .due{font-size:12.5px;font-weight:700;white-space:nowrap;text-align:right}.due.r{color:var(--red)}.due.a{color:var(--amber)}.due.n{color:var(--muted);font-weight:500}
-.open{display:inline-flex;align-items:center;gap:4px;border-radius:999px;background:var(--soft);color:var(--purple);font:700 12.5px Inter,sans-serif;padding:4px 12px;border:0;white-space:nowrap}
+.open{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--soft);color:var(--purple);border:0;flex-shrink:0}
+.open svg{width:16px;height:16px}
+.loc{display:inline-flex;align-items:center;gap:5px;border-radius:999px;background:#F1F1F4;color:var(--text);font-size:12px;font-weight:600;padding:2px 10px 2px 8px;margin-top:4px;max-width:100%}
+.loc svg{width:13px;height:13px;flex-shrink:0;color:var(--muted)}.loc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .next{border:1px solid var(--line);background:#fff;border-radius:9px;padding:5px 10px;font:600 12.5px Inter,sans-serif;color:var(--ink);white-space:nowrap}
 .why{font-size:11.5px;color:var(--purple);font-weight:600}
 /* week */
@@ -98,13 +101,14 @@ body{margin:0;background:#E9E9EF;color:var(--text);font:14px/1.5 Inter,system-ui
 .cap{text-align:center;color:var(--muted);font-size:13px;margin-top:10px}
 @media(max-width:1000px){.app{grid-template-columns:minmax(0,1fr)}.side{display:none}.grid,.mgr{grid-template-columns:minmax(0,1fr)}.themes{grid-template-columns:minmax(0,1fr)}.week{grid-template-columns:repeat(4,minmax(0,1fr))}.notes{grid-template-columns:minmax(0,1fr);justify-items:center}}
 @media(max-width:560px){.main{padding:16px}.week{grid-template-columns:repeat(2,minmax(0,1fr))}.phone{width:100%;max-width:340px}}
-.ps .task{grid-template-columns:minmax(0,1fr) auto;row-gap:6px}.ps .task .open{grid-column:2;grid-row:2;justify-self:end}.ps .task .due{grid-column:2;grid-row:1}
+.ps .task{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}.ps .task .due{grid-column:1;grid-row:2;text-align:left}.ps .task .open{grid-column:2;grid-row:1/span 2;align-self:center}
+@media(max-width:560px){.task{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}.task .due{grid-column:1;grid-row:2;text-align:left}.task .open{grid-column:2;grid-row:1/span 2;align-self:center}}
 </style>
 </head>
 <body>
 <div class="intro">
   <h1>Home: what needs you today</h1>
-  <p>The first screen after signing in. Shown as the Marketing Manager sees it; editors and creators see the same layout with only their own work, and without the manager section. Tasks, themes and people are real ones from Momentum; dates are illustrative.</p>
+  <p>The first screen after signing in: the alerts bar, then what’s assigned to you and who mentioned you. Everyone sees the same layout with their own tasks. Tasks, places and people are real ones from Momentum; dates are illustrative.</p>
 </div>
 
 <div class="app">
@@ -145,41 +149,9 @@ body{margin:0;background:#E9E9EF;color:var(--text);font:14px/1.5 Inter,system-ui
           <h3>Mentions and replies <a href="#">All notifications</a></h3>
           <div id="mentions"></div>
         </section>
-        <section class="card">
-          <h3>Quick actions</h3>
-          <div class="qa" style="margin-top:10px">
-            <a href="#"><span>+</span>New task</a><a href="#"><span>▶</span>New video</a>
-            <a href="#"><span>⇪</span>Paste plan</a><a href="#"><span>✎</span>Content sheet</a>
-            <a href="#"><span>▤</span>Video sheet</a><a href="#"><span>▦</span>Board</a>
-          </div>
-        </section>
       </div>
     </div>
 
-    <section class="card">
-      <h3>This week <a href="#">Calendar on the board</a></h3>
-      <p class="sub">Yours and your stage’s, by due date.</p>
-      <div class="week" id="week"></div>
-    </section>
-
-    <section class="card">
-      <h3>Content on track? <a href="#">Content sheet</a></h3>
-      <p class="sub">Published this week against each theme’s plan, and where the videos are.</p>
-      <div class="themes">
-        <div class="th"><b>Strategy</b><div class="n">1 <small>of 2 this week</small></div><div class="bar"><i style="width:50%;background:var(--amber)"></i></div><div class="s">1 more due by Sunday · 9 pieces in the plan</div></div>
-        <div class="th"><b>Newsjacking</b><div class="n">1 <small>of 1 this week</small></div><div class="bar"><i style="width:100%;background:var(--green)"></i></div><div class="s">On track · 9 pieces in the plan</div></div>
-        <div class="th"><b>Videos</b><div class="n">12 <small>clips in progress</small></div>
-          <div class="stages"><i style="width:34%;background:#9A9DA1"></i><i style="width:17%;background:#8B5CF6"></i><i style="width:17%;background:#7C3AED"></i><i style="width:17%;background:#6D28D9"></i><i style="width:15%;background:#0EA5E9"></i></div>
-          <div class="s">4 to do · 2 ready to edit · 2 editing · 2 in review · 2 ready to publish</div></div>
-      </div>
-    </section>
-
-    <p class="sec">For managers</p>
-    <div class="mgr">
-      <section class="card"><h3>Team load this week</h3><p class="sub">Planned hours against capacity.</p><div id="load"></div></section>
-      <section class="card"><h3>Late in their stage <a href="#">Board</a></h3><p class="sub">Past the stage’s time limit.</p><div id="late"></div></section>
-      <section class="card"><h3>Hours not logged</h3><p class="sub">For yesterday, Sunday 29 Nov.</p><div class="who" id="hours"></div><button class="next" type="button" style="margin-top:12px">Remind them</button></section>
-    </div>
   </main>
 </div>
 
@@ -187,13 +159,12 @@ body{margin:0;background:#E9E9EF;color:var(--text);font:14px/1.5 Inter,system-ui
   <div>
     <h2>How it works</h2>
     <ul>
-      <li><b>Alerts bar:</b> shown at the top of Home only while alerts are off on this device. <b>Turn on</b> asks the browser’s Allow right away; <b>Not now</b> hides it for 14 days (it’s always in Notification settings → This device). Gone once alerts are on. On an iPhone outside the Home Screen app it shows the three “Add to Home Screen” steps instead, as Notification settings does.</li>
+      <li><b>Alerts bar:</b> shown at the top of Home only while alerts are off on this device. <b>Turn on</b> asks the browser’s Allow right away; <b>Not now</b> hides it for 14 days (it’s always in Notification settings → This device). Gone once alerts are on. On an iPhone outside the Home Screen app it shows the three “Add to Home Screen” steps instead.</li>
+      <li><b>The badges</b> by the greeting: overdue, due today, and waiting for your review, as an icon and a number (the words show on hover and to screen readers).</li>
+      <li><b>Assigned to you:</b> overdue first. Each row: the task title, where it lives as a pill (Content › theme › pillar, or Video › the video), when it’s due, and an open icon that opens the task.</li>
+      <li><b>Mentions and replies:</b> the latest unread mentions and replies; each opens the task at the comment. <b>All notifications</b> opens the full list.</li>
       <li><b>Nav:</b> Home becomes the first item and the page you land on; Working Hours stays as its own page.</li>
-      <li><b>The badges</b> by the greeting: overdue, due today, and waiting for your review, as an icon and a number (the words show on hover and to screen readers). Tapping one filters Assigned to you to those.</li>
-      <li><b>Assigned to you:</b> one list, overdue first: the task title, its type and stage, when it’s due, and <b>Open</b>, which opens the task.</li>
-      <li><b>Per role:</b> a Video Editor sees clips in Editing and Edit Review; a Content Creator sees writing and review; the manager section shows only to the Marketing Manager and admins.</li>
-      <li><b>Content on track:</b> from each theme’s posting plan (Strategy 2 a week, Newsjacking 1 a week) and what was published this week.</li>
-      <li><b>Empty days:</b> “Nothing needs you right now” with Quick actions, instead of empty cards.</li>
+      <li><b>Nothing assigned:</b> “Nothing assigned to you right now”, in place of the list.</li>
     </ul>
   </div>
   <div>
@@ -212,14 +183,16 @@ body{margin:0;background:#E9E9EF;color:var(--text);font:14px/1.5 Inter,system-ui
   const stage = { 'Writing': '#3B82F6', 'Content Review': '#2563EB', 'Ready to Edit': '#8B5CF6', 'Editing': '#7C3AED', 'Edit Review': '#6D28D9', 'Ready to Publish': '#0EA5E9', 'To Do': '#9A9DA1' }
   const type = { Post: '#1D4ED8', Reel: '#C2185B', Article: '#047857' }
   const needs = [
-    { n: 'AI Pillar SM Campaign – Post 2', t: 'Post', th: 'Strategy', s: 'Writing', why: 'Assigned to you', due: '3 days late', c: 'r', next: 'Move to Content Review' },
-    { n: 'Can Your Team See the Strategy?', t: 'Reel', th: 'Strategy', s: 'Editing', why: 'Assigned to you', due: '1 day late', c: 'r', next: 'Move to Edit Review' },
-    { n: 'Tie Rewards to What Matters Most', t: 'Reel', th: 'Strategy', s: 'Edit Review', why: 'Your review', due: 'Today', c: 'a', next: 'Approve' },
-    { n: 'Clear Roles Make Strategy Work', t: 'Reel', th: 'Strategy', s: 'Edit Review', why: 'Your review', due: 'Today', c: 'a', next: 'Approve' },
-    { n: 'Connecting Every Team to the Strategy', t: 'Reel', th: 'Strategy', s: 'Ready to Publish', why: 'Your stage', due: 'Today', c: 'a', next: 'Mark published' },
-    { n: 'A CEO Guide to a Missed Opportunity', t: 'Article', th: 'Strategy', s: 'Content Review', why: 'Your review', due: 'Thu 3 Dec', c: 'n', next: 'Approve' },
+    { n: 'AI Pillar SM Campaign – Post 2', loc: 'Content › Strategy › AI', t: 'Post', th: 'Strategy', s: 'Writing', why: 'Assigned to you', due: '3 days late', c: 'r', next: 'Move to Content Review' },
+    { n: 'Can Your Team See the Strategy?', loc: 'Video › Strategy Execution and Leadership', t: 'Reel', th: 'Strategy', s: 'Editing', why: 'Assigned to you', due: '1 day late', c: 'r', next: 'Move to Edit Review' },
+    { n: 'Tie Rewards to What Matters Most', loc: 'Video › Strategy Execution and Leadership', t: 'Reel', th: 'Strategy', s: 'Edit Review', why: 'Your review', due: 'Today', c: 'a', next: 'Approve' },
+    { n: 'Clear Roles Make Strategy Work', loc: 'Video › Strategy Execution and Leadership', t: 'Reel', th: 'Strategy', s: 'Edit Review', why: 'Your review', due: 'Today', c: 'a', next: 'Approve' },
+    { n: 'Connecting Every Team to the Strategy', loc: 'Video › Strategy Execution and Leadership', t: 'Reel', th: 'Strategy', s: 'Ready to Publish', why: 'Your stage', due: 'Today', c: 'a', next: 'Mark published' },
+    { n: 'A CEO Guide to a Missed Opportunity', loc: 'Content › Strategy › Decision Making', t: 'Article', th: 'Strategy', s: 'Content Review', why: 'Your review', due: 'Thu 3 Dec', c: 'n', next: 'Approve' },
   ]
-  const row = x => `<div class="task"><div><div class="nm">${x.n}</div><div class="meta"><span class="pill" style="background:${type[x.t]}">${x.t}</span><span class="st" style="--d:${stage[x.s]}">${x.s}</span></div></div><div class="due ${x.c}">${x.due}</div><button class="open" type="button">Open ↗</button></div>`
+  const folder = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>'
+  const arrow = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>'
+  const row = x => `<div class="task"><div><div class="nm">${x.n}</div><span class="loc" title="Where it is">${folder}<span>${x.loc}</span></span></div><div class="due ${x.c}">${x.due}</div><button class="open" type="button" aria-label="Open ${x.n}" title="Open">${arrow}</button></div>`
   document.getElementById('needs').innerHTML = needs.map(x => row(x)).join('')
   document.getElementById('needs-phone').innerHTML = needs.slice(0, 3).map(x => row(x)).join('')
   const av = (ini, c) => `<div class="av" style="background:${c}">${ini}</div>`
@@ -228,16 +201,6 @@ body{margin:0;background:#E9E9EF;color:var(--text);font:14px/1.5 Inter,system-ui
     ['CC', '#7C3AED', '<b>Content Creator</b> replied to your comment on <b>A CEO Guide to a Missed Opportunity</b>', '“Updated the intro as you asked.”', '1h'],
     ['GD', '#4A4F5C', '<b>Graphic Designer</b> mentioned you in <b>Connecting Every Team to the Strategy</b>', '“Final cover attached.”', '3h'],
   ].map(([i, c, t, q, tm]) => `<div class="men">${av(i, c)}<div><div class="tx">${t}</div><div class="q">${q}</div><div class="tm">${tm} ago</div></div></div>`).join('')
-  const days = [['Mon 30', true, [['Tie Rewards to What Matters Most', 'Edit Review'], ['Clear Roles Make Strategy Work', 'Edit Review'], ['Connecting Every Team…', 'Ready to Publish']]],
-    ['Tue 1', false, [['Political Dynamics: Two Ways…', 'Ready to Edit']]], ['Wed 2', false, [['Execution Under Pressure…', 'To Do'], ['Interview clip 10', 'To Do']]],
-    ['Thu 3', false, [['A CEO Guide to a Missed Opportunity', 'Content Review']]], ['Fri 4', false, []], ['Sat 5', false, []], ['Sun 6', false, [['Strategy post #2 to publish', 'Ready to Publish']]]]
-  document.getElementById('week').innerHTML = days.map(([d, today, its]) => `<div class="day${today ? ' today' : ''}"><div class="d"><span>${d}${today ? ' · today' : ''}</span><span>${its.length || ''}</span></div>${its.slice(0, 3).map(([n, s]) => `<div class="it" style="--c:${stage[s]}">${n}</div>`).join('') || '<div class="more">Nothing due</div>'}</div>`).join('')
-  document.getElementById('load').innerHTML = [['Video Editor', 46, 40], ['Graphic Designer', 38, 40], ['Content Creator', 31, 40], ['Raneem', 24, 40], ['Digital Marketing', 12, 40]]
-    .map(([n, h, cap]) => `<div class="load"><span>${n}</span><span class="b"><i style="width:${Math.min(100, h / cap * 100)}%;background:${h > cap ? 'var(--red)' : h > cap * .85 ? 'var(--amber)' : 'var(--green)'}"></i></span><span class="v" style="color:${h > cap ? 'var(--red)' : 'inherit'}">${h}/${cap}h</span></div>`).join('')
-  document.getElementById('late').innerHTML = [['Can Your Team See the Strategy?', 'Editing', '+3 days'], ['AI Pillar SM Campaign – Post 2', 'Writing', '+5 days'], ['Political Dynamics: Two Ways…', 'Ready to Edit', '+1 day']]
-    .map(([n, s, k]) => `<div class="late"><span>${n}<br><span class="st" style="--d:${stage[s]};margin-top:3px">${s}</span></span><span class="k">${k}</span></div>`).join('')
-  document.getElementById('hours').innerHTML = [['CC', '#7C3AED', 'Content Creator'], ['DM', '#3FA34D', 'Digital Marketing Specialist'], ['IS', '#B4863F', 'Islam']]
-    .map(([i, c, n]) => `<span class="tag">${av(i, c)}${n}</span>`).join('')
 }
 </script>
 </body>
