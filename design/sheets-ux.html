@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sheets UX Refresh</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#F7F7F5;--card:#fff;--ink:#14131A;--text:#1F2430;--muted:#5B6070;--faint:#8A8F98;--line:#E2E3E3;--grid:#ECECEF;--navy:#14133C;--lime:#C8F24E;--purple:#7C3AED;--soft:#F1ECFE;--red:#C81E3A;--redbg:#FDECEF;--amber:#B45309;--amberbg:#FFF4E0;--green:#18794E;--greenbg:#E9F7EF;--blue:#1D4ED8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#E9E9EF;color:var(--text);font:14px/1.5 Inter,system-ui,sans-serif}
+.wrap{max-width:1300px;margin:0 auto;padding:24px 16px 60px}
+h1{font:800 26px Montserrat,sans-serif;color:var(--ink);margin:0 0 6px}
+h2{font:800 19px Montserrat,sans-serif;color:var(--ink);margin:38px 0 6px}
+.lead{color:var(--muted);max-width:900px;margin:0}
+.fixes{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:18px 0 6px}
+.fix{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.fix b{display:block;color:var(--ink);font-size:14.5px;margin-bottom:2px}
+.fix span{color:var(--muted);font-size:13px}
+.fix i{font-style:normal;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--soft);color:var(--purple);font-weight:800;font-size:12px;margin-right:6px}
+.cap{color:var(--muted);font-size:13px;margin:4px 0 10px}
+.tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border-radius:6px;padding:2px 8px;margin-right:6px}
+.tag.before{background:#F1F1F4;color:var(--muted)}.tag.after{background:var(--lime);color:var(--navy)}
+
+/* ---------- desktop frame ---------- */
+.app{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 20px 50px rgba(20,19,60,.12)}
+.hdr{display:flex;align-items:center;gap:14px;padding:12px 20px 8px;flex-wrap:wrap}
+.crumb{color:var(--muted);font-size:14px}.crumb b{font:800 22px Montserrat,sans-serif;color:var(--ink);margin-left:6px}
+.linked{display:inline-flex;gap:4px;align-items:center;background:var(--soft);color:var(--purple);font-weight:700;font-size:12px;border-radius:999px;padding:2px 9px}
+.saved{color:var(--muted);font-size:12.5px;display:inline-flex;align-items:center;gap:6px}.saved::before{content:"";width:7px;height:7px;border-radius:50%;background:#22A35A}
+.menus{display:flex;gap:2px;margin-left:6px}.menus span{padding:4px 9px;border-radius:8px;font-size:14px;color:var(--text)}
+.sp{flex:1}
+.btn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:10px;border:1px solid var(--line);background:#fff;font:600 13px Inter,sans-serif;color:var(--ink);white-space:nowrap}
+.btn.lime{background:var(--lime);border-color:var(--lime);color:var(--navy)}
+.btn.pur{background:var(--purple);border-color:var(--purple);color:#fff}
+.btn svg{width:15px;height:15px}
+.tools{display:flex;align-items:center;gap:6px;margin:0 20px 8px;padding:6px 10px;background:#F4F4F6;border-radius:14px;color:#6B6F7A;font-size:13px;flex-wrap:wrap}
+.tools .g{display:flex;gap:2px;padding:0 6px;border-right:1px solid #DDDDE2}.tools .g:last-child{border:0}
+.tools .t{width:28px;height:28px;display:grid;place-items:center;border-radius:7px}
+.tools .t.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.fx{display:flex;align-items:center;border-top:1px solid var(--line);border-bottom:1px solid var(--line);height:34px;font-size:13px}
+.fx .ref{width:110px;border-right:1px solid var(--line);padding:0 12px;color:var(--muted);height:100%;display:flex;align-items:center}
+.fx .f{padding:0 12px;color:var(--faint);font-style:italic}
+.fx .v{padding:0 12px;color:var(--ink)}
+.bar{display:flex;align-items:center;gap:8px;padding:8px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.stat{font-size:13px;color:var(--muted)}.stat b{color:var(--ink)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:#fff}
+.seg span{padding:3px 12px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--text)}
+.seg span.on{background:var(--soft);color:var(--purple)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:12.5px;font-weight:600;color:var(--text);white-space:nowrap}
+.chip.on{background:var(--soft);border-color:#DDD0FB;color:var(--purple)}
+.chip .n{background:#fff;border-radius:999px;padding:0 6px;font-size:11px;color:var(--purple)}
+
+/* the grid */
+.gridbox{overflow:auto}
+table.sh{border-collapse:separate;border-spacing:0;width:100%;min-width:980px;font-size:13px}
+.sh th,.sh td{border-bottom:1px solid var(--grid);border-right:1px solid var(--grid);padding:0 10px;height:34px;white-space:nowrap;text-align:left;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.sh thead th{height:40px;background:#FAFAFB;color:var(--muted);font-size:12px;font-weight:700;position:sticky;top:0;line-height:1.2;white-space:normal;vertical-align:middle}
+.sh thead th small{display:block;font-weight:500;color:var(--faint);font-size:11px}
+.sh .rn{width:44px;text-align:center;color:var(--faint);background:#FAFAFB;font-size:11.5px;padding:0}
+.sh td.title{font-weight:600;color:var(--ink);position:sticky;left:44px;background:#fff;box-shadow:1px 0 0 var(--grid)}
+.sh th.title{position:sticky;left:44px;z-index:2}
+.sh tr.grp td{background:#FBFBF4;font-weight:700;color:var(--ink);height:38px}
+.sh tr.grp td .cnt{color:var(--muted);font-weight:500;margin-left:6px}
+.sh tr.grp td .prog{display:inline-block;vertical-align:middle;width:90px;height:6px;border-radius:99px;background:#ECECEF;margin-left:12px;overflow:hidden}
+.sh tr.grp td .prog i{display:block;height:100%;background:var(--green)}
+.sh tr.sub td{background:#FCFCFD;color:var(--muted);font-weight:600;font-size:12.5px}
+.sh tr:hover td{background:#FAF8FF}
+.sh tr.sel td{background:#F6F2FF}
+.sh td.empty{color:transparent}
+.sh tr:hover td.empty,.sh tr.sel td.empty{color:var(--faint)}
+.sh td.cur{box-shadow:inset 0 0 0 2px var(--purple)}
+.sh a{color:var(--blue);text-decoration:none}
+.sh .add td{color:var(--muted);font-weight:600}
+.pill{display:inline-block;border-radius:6px;padding:1px 8px;font-size:11.5px;font-weight:700;color:#fff;line-height:18px}
+.p-post{background:#1D4ED8}.p-art{background:#0F766E}.p-rep{background:#B45309}.p-reel{background:#BE185D}.p-fw{background:#6D28D9}
+.ow{display:inline-flex;align-items:center;gap:7px}
+.av{width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;font-size:9.5px;font-weight:800;color:#fff;background:#4B5563;flex-shrink:0}
+.av.cc{background:#7C3AED}.av.ve{background:#E0533D}.av.r{background:#E0533D}
+.av.none{background:#fff;border:1.5px dashed #C9CAD1}
+.ok{display:inline-flex;align-items:center;gap:5px;color:var(--green);font-weight:600}
+.miss{display:inline-block;background:var(--amberbg);color:var(--amber);font-weight:700;font-size:11.5px;border-radius:6px;padding:0 7px}
+.st{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600;background:#F3F3F6;color:var(--text)}
+.st::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--d,#9A9DA1)}
+.late{color:var(--red);font-weight:700}
+.tabs{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line);padding:0 12px;height:44px;background:#FAFAFB}
+.tabs .tb{padding:0 14px;height:100%;display:flex;align-items:center;gap:6px;font-weight:600;border-top:2px solid var(--purple);background:#fff}
+.tabs .st2{margin-left:auto;color:var(--muted);font-size:12.5px}
+
+/* before, compressed as a picture of the stack */
+.stack{display:grid;gap:4px}
+.stack .row{background:#fff;border:1px dashed #CFCFD8;border-radius:10px;padding:8px 12px;font-size:12.5px;color:var(--muted);display:flex;justify-content:space-between}
+.stack .row b{color:var(--ink)}
+.stack .row.data{background:#F6F2FF;border-style:solid;border-color:#DDD0FB}
+
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:900px){.two{grid-template-columns:1fr}}
+
+/* ---------- phone frames ---------- */
+.phones{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+.phone{width:340px;max-width:100%;background:#fff;border:10px solid #1B1A22;border-radius:42px;overflow:hidden;box-shadow:0 20px 50px rgba(20,19,60,.18);display:flex;flex-direction:column;height:700px}
+.phone .top{padding:14px 16px 6px}
+.phone .top .crumb b{font-size:20px}
+.phone .row1{display:flex;align-items:center;gap:8px;margin-top:6px}
+.phone .ic{width:38px;height:38px;border-radius:11px;border:1px solid var(--line);display:grid;place-items:center;color:var(--muted);background:#fff}
+.phone .ic svg{width:17px;height:17px}
+.phone .chips{display:flex;gap:6px;overflow-x:auto;padding:4px 16px 10px;scrollbar-width:none}
+.phone .body{flex:1;overflow:hidden;background:var(--bg);padding:6px 12px}
+.phone .grp{display:flex;align-items:center;gap:8px;font-weight:800;color:var(--ink);font-size:14px;margin:8px 4px 6px}
+.phone .grp small{font-weight:500;color:var(--muted)}
+.pc{background:#fff;border:1px solid var(--line);border-radius:14px;padding:11px 12px;margin-bottom:8px;display:grid;gap:6px}
+.pc .t{font-weight:700;color:var(--ink);font-size:14px;line-height:1.3}
+.pc .m{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--muted)}
+.pc .ft{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)}
+.pc .lk{display:flex;gap:6px}
+.pc .lk span{display:inline-flex;align-items:center;gap:4px;border-radius:999px;background:#F1F1F4;padding:1px 8px;font-size:11.5px;font-weight:600;color:var(--text)}
+.pc .lk span.okk{background:var(--greenbg);color:var(--green)}
+.pc .lk span.mm{background:var(--amberbg);color:var(--amber)}
+.fab{position:relative}
+.phone .add{margin:4px 4px 10px;color:var(--purple);font-weight:700;font-size:13px}
+.phone .tbar{display:flex;justify-content:space-around;border-top:1px solid var(--line);height:56px;align-items:center;color:#6B6F7A;background:#fff}
+.phone .tbar i{width:40px;height:32px;border-radius:10px;display:grid;place-items:center;font-style:normal}
+.phone .tbar i.on{background:#F4FBD6;color:var(--ink)}
+.phone .tbar svg{width:20px;height:20px}
+.sheetv{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:#fff;margin-left:auto}
+.sheetv span{padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;display:inline-flex;gap:4px;align-items:center}
+.sheetv span.on{background:var(--soft);color:var(--purple)}
+.sheetv svg{width:13px;height:13px}
+.drawer{background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -8px 30px rgba(28,24,54,.18);padding:10px 16px 16px;display:grid;gap:10px}
+.drawer .hd{width:38px;height:4px;border-radius:99px;background:#E4E1F2;margin:0 auto}
+.drawer .f{display:grid;grid-template-columns:96px 1fr;gap:8px;align-items:center;font-size:13px;border-bottom:1px solid var(--grid);padding-bottom:8px}
+.drawer .f > span:first-child{color:var(--muted)}
+.dim{position:relative}
+.dim::after{content:"";position:absolute;inset:0;background:rgba(28,24,54,.34)}
+
+/* sheets home */
+.home{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:20px 22px;box-shadow:0 20px 50px rgba(20,19,60,.12)}
+.home .hh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.home h3{font:800 24px Montserrat,sans-serif;color:var(--ink);margin:0;flex:1}
+.search{display:flex;align-items:center;gap:8px;height:36px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:0 12px;color:var(--faint);width:260px;font-size:13px}
+.lbl{font-size:11.5px;font-weight:800;letter-spacing:.07em;color:var(--muted);margin:18px 0 8px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.fc{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center}
+.fc .ico{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;font-size:18px}
+.fc b{color:var(--ink);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fc small{color:var(--muted);font-size:12.5px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fc .counts{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.fc .counts span{font-size:11.5px;font-weight:600;border-radius:999px;padding:0 8px;background:#F1F1F4;color:var(--text)}
+.fc .counts span.r{background:var(--redbg);color:var(--red)}
+.fc .counts span.g{background:var(--greenbg);color:var(--green)}
+.fc .dots{color:var(--faint);align-self:start}
+.notes{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-top:14px}
+.notes ul{margin:6px 0 0;padding-left:18px;color:var(--text)}
+.notes li{margin:4px 0}
+.notes b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Sheets: a cleaner, faster sheet</h1>
+  <p class="lead">I reviewed the Content and Video sheets and the Sheets home on desktop and phone. The grid works well. The problem is everything around it. On a laptop, data starts 250px down the screen, under six stacked rows of controls. Empty cells shout "+ link". Column names are cut off. On a phone you see one and a half columns. Here's the plan, most important first. Nothing about how editing works changes.</p>
+
+  <div class="fixes">
+    <div class="fix"><b><i>1</i>Data starts higher</b><span>Six rows of controls become three. The sheet's buttons join the title row. Filters and counts share one slim bar. About 5 more rows of data on a laptop.</span></div>
+    <div class="fix"><b><i>2</i>Quiet empty cells</b><span>"+ link" only shows on the row you point at or select. Done and missing links stay visible, so problems stand out.</span></div>
+    <div class="fix"><b><i>3</i>Full column names</b><span>Headers wrap to two lines instead of "Working …", "Task L…". The Title column stays pinned when you scroll right.</span></div>
+    <div class="fix"><b><i>4</i>One style for filters</b><span>Mine, Archived and Late become chips that show their count. Only one bright button per sheet: Paste plan (Content) and New clip (Video).</span></div>
+    <div class="fix"><b><i>5</i>Phone: cards, not a grid</b><span>On phones each row becomes a card with the title, type, owner, stage and links. Tap a card to edit its fields in a drawer. You can still switch to Grid.</span></div>
+    <div class="fix"><b><i>6</i>Sheets home you can scan</b><span>Search, and each folder shows its counts (pieces, late, published) on one line.</span></div>
+  </div>
+
+  <!-- ===================== DESKTOP ===================== -->
+  <h2>Desktop: Content sheet</h2>
+  <div class="two">
+    <div>
+      <p class="cap"><span class="tag before">Before</span>Six stacked rows before the first piece.</p>
+      <div class="stack">
+        <div class="row"><b>Title row</b> Sheets › Content · Linked · Saved · Fields · Comments</div>
+        <div class="row"><b>Menus</b> File Edit View Insert Format Data Help</div>
+        <div class="row"><b>Toolbar</b> 30 controls</div>
+        <div class="row"><b>Formula bar</b> always open, usually empty</div>
+        <div class="row"><b>Action buttons</b> Columns · + Column · Mine · Show archived · + Theme · Paste plan</div>
+        <div class="row"><b>Summary</b> Content plan · 18 pieces · 9 published (2 no link) · 3 in design · 1 archived</div>
+        <div class="row data"><b>First row of data</b> at 265px</div>
+      </div>
+    </div>
+    <div>
+      <p class="cap"><span class="tag after">After</span>Three rows. Nothing is removed, only regrouped.</p>
+      <div class="stack">
+        <div class="row"><b>Title row</b> Sheets › Content · Linked · Saved · <em>File Edit View…</em> · Paste plan · ⋯</div>
+        <div class="row"><b>Toolbar</b> same controls, with the cell address on its left</div>
+        <div class="row"><b>Filter bar</b> 18 pieces · chips: Mine · Late 2 · Missing link 2 · Archived 1 · Columns · Fields · Comments</div>
+        <div class="row data"><b>First row of data</b> at 150px</div>
+      </div>
+      <p class="cap" style="margin-top:10px">The formula bar opens when you double-click a long cell, and View › Formula bar keeps it open. "+ Column" and "+ Theme" move into the ⋯ menu and the column header menu.</p>
+    </div>
+  </div>
+
+  <p class="cap" style="margin-top:18px"><span class="tag after">After</span>The Content sheet at 1440px wide.</p>
+  <div class="app">
+    <div class="hdr">
+      <span class="crumb">Sheets › <b>Content</b></span>
+      <span class="linked">🔗 Linked</span>
+      <span class="saved">Saved</span>
+      <div class="menus"><span>File</span><span>Edit</span><span>View</span><span>Insert</span><span>Format</span><span>Data</span><span>Help</span></div>
+      <span class="sp"></span>
+      <span class="btn lime">Paste plan</span>
+      <span class="btn" aria-label="More">⋯</span>
+    </div>
+    <div class="tools">
+      <span style="font-weight:700;color:var(--ink);padding:0 8px;border-right:1px solid #DDDDE2">B3</span>
+      <div class="g"><span class="t">⌕</span><span class="t">↶</span><span class="t">↷</span><span class="t">🖌</span></div>
+      <div class="g"><span class="t">EGP</span><span class="t">%</span><span class="t">.0</span><span class="t">123</span></div>
+      <div class="g"><span class="t" style="width:90px">Inter ▾</span><span class="t">–</span><span class="t on">10</span><span class="t">+</span></div>
+      <div class="g"><span class="t"><b>B</b></span><span class="t"><i>I</i></span><span class="t"><s>S</s></span><span class="t">A</span></div>
+      <div class="g"><span class="t">◧</span><span class="t">▦</span><span class="t">⊞</span></div>
+      <div class="g"><span class="t">≡</span><span class="t">⤓</span><span class="t">↵</span></div>
+      <div class="g"><span class="t">💬</span><span class="t">⏷</span></div>
+    </div>
+    <div class="bar">
+      <span class="stat"><b>18 pieces</b> · 9 published · 3 in design</span>
+      <span class="sp"></span>
+      <span class="chip on">Mine</span>
+      <span class="chip">Late <span class="n" style="color:var(--red)">2</span></span>
+      <span class="chip">Missing link <span class="n" style="color:var(--amber)">2</span></span>
+      <span class="chip">Archived <span class="n">1</span></span>
+      <span style="width:1px;height:22px;background:var(--line)"></span>
+      <span class="btn">Columns</span>
+      <span class="btn">Fields</span>
+      <span class="btn">Comments</span>
+    </div>
+    <div class="gridbox">
+      <table class="sh">
+        <thead><tr>
+          <th class="rn"></th><th class="title" style="min-width:250px">Title</th><th>Assignee</th><th>Type</th>
+          <th>Working<small>link</small></th><th>Design<small>link</small></th><th>Task<small>on the board</small></th><th>LinkedIn<small>link</small></th><th>Published<small>link</small></th><th>Date</th>
+        </tr></thead>
+        <tbody>
+          <tr class="grp"><td class="rn">1</td><td colspan="9">▾ Strategy<span class="cnt">9 pieces</span><span class="prog"><i style="width:22%"></i></span><span class="cnt">2 published</span></td></tr>
+          <tr class="sub"><td class="rn">2</td><td colspan="9">&nbsp;&nbsp;AI · 6</td></tr>
+          <tr><td class="rn">3</td><td class="title">AI Pillar SM Campaign – Post 1</td><td><span class="ow"><span class="av">GD</span>Graphic Designer</span></td><td><span class="pill p-post">Post</span></td><td class="empty">+ link</td><td class="empty">+ link</td><td><a>Open task ↗</a></td><td class="empty">+ link</td><td><span class="miss">Missing link</span></td><td>Published</td></tr>
+          <tr class="sel"><td class="rn">4</td><td class="title">AI Pillar SM Campaign – Post 2</td><td class="cur"><span class="ow"><span class="av">GD</span>Graphic Designer</span></td><td><span class="pill p-post">Post</span></td><td class="empty">+ link</td><td class="empty">+ link</td><td><a>Open task ↗</a></td><td class="empty">+ link</td><td class="empty">+ link</td><td></td></tr>
+          <tr><td class="rn">5</td><td class="title">AI Pillar SM Campaign – Post 3</td><td><span class="ow"><span class="av">GD</span>Graphic Designer</span></td><td><span class="pill p-post">Post</span></td><td class="empty">+ link</td><td class="empty">+ link</td><td><a>Open task ↗</a></td><td class="empty">+ link</td><td class="empty">+ link</td><td></td></tr>
+          <tr><td class="rn">6</td><td class="title">AI Pillar Article</td><td><span class="ow"><span class="av cc">CC</span>Content Creator</span></td><td><span class="pill p-art">Article</span></td><td class="empty">+ link</td><td class="empty">+ link</td><td><a>Open task ↗</a></td><td class="empty">+ link</td><td><span class="ok">✓ <a>forefront.consulting</a></span></td><td>Published</td></tr>
+          <tr><td class="rn">7</td><td class="title">AI Pillar Canvas</td><td><span class="ow"><span class="av none"></span><span style="color:var(--faint)">Unassigned</span></span></td><td><span class="pill p-fw">Framework</span></td><td class="empty">+ link</td><td class="empty">+ link</td><td><a>Open task ↗</a></td><td class="empty">+ link</td><td><span class="ok">✓ <a>forefront.consulting</a></span></td><td>Published</td></tr>
+          <tr class="sub"><td class="rn">8</td><td colspan="9">&nbsp;&nbsp;Decision Making · 2</td></tr>
+          <tr><td class="rn">9</td><td class="title">A CEO Guide to a Missed Opportunity</td><td><span class="ow"><span class="av none"></span><span style="color:var(--faint)">Unassigned</span></span></td><td><span class="pill p-art">Article</span></td><td class="empty">+ link</td><td class="empty">+ link</td><td><a>Open task ↗</a></td><td class="empty">+ link</td><td class="empty">+ link</td><td class="late">Due 24 Nov</td></tr>
+          <tr class="add"><td class="rn"></td><td colspan="9">+ Piece</td></tr>
+          <tr class="grp"><td class="rn">10</td><td colspan="9">▾ Newsjacking<span class="cnt">9 pieces</span><span class="prog"><i style="width:78%"></i></span><span class="cnt">7 published</span></td></tr>
+          <tr><td class="rn">11</td><td class="title">Suez Canal Report</td><td><span class="ow"><span class="av">GD</span>Graphic Designer</span></td><td><span class="pill p-rep">Report</span></td><td class="empty">+ link</td><td><a>claude.ai</a></td><td><a>Open task ↗</a></td><td class="empty">+ link</td><td class="empty">+ link</td><td></td></tr>
+          <tr><td class="rn">12</td><td class="title">Egypt, Saudi, Iran War Report</td><td><span class="ow"><span class="av">GD</span>Graphic Designer</span></td><td><span class="pill p-rep">Report</span></td><td class="empty">+ link</td><td><a>claude.ai</a></td><td><a>Open task ↗</a></td><td class="empty">+ link</td><td><span class="ok">✓ <a>forefront.consulting</a></span></td><td>Published</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="tabs"><span style="color:var(--muted)">＋</span><span style="color:var(--muted)">≡</span><span class="tb">Content library 🔗 ▾</span><span class="st2">Ready · 100%</span></div>
+  </div>
+  <div class="notes">
+    <b>What you see changed</b>
+    <ul>
+      <li>Row 4 is selected: its empty cells show "+ link" so you can add one. Other rows stay clean.</li>
+      <li>Headers say what's inside: "Working · link", "Task · on the board". No more "Task L…".</li>
+      <li>Group rows show progress (2 of 9 published) with a thin bar, as on Video.</li>
+      <li>"Open task ↗" has an arrow so it reads as a jump to the board, not a web link.</li>
+      <li>Late due dates are red, so they're easy to spot.</li>
+    </ul>
+  </div>
+
+  <h2>Desktop: Video sheet, the same rules</h2>
+  <div class="notes" style="margin-top:6px">
+    <ul>
+      <li><b>Same three rows on top.</b> Board/Sheet and + Video move into the title row, with New clip as the one purple button.</li>
+      <li><b>No A, B, C letters above the headers.</b> Content doesn't show them, and on a linked sheet the header names already say what each column is. The letters still show in the cell address (B3).</li>
+      <li><b>"In stage" is quieter.</b> Only clips stuck 14+ days get red text. Today every late cell has a full red fill, and the column looks like an error.</li>
+      <li><b>Row heights fix.</b> The first clip row was drawn extra tall. All rows go back to one height, unless you resize one yourself.</li>
+    </ul>
+  </div>
+
+  <!-- ===================== PHONE ===================== -->
+  <h2>Phone: cards with a Grid switch</h2>
+  <p class="cap">Today a phone shows the title and half the next column. After, each piece is a card you can read in one look. Grid is one tap away for spreadsheet work.</p>
+  <div class="phones">
+    <div class="phone">
+      <div class="top">
+        <span class="crumb">Sheets › <b>Content</b></span>
+        <div class="row1">
+          <span class="saved">Saved</span>
+          <span class="sheetv"><span class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/></svg>Cards</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>Grid</span></span>
+          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+        </div>
+      </div>
+      <div class="chips"><span class="chip on">Mine</span><span class="chip">Late <span class="n" style="color:var(--red)">2</span></span><span class="chip">Missing link <span class="n" style="color:var(--amber)">2</span></span><span class="chip">Archived</span></div>
+      <div class="body">
+        <div class="grp">▾ Strategy <small>9 · 2 published</small></div>
+        <div class="pc">
+          <div class="t">AI Pillar SM Campaign – Post 1</div>
+          <div class="m"><span class="pill p-post">Post</span><span class="ow"><span class="av">GD</span>Graphic Designer</span></div>
+          <div class="ft"><span class="lk"><span class="mm">Published · missing link</span></span><span style="color:var(--purple);font-weight:700">Task ↗</span></div>
+        </div>
+        <div class="pc">
+          <div class="t">AI Pillar Article</div>
+          <div class="m"><span class="pill p-art">Article</span><span class="ow"><span class="av cc">CC</span>Content Creator</span></div>
+          <div class="ft"><span class="lk"><span class="okk">✓ Published</span></span><span style="color:var(--purple);font-weight:700">Task ↗</span></div>
+        </div>
+        <div class="pc">
+          <div class="t">A CEO Guide to a Missed Opportunity</div>
+          <div class="m"><span class="pill p-art">Article</span><span class="ow"><span class="av none"></span>Unassigned</span><span class="late">Due 24 Nov</span></div>
+          <div class="ft"><span class="lk"><span>2 links to add</span></span><span style="color:var(--purple);font-weight:700">Task ↗</span></div>
+        </div>
+        <div class="add">+ Piece</div>
+      </div>
+      <div class="tbar"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11 12 4l9 7v9H3z"/></svg></i><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></i><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><rect x="14" y="14" width="6" height="6"/></svg></i><i class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg></i><i>⋯</i></div>
+    </div>
+
+    <div class="phone">
+      <div class="top dim">
+        <span class="crumb">Sheets › <b>Content</b></span>
+        <div class="row1"><span class="saved">Saved</span></div>
+      </div>
+      <div class="body dim" style="flex:0 0 150px"></div>
+      <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;background:rgba(28,24,54,.34)">
+        <div class="drawer">
+          <div class="hd"></div>
+          <b style="font-size:16px;color:var(--ink)">AI Pillar SM Campaign – Post 1</b>
+          <div class="f"><span>Assignee</span><span class="ow"><span class="av">GD</span>Graphic Designer ▾</span></div>
+          <div class="f"><span>Type</span><span><span class="pill p-post">Post</span> ▾</span></div>
+          <div class="f"><span>Working</span><span style="color:var(--purple);font-weight:600">+ Add link</span></div>
+          <div class="f"><span>Design</span><span style="color:var(--purple);font-weight:600">+ Add link</span></div>
+          <div class="f"><span>LinkedIn</span><span style="color:var(--purple);font-weight:600">+ Add link</span></div>
+          <div class="f"><span>Published</span><span class="miss">Missing link</span></div>
+          <div style="display:flex;gap:8px"><span class="btn" style="flex:1;justify-content:center">Open task ↗</span><span class="btn pur" style="flex:1;justify-content:center">Done</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="phone">
+      <div class="top">
+        <span class="crumb">Sheets › <b>Video</b></span>
+        <div class="row1">
+          <span class="saved">Saved</span>
+          <span class="sheetv"><span class="on">Cards</span><span>Grid</span></span>
+          <span class="ic" style="background:var(--purple);color:#fff;border-color:var(--purple)">＋</span>
+        </div>
+      </div>
+      <div class="chips"><span class="chip">Mine</span><span class="chip">Stuck <span class="n" style="color:var(--red)">7</span></span><span class="chip">In review</span><span class="chip">Archived</span></div>
+      <div class="body">
+        <div class="grp">▾ Strategy Execution <small>12 · 3 published</small></div>
+        <div class="pc">
+          <div class="t">Connecting Every Team to the Strategy</div>
+          <div class="m"><span class="pill p-reel">Reel</span><span class="st" style="--d:#0EA5E9">Ready to Publish</span></div>
+          <div class="ft"><span class="ow"><span class="av">GD</span>Graphic Designer</span><span class="late">21d in stage</span></div>
+        </div>
+        <div class="pc">
+          <div class="t">Tie Rewards to What Matters Most</div>
+          <div class="m"><span class="pill p-reel">Reel</span><span class="st" style="--d:#7C3AED">Edit Review</span></div>
+          <div class="ft"><span class="ow"><span class="av ve">VE</span>Video Editor</span><span class="late">21d in stage</span></div>
+        </div>
+        <div class="pc">
+          <div class="t">Keeping Strategy on Track</div>
+          <div class="m"><span class="pill p-reel">Reel</span><span class="st" style="--d:#22A35A">Published</span></div>
+          <div class="ft"><span class="ow"><span class="av ve">VE</span>Video Editor</span><span class="lk"><span class="okk">Drive ↗</span></span></div>
+        </div>
+      </div>
+      <div class="tbar"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11 12 4l9 7v9H3z"/></svg></i><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></i><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><rect x="14" y="14" width="6" height="6"/></svg></i><i class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg></i><i>⋯</i></div>
+    </div>
+  </div>
+  <div class="notes">
+    <ul>
+      <li><b>Cards are the phone default</b> for Content, Video and team sheets that have a title column. Your choice of Cards or Grid is remembered on that phone.</li>
+      <li><b>Tap a card</b> to open its fields in a drawer. Changes save like a cell edit, and undo still works.</li>
+      <li><b>Grid</b> is today's sheet, made compact: the toolbar stays hidden and the Title column stays pinned.</li>
+      <li>A team sheet with no title column opens in Grid.</li>
+    </ul>
+  </div>
+
+  <!-- ===================== HOME ===================== -->
+  <h2>Sheets home</h2>
+  <div class="home">
+    <div class="hh"><h3>Sheets</h3><span class="search">⌕ Search sheets</span><span class="btn lime">+ New folder</span></div>
+    <div class="lbl">LINKED TO THE BOARD</div>
+    <div class="cards">
+      <div class="fc"><span class="ico" style="background:var(--soft);color:var(--purple)">✎</span><div><b>Content <span class="linked" style="margin-left:4px">🔗 Linked</span></b><small>Edited 2 weeks ago by Raneem</small><div class="counts"><span>18 pieces</span><span class="r">2 late</span><span class="g">9 published</span></div></div><span class="dots">⋯</span></div>
+      <div class="fc"><span class="ico" style="background:#FDE7EF;color:#BE185D">▶</span><div><b>Video <span class="linked" style="margin-left:4px">🔗 Linked</span></b><small>Edited 2 weeks ago by Raneem</small><div class="counts"><span>13 clips</span><span class="r">7 stuck</span><span class="g">3 published</span></div></div><span class="dots">⋯</span></div>
+    </div>
+    <div class="lbl">TEAM FOLDERS</div>
+    <div class="cards">
+      <div class="fc"><span class="ico" style="background:#E6F6F4;color:#0F766E">▦</span><div><b>Q1 Campaign plan</b><small>2 sheets · edited yesterday by Raneem</small></div><span class="dots">⋯</span></div>
+      <div class="fc"><span class="ico" style="background:#E6F6F4;color:#0F766E">▦</span><div><b>Speakers list</b><small>1 sheet · edited 3 days ago by Raneem</small></div><span class="dots">⋯</span></div>
+      <div class="fc" style="border-style:dashed;grid-template-columns:1fr;text-align:center;color:var(--muted);font-weight:600">＋ New folder</div>
+    </div>
+  </div>
+  <div class="notes">
+    <ul>
+      <li><b>Search</b> filters folders and sheet names as you type.</li>
+      <li><b>Linked folders show their counts</b>, so the home tells you where work is stuck before you open anything.</li>
+      <li>The "Edited … by …" line no longer wraps onto two lines. The pin icon goes into the ⋯ menu as "Pin to top".</li>
+    </ul>
+  </div>
+
+  <h2>Not changing</h2>
+  <div class="notes" style="margin-top:6px">
+    <ul>
+      <li>Editing, keyboard shortcuts, paste, undo, comments, fields, links to the board and the bulk bar all work exactly as today.</li>
+      <li>Colours, fonts and the sheet tabs at the bottom stay as they are.</li>
+    </ul>
+  </div>
+</div>
+</body>
+</html>
