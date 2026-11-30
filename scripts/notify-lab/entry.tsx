@@ -27,7 +27,7 @@ import { NotificationSettings } from '@/components/notifications/NotificationSet
 import { NotificationsPage } from '@/components/notifications/NotificationsPage'
 import { ReplyComposer } from '@/components/kanban/ReplyComposer'
 import type { ListQuery, NotifyApi, NotificationActor, OpenTarget, SettingsView } from '@/components/notifications/types'
-import { DEFAULT_SETTINGS, type KindSettings } from '@/lib/notify/settings'
+import { DEFAULT_SETTINGS, DEFAULT_EMAIL_MODE, type KindSettings } from '@/lib/notify/settings'
 
 const params = new URLSearchParams(location.hash.slice(1))
 const locale = params.get('locale') === 'ar' ? 'ar' : 'en'
@@ -112,7 +112,7 @@ const lab: Lab = {
   muted: [],
   dnd: params.get('dnd') === '1',
   celebrations: false,
-  settings: { kinds: structuredClone(DEFAULT_SETTINGS), emailMode: 'daily', gender: null, locale },
+  settings: { kinds: structuredClone(DEFAULT_SETTINGS), emailMode: DEFAULT_EMAIL_MODE, gender: null, locale },
   push: { subscribed: pushMode === 'on', permission: pushMode === 'blocked' ? 'denied' : pushMode === 'on' ? 'granted' : 'default' },
   failNext: {},
   arrive(n) {

@@ -9,7 +9,7 @@ import { sheetTarget } from '@/lib/notify/render'
 import { getSessionMember } from '@/lib/authz'
 import type { AppNotification, EmailMode, NotificationKind, NotificationMeta } from '@/types/index'
 import { NOTIFICATION_KINDS } from '@/types/index'
-import { mergeSettings, diffFromDefaults, type KindSettings } from '@/lib/notify/settings'
+import { mergeSettings, diffFromDefaults, DEFAULT_EMAIL_MODE, type KindSettings } from '@/lib/notify/settings'
 import { setMuted } from '@/lib/notify/notify'
 import { emailReady } from '@/lib/notify/email'
 
@@ -181,7 +181,7 @@ export async function getNotificationSettings(): Promise<({ success: true } & No
   return {
     success: true,
     kinds: mergeSettings(rows),
-    emailMode: (member?.email_mode ?? 'daily') as EmailMode,
+    emailMode: (member?.email_mode ?? DEFAULT_EMAIL_MODE) as EmailMode,
     dnd: !!member?.notify_dnd,
     celebrations: !!member?.celebrations,
     emailReady: emailReady(),

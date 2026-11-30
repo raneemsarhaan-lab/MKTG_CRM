@@ -2,6 +2,8 @@
  * Notification settings (spec 012 FR-040, FR-041, data-model §4). Pure.
  *
  * Only a member's changes are stored; everything else is the default here.
+ * Everything is on by default: the app, the phone and email, for every kind,
+ * with Instant email; each member turns off what they don't want.
  * "Off in the app" is off everywhere: a notification that is never recorded
  * can't be pushed or emailed.
  */
@@ -11,12 +13,10 @@ import { NOTIFICATION_KINDS } from '@/types/index'
 export interface KindSetting { in_app: boolean; push: boolean; email: boolean }
 export type KindSettings = Record<NotificationKind, KindSetting>
 
-const URGENT: NotificationKind[] = ['mention', 'assigned', 'due_soon', 'overdue']
-
 export const DEFAULT_SETTINGS: KindSettings = Object.fromEntries(
-  NOTIFICATION_KINDS.map(k => [k, { in_app: true, push: URGENT.includes(k), email: false }]),
+  NOTIFICATION_KINDS.map(k => [k, { in_app: true, push: true, email: true }]),
 ) as KindSettings
-export const DEFAULT_EMAIL_MODE: EmailMode = 'daily'
+export const DEFAULT_EMAIL_MODE: EmailMode = 'instant'
 
 /** Stored rows (changes only) merged over the defaults. */
 export function mergeSettings(rows: { kind: string; in_app: boolean; push: boolean; email: boolean }[]): KindSettings {

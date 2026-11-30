@@ -50,9 +50,8 @@ export async function runPure(bundle, root) {
     eq(sorted(h.resolveRecipients({ kind: 'due_soon', actorId: null, taskId: 't1', dueDate: '2026-11-09' }, ctx())), ['ad', 'cc'], 'due: assignee and stage holders')
   })
   check('settings', () => {
-    eq(h.effective(h.DEFAULT_SETTINGS, 'mention', 'push'), true, 'mentions push by default')
-    eq(h.effective(h.DEFAULT_SETTINGS, 'comment', 'push'), false, 'comments do not push by default')
-    eq(h.effective(h.DEFAULT_SETTINGS, 'comment', 'email'), false, 'email off by default')
+    for (const k of h.NOTIFICATION_KINDS) for (const ch of ['in_app', 'push', 'email']) eq(h.effective(h.DEFAULT_SETTINGS, k, ch), true, `${k} ${ch} on by default`)
+    eq(h.DEFAULT_EMAIL_MODE, 'instant', 'Instant email by default')
     const s = h.mergeSettings([{ kind: 'mention', in_app: false, push: true, email: true }])
     eq([h.effective(s, 'mention', 'in_app'), h.effective(s, 'mention', 'push'), h.effective(s, 'mention', 'email')], [false, false, false], 'off in the app is off everywhere')
     eq(h.resolveRecipients({ kind: 'comment', actorId: 'mm1', taskId: 't1', commentId: 'c' }, ctx({ settingsOf: id => (id === 'cc' ? h.mergeSettings([{ kind: 'comment', in_app: false, push: false, email: false }]) : h.DEFAULT_SETTINGS) })).includes('cc'), false, 'a kind off is not recorded')

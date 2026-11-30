@@ -313,10 +313,11 @@ export const SCENARIOS = [
       const on = sel => t.page.locator(`[data-setting="${sel}"]`).getAttribute('aria-checked')
       t.eq(await t.page.$$eval('[data-setting-row]', rs => rs.map(r => r.getAttribute('data-setting-row'))),
         ['mention', 'assigned', 'comment', 'reply', 'attachment', 'task_created_in_stage', 'task_moved_to_stage', 'due_soon', 'overdue'], 'the order')
-      for (const k of ['mention', 'assigned', 'due_soon', 'overdue']) t.eq(await on(`${k}:push`), 'true', `${k}: phone on`)
-      for (const k of ['comment', 'reply', 'attachment']) t.eq(await on(`${k}:push`), 'false', `${k}: phone off`)
-      for (const k of ['mention', 'comment']) t.eq(await on(`${k}:email`), 'false', `${k}: email off`)
-      t.eq(await t.page.locator('[data-email-mode="daily"]').getAttribute('aria-pressed'), 'true', 'daily summary by default')
+      for (const k of ['mention', 'assigned', 'comment', 'reply', 'attachment', 'task_moved_to_stage', 'due_soon', 'overdue']) {
+        t.eq(await on(`${k}:push`), 'true', `${k}: phone on`)
+        t.eq(await on(`${k}:email`), 'true', `${k}: email on`)
+      }
+      t.eq(await t.page.locator('[data-email-mode="instant"]').getAttribute('aria-pressed'), 'true', 'Instant email by default')
       t.eq(await t.page.locator('[data-dnd]').getAttribute('aria-checked'), 'false', 'DND off')
       t.eq(await t.page.locator('[data-email-not-ready]').count(), 0, 'no note when email is set up')
       t.eq(await t.page.locator('.fx-nt-rec').count(), 2, 'Recommended on mentions and assignments')
@@ -326,14 +327,13 @@ export const SCENARIOS = [
     id: 'n8-change', hash: 'page=settings',
     async run(t) {
       await t.page.waitForSelector('[data-setting="comment:in_app"]')
-      await t.page.locator('[data-setting="comment:email"]').click(); await t.idle(120)
       await t.page.locator('[data-setting="comment:in_app"]').click(); await t.idle(150)
       t.eq(await t.page.locator('[data-setting="comment:push"]').isDisabled(), true, 'off in the app: phone switch disabled')
       t.eq(await t.page.locator('[data-setting="comment:email"]').getAttribute('aria-checked'), 'false', 'and email turned off')
       t.eq((await t.lab()).settings.kinds.comment, { in_app: false, push: false, email: false }, 'saved')
       t.assert(/Saved/.test(await t.page.locator('[data-nt-saved]').innerText()), 'Saved')
-      await t.page.locator('[data-email-mode="instant"]').click(); await t.idle(120)
-      t.eq((await t.lab()).settings.emailMode, 'instant', 'email mode saved')
+      await t.page.locator('[data-email-mode="daily"]').click(); await t.idle(120)
+      t.eq((await t.lab()).settings.emailMode, 'daily', 'email mode saved')
       await t.page.locator('[data-dnd]').click(); await t.idle(120)
       t.eq((await t.lab()).dnd, true, 'DND saved')
       await t.page.locator('[data-nt-gender="f"]').click(); await t.idle(120)
@@ -356,7 +356,7 @@ export const SCENARIOS = [
       await t.page.waitForSelector('[data-setting="reply:push"]')
       await t.page.evaluate(() => { window.__nt.failNext.saveSettings = 'generic' })
       await t.page.locator('[data-setting="reply:push"]').click(); await t.idle(150)
-      t.eq(await t.page.locator('[data-setting="reply:push"]').getAttribute('aria-checked'), 'false', 'a refused save rolls back')
+      t.eq(await t.page.locator('[data-setting="reply:push"]').getAttribute('aria-checked'), 'true', 'a refused save rolls back (still on)')
       t.assert(/Couldn’t save/.test(await t.page.locator('[data-nt-saved]').innerText()), 'and says so')
     },
   },
