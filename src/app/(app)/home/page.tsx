@@ -67,12 +67,14 @@ export default async function HomePage() {
                 <li key={x.id} data-home-task={x.id}>
                   <div className="fx-home-task-main">
                     <span className="fx-home-task-name">{x.name}</span>
-                    <span className="fx-home-folder" title={t('folderTip')} data-folder={x.folder}>
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
-                      {t(`folder.${x.folder}`)}
+                    <span className="fx-home-meta">
+                      <span className="fx-home-folder" title={t('folderTip')} data-folder={x.folder}>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
+                        {t(`folder.${x.folder}`)}
+                      </span>
+                      {x.state !== 'none' && <span className={`fx-home-due is-${x.state}`}>{dueText(x)}</span>}
                     </span>
                   </div>
-                  <span className={`fx-home-due is-${x.state}`}>{dueText(x)}</span>
                   <Link className="fx-home-open" href={`/board?task=${x.id}`} aria-label={t('open', { name: x.name })} title={t('open', { name: x.name })}>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7" /><path d="M8 7h9v9" /></svg>
                   </Link>
