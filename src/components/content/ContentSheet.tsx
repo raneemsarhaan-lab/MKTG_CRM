@@ -55,7 +55,8 @@ type Popup =
   // Sheet 2b
   | { kind: 'themeAdd'; anchor: HTMLElement; at?: { projectId: string; where: 'above' | 'below' } | null; names: string[] }
   | { kind: 'dest'; anchor: HTMLElement; theme: ContentTheme; pillar?: ContentTheme['pillars'][number] | null; rows: number }
-  | { kind: 'delRow'; anchor: HTMLElement; rec: ContentRowRec; name: string; linked: boolean; children: number }
+  | { kind: 'delRow'; anchor: HTMLElement; rec: ContentRowRec; name: string; linked: boolean; children: number; taskOnly?: boolean }
+  | { kind: 'delTask'; anchor: HTMLElement; task: Task }
   | { kind: 'linkTask'; anchor: HTMLElement; rec: ContentRowRec }
   | { kind: 'changeTask'; anchor: HTMLElement; rec: ContentRowRec }
   | { kind: 'makeTask'; anchor: HTMLElement; rec: ContentRowRec }
@@ -444,6 +445,45 @@ export function ContentSheet(p: ContentSheetProps) {
     say(bulkMessage(n, bulkTasks.length - n), n ? () => {
       void (async () => { for (const b of before) await p.api.updatePiece(b.id, { pillar_id: b.old }); say(t('bulk.undone')) })()
     } : undefined)
+  }
+  /**
+   * Owner, 30 Nov 2026: the hover 🗑. A plain row goes at once; a linked row asks (unlink, or the task too);
+   * on the Board tab a task's row is the task, so it asks to delete the task. Only for those who may.
+   */
+  function rowDeletable(row: ContentRow): boolean {
+    if (row.kind === 'line') return rowsOn && canEditRec(row.rec) && !!p.api.deleteRow
+    if (row.kind !== 'piece') return false
+    const rec = recOf(row)
+    if (rec && rowsOn && p.api.deleteRow) return canEditRec(rec) && canEdit(row.task)
+    return canEdit(row.task) && !!p.api.bulkDelete
+  }
+  function rowDelete(row: ContentRow, anchor: HTMLElement) {
+    if (!rowDeletable(row)) return
+    if (row.kind === 'line') { askDelete(row.rec, row.rec.title, anchor); return }
+    if (row.kind !== 'piece') return
+    const rec = recOf(row)
+    if (rec && rowsOn && p.api.deleteRow) {
+      setPopup({ kind: 'delRow', anchor, rec, name: row.task.name, linked: true, children: childCount(rec.id), taskOnly: !!p.boardTasks })
+      return
+    }
+    setPopup({ kind: 'delTask', anchor, task: row.task })
+  }
+  /** Owner, 30 Nov 2026: the bulk bar's Delete — each piece's row and task go (or the task alone where it has no row). */
+  async function bulkDelete() {
+    const list = bulkTasks
+    setBulkBusy(true)
+    let n = 0, refused = 0
+    const loose: string[] = []
+    for (const x of list) {
+      const rec = recs.find(r => r.task_id === x.id)
+      if (rec && rowsOn && p.api.deleteRow) { const r = await p.api.deleteRow(rec.id, { task: 'delete', children: 'up' }); if (r.success) n++; else refused++ }
+      else loose.push(x.id)
+    }
+    if (loose.length && p.api.bulkDelete) { const r = await p.api.bulkDelete(loose); n += r.changed; refused += r.refused + (r.success ? 0 : loose.length - r.changed - r.refused) }
+    else refused += loose.length
+    setBulkBusy(false)
+    say(refused ? t('bulk.deletedSome', { n, m: refused }) : t('bulk.deleted', { n }))
+    setBulkIds([])
   }
   async function bulkArchive() {
     const list = bulkTasks.filter(canEdit)
@@ -859,6 +899,8 @@ export function ContentSheet(p: ContentSheetProps) {
               onAddRow={row => addPiece(row.theme, row.pillarId, row.parentId)}
               canEditLine={canEditRec}
               rowDrag={rowDrag}
+              rowDeleteLabel={row => (rowDeletable(row) ? t('rows.delete') : null)}
+              onRowDelete={(row, anchor) => rowDelete(row, anchor)}
               onDelete={(row, anchor) => {
                 if (row.kind === 'line') { if (canEditRec(row.rec)) askDelete(row.rec, row.rec.title, anchor); return }
                 if (row.kind === 'piece' && canEdit(row.task)) { if (row.task.dropped_at) void restore(row.task); else setPopup({ kind: 'archive', anchor, task: row.task }) }
@@ -991,9 +1033,26 @@ export function ContentSheet(p: ContentSheetProps) {
             }} />
         </SheetPopover>
       )}
+      {popup?.kind === 'delTask' && p.api.bulkDelete && (
+        <SheetPopover anchor={popup.anchor} label={t('rows.delete')} onClose={closePopup}>
+          <form className="fx-sheet-pop-form" data-delete-task-pop="" onSubmit={e => {
+            e.preventDefault()
+            const task = popup.task
+            closePopup(true)
+            void p.api.bulkDelete!([task.id]).then(r => say(r.success && r.changed ? t('rows.deleted') : r.refused ? t('err.not_authorized') : t('notSaved', { reason: why(r.error) })))
+          }}>
+            <span className="fx-sheet-pop-title">{t('rows.deleteTitle', { name: popup.task.name })}</span>
+            <span className="fx-sheet-muted">{t('rows.deleteTaskOnly')}</span>
+            <span className="fx-sheet-pop-row">
+              <button type="button" className="fx-sheet-btn" onClick={() => closePopup(true)}>{t('editor.cancel')}</button>
+              <button type="submit" className="fx-sheet-btn is-danger" data-delete-task-confirm="">{t('rows.delete')}</button>
+            </span>
+          </form>
+        </SheetPopover>
+      )}
       {popup?.kind === 'delRow' && (
         <SheetPopover anchor={popup.anchor} label={t('rows.delete')} onClose={closePopup}>
-          <DeleteRowPrompt name={popup.name} linked={popup.linked} children={popup.children} onCancel={() => closePopup(true)}
+          <DeleteRowPrompt name={popup.name} linked={popup.linked} children={popup.children} taskOnly={popup.taskOnly} onCancel={() => closePopup(true)}
             onConfirm={async o => { const r = await p.api.deleteRow!(popup.rec.id, o); if (!r.success) return why(r.error); closePopup(true); say(t('rows.deleted')); return null }} />
         </SheetPopover>
       )}
@@ -1088,7 +1147,7 @@ export function ContentSheet(p: ContentSheetProps) {
           onSpace={(spaceId, op) => void bulkSpace(spaceId, op)}
           labels={{
             count: t('bulk.count', { n: bulkTasks.length }), stage: t('bulk.stage'), assignee: t('bulk.assignee'), type: t('bulk.type'), brand: t('col.brand'), noBrand: t('noBrand'),
-            pillar: t('bulk.pillar'), due: t('bulk.date'), space: t('bulk.space'), addTo: t('bulk.addTo'), removeFrom: t('bulk.removeFrom'), remove: t('bulk.archive'), confirm: t('bulk.archiveConfirm', { n: bulkTasks.length }),
+            pillar: t('bulk.pillar'), due: t('bulk.date'), space: t('bulk.space'), addTo: t('bulk.addTo'), removeFrom: t('bulk.removeFrom'), archive: t('bulk.archive'), remove: t('bulk.delete'), confirm: t('bulk.deleteConfirm', { n: bulkTasks.length }),
             cancel: t('bulk.cancel'), clear: t('bulk.clear'), setDue: t('bulk.setDue'), noPillar: t('bulk.noPillar'), pillarOff: t('bulk.pillarOff'), saving: t('bulk.saving'),
           }}
           members={p.members}
@@ -1097,7 +1156,8 @@ export function ContentSheet(p: ContentSheetProps) {
           busy={bulkBusy}
           note=""
           onApply={patch => void bulkApply(patch)}
-          onDelete={() => void bulkArchive()}
+          onArchive={() => void bulkArchive()}
+          onDelete={() => void bulkDelete()}
           onClear={() => setBulkHidden(true)}
           stageName={id => bulkWord.current?.(id) ?? names.video(id)}
           pillars={bulkTheme ? bulkTheme.pillars.map(pl => ({ id: pl.id, name: pl.name })) : null}

@@ -945,7 +945,11 @@
       "space": "Space",
       "addTo": "Add to",
       "removeFrom": "Remove from",
-      "spaceKept": "{n, plural, one {# stays: it's its only Space} other {# stay: it's their only Space}}"
+      "spaceKept": "{n, plural, one {# stays: it's its only Space} other {# stay: it's their only Space}}",
+      "delete": "Delete",
+      "deleteConfirm": "{n, plural, one {Delete # task? Yes} other {Delete # tasks? Yes}}",
+      "deleted": "{n, plural, one {# task deleted.} other {# tasks deleted.}}",
+      "deletedSome": "{n} deleted · {m} you can't delete"
     },
     "rows": {
       "add": "+ Row",
@@ -1006,7 +1010,8 @@
       "changedTask": "The row is linked to the other task.",
       "spaces": "Spaces…",
       "spaceAdded": "Added to {space}.",
-      "spaceRemoved": "Taken off {space}."
+      "spaceRemoved": "Taken off {space}.",
+      "deleteTaskOnly": "The task is deleted for good, with its comments and files. To keep it, archive it instead."
     },
     "themes": {
       "addTitle": "Add a theme",

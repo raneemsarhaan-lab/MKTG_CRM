@@ -121,6 +121,9 @@ export interface ContentGridProps {
   /** Sheet 2b: drag rows, themes and pillars by their number. */
   rowDrag?: GridModel<ContentRow>['rowDrag']
   onDelete(row: ContentRow, anchor: HTMLElement): void
+  /** Owner, 30 Nov 2026: the hover 🗑 beside a row's number; null where the row can't be deleted. */
+  rowDeleteLabel?(row: ContentRow): string | null
+  onRowDelete?(row: ContentRow, anchor: HTMLElement): void
   onPaste(e: React.ClipboardEvent, row: ContentRow | null, col: GridCol | null): void
   /** The shaped layout (spec 010). */
   columns: SheetColumnsHook
@@ -206,6 +209,18 @@ export function ContentGrid(p: ContentGridProps) {
 
   const cl = p.columns
   const isCustom = (col: GridCol) => cl.custom.is(col)
+  /** Owner, 30 Nov 2026: 🗑 beside the row number, shown when the row is hovered. */
+  const rowDel = (row: ContentRow) => {
+    const label = p.onRowDelete ? p.rowDeleteLabel?.(row) ?? null : null
+    if (!label) return null
+    return (
+      <button type="button" tabIndex={-1} className="fx-row-del" data-row-delete={row.key} aria-label={label} title={label}
+              onPointerDown={e => e.stopPropagation()} onMouseDown={e => e.stopPropagation()}
+              onClick={e => { e.stopPropagation(); e.preventDefault(); p.onRowDelete!(row, (e.currentTarget.closest('[data-cell]') as HTMLElement | null) ?? e.currentTarget) }}>
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /></svg>
+      </button>
+    )
+  }
   const lineEdit = (row: ContentRow) => row.kind === 'line' && (p.canEditLine?.(row.rec) ?? true)
   const isText = (row: ContentRow, col: GridCol) => {
     if (row.kind === 'draft') return col === 'title'
@@ -434,7 +449,7 @@ export function ContentGrid(p: ContentGridProps) {
         const r = row.rec
         if (isCustom(col)) return r.values[String(col)] ? <span className="fx-sheet-ellipsis">{r.values[String(col)]}</span> : null
         switch (col) {
-          case 'rowNo': return row.n
+          case 'rowNo': return <>{row.n}{rowDel(row)}</>
           case 'title': {
             const deep = (r.pillar_id ? 2 : 1) + row.depth
             return (
@@ -478,7 +493,7 @@ export function ContentGrid(p: ContentGridProps) {
       const isClip = row.kind === 'clip'
       if (isCustom(col)) return cl.custom.render(task, col)
       switch (col) {
-        case 'rowNo': return row.n
+        case 'rowNo': return isClip ? row.n : <>{row.n}{rowDel(row)}</>
         case 'media': return isClip ? null : p.media?.render(task) ?? null
         case 'title': {
           const deep = (isClip ? 3 : task.pillar_id ? 2 : 1) + (row.kind === 'piece' ? row.depth : 0)

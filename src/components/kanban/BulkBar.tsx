@@ -36,7 +36,7 @@ interface BulkBarProps {
   /** Which choices, in order (default: the board's). */
   fields?:   BulkField[]
   /** Words for the count, each choice and the remove button (default: the board's English). */
-  labels?:   Partial<Record<BulkField | 'count' | 'remove' | 'confirm' | 'cancel' | 'clear' | 'noBrand' | 'setDue' | 'noPillar' | 'pillarOff' | 'saving' | 'addTo' | 'removeFrom', string>>
+  labels?:   Partial<Record<BulkField | 'count' | 'remove' | 'confirm' | 'cancel' | 'clear' | 'noBrand' | 'setDue' | 'noPillar' | 'pillarOff' | 'saving' | 'addTo' | 'removeFrom' | 'archive', string>>
   members:   Member[]
   brands:    Brand[]
   types:     ContentType[]
@@ -44,6 +44,8 @@ interface BulkBarProps {
   note:      string
   onApply:   (patch: BulkPatch) => void
   onDelete:  () => void
+  /** Owner, 30 Nov 2026: an Archive button beside Delete (the sheets: archive keeps, Delete is for good). */
+  onArchive?: () => void
   /** Owner, 30 Nov 2026 (a): how many of the selected tasks you may delete; Delete is off at 0. */
   deletable?: number
   onClear:   () => void
@@ -155,14 +157,14 @@ function Item({ onClick, children, stage }: { onClick: () => void; children: Rea
 }
 
 export function BulkBar({
-  count, members, brands, types, busy, note, onApply, onDelete, onClear, deletable = count, fields: allFields = BOARD_FIELDS, labels = {}, stageName, pillars, onPillar, selectedBrands, spaces, onSpace,
+  count, members, brands, types, busy, note, onApply, onDelete, onClear, deletable = count, fields: allFields = BOARD_FIELDS, labels = {}, stageName, pillars, onPillar, selectedBrands, spaces, onSpace, onArchive,
 }: BulkBarProps) {
   // Spec 021 (US4): a field every selected task's brand has switched off isn't offered. Space only where the view gives its Spaces.
   const offered = allFields.filter(f => f !== 'space' || (!!spaces?.length && !!onSpace))
   const fields = selectedBrands ? offered.filter(f => !FIELD_FEATURE[f] || featureOnAny(selectedBrands, FIELD_FEATURE[f]!)) : offered
   const L = {
     count: `${count} selected`, stage: 'Stage', assignee: 'Assignee', owner: 'Owner', brand: 'Brand', type: 'Type', priority: 'Priority',
-    due: 'Due date', space: 'Space', addTo: 'Add to', removeFrom: 'Remove from', remove: 'Delete', confirm: deletable === count ? `Delete ${count}? Yes` : `Delete ${deletable} of ${count}? Yes`, cantDelete: "You can't delete these: only their owner, assignees, admins and superusers can.", cancel: 'Cancel', clear: 'Clear selection', noBrand: 'No brand', setDue: 'Set due date', pillar: 'Pillar', noPillar: 'No pillar', pillarOff: 'Pick pieces from one theme', saving: 'Saving…', ...labels,
+    due: 'Due date', space: 'Space', addTo: 'Add to', removeFrom: 'Remove from', archive: 'Archive', remove: 'Delete', confirm: deletable === count ? `Delete ${count}? Yes` : `Delete ${deletable} of ${count}? Yes`, cantDelete: "You can't delete these: only their owner, assignees, admins and superusers can.", cancel: 'Cancel', clear: 'Clear selection', noBrand: 'No brand', setDue: 'Set due date', pillar: 'Pillar', noPillar: 'No pillar', pillarOff: 'Pick pieces from one theme', saving: 'Saving…', ...labels,
   }
   const [menu, setMenu]       = useState<MenuKind>(null)
   const [dueDraft, setDue]    = useState('')
@@ -297,6 +299,9 @@ export function BulkBar({
 
         {fields.map(f => field(f))}
 
+        {onArchive && !confirming && (
+          <button type="button" disabled={busy} data-bulk-archive="" onClick={onArchive} className="fx-hov-light fx-focus" style={BTN}>{L.archive}</button>
+        )}
         {/* The remove action asks once. */}
         {confirming ? (
           <>

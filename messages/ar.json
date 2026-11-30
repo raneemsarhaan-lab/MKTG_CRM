@@ -945,7 +945,11 @@
       "space": "المساحة",
       "addTo": "إضافة إلى",
       "removeFrom": "إزالة من",
-      "spaceKept": "{n, plural, one {مهمة واحدة بقيت: إنها مساحتها الوحيدة} other {# مهام بقيت: إنها مساحتها الوحيدة}}"
+      "spaceKept": "{n, plural, one {مهمة واحدة بقيت: إنها مساحتها الوحيدة} other {# مهام بقيت: إنها مساحتها الوحيدة}}",
+      "delete": "حذف",
+      "deleteConfirm": "{n, plural, one {حذف مهمة واحدة؟ نعم} other {حذف # مهام؟ نعم}}",
+      "deleted": "{n, plural, one {حُذفت مهمة واحدة.} other {حُذفت # مهام.}}",
+      "deletedSome": "حُذفت {n} · {m} لا يمكنك حذفها"
     },
     "rows": {
       "add": "+ صف",
@@ -1006,7 +1010,8 @@
       "changedTask": "رُبط الصف بالمهمة الأخرى.",
       "spaces": "المساحات…",
       "spaceAdded": "أُضيفت إلى {space}.",
-      "spaceRemoved": "أُزيلت من {space}."
+      "spaceRemoved": "أُزيلت من {space}.",
+      "deleteTaskOnly": "تُحذف المهمة نهائيًا مع تعليقاتها وملفاتها. للاحتفاظ بها، أرشفها بدلًا من ذلك."
     },
     "themes": {
       "addTitle": "إضافة محور",

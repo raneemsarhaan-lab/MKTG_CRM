@@ -69,6 +69,8 @@ export interface SheetApi {
   bulkUpdate?(taskIds: string[], patch: BulkPatch): Promise<{ success: boolean; changed: number; refused: number; handoff?: number; error?: string }>
   /** Owner, 30 Nov 2026: the bulk bar's Space choice — add the selected tasks to a Space, or take them off it. */
   bulkSpace?(taskIds: string[], spaceId: string, op: 'add' | 'remove'): Promise<{ success: boolean; changed: number; refused: number; kept: number; error?: string }>
+  /** Owner, 30 Nov 2026: delete tasks for good (only those the member may delete; the rest are counted as refused). */
+  bulkDelete?(taskIds: string[]): Promise<{ success: boolean; changed: number; refused: number; error?: string }>
   /** "+ Video": a new video, ready for clips. */
   addVideo?(name: string): Promise<Result & { id?: string }>
   /** Spec 013 FR-044: a row's height on a linked sheet, shared by the team (null: the default). */

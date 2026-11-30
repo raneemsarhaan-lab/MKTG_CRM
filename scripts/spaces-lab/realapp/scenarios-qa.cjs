@@ -1111,5 +1111,48 @@ module.exports = (EMAIL, psql, ok) => {
         }
       },
     },
+    {
+      // Owner, 30 Nov 2026: a row's 🗑 shows on hover; a plain row goes at once, a linked row asks; the sheet's bulk
+      // bar has Delete (asks first) beside Archive.
+      id: 'qa-row-hover-delete-and-bulk-delete', as: 'admin',
+      async run({ page, go }) {
+        const n = rnd()
+        const sp = psql(`select id from team_spaces where key='content'`)
+        const tab = psql(`insert into sheets (id, folder_id, kind, name, position, linked, space_id, created_by, updated_by)
+          select gen_random_uuid(), (select id from sheet_folders where kind='content' limit 1), 'rows', 'Lab del ${n}', 90, true, '${sp}', '${who('admin')}', '${who('admin')}' returning id`).split(/\n/)[0]
+        const row = (title, task, pos) => psql(`insert into content_rows (id, sheet_id, title, position, created_by, task_id) values (gen_random_uuid(), '${tab}', '${title}', ${pos}, '${who('admin')}', ${task ? `'${task}'` : 'null'}) returning id`).split(/\n/)[0]
+        const t1 = task(`Lab del one ${n}`, { owner: 'admin' }), t2 = task(`Lab del two ${n}`, { owner: 'admin' }), t3 = task(`Lab del three ${n}`, { owner: 'admin' })
+        const plain = row(`Lab plain ${n}`, null, 1)
+        row(`Lab del one ${n}`, t1, 2); row(`Lab del two ${n}`, t2, 3); row(`Lab del three ${n}`, t3, 4)
+        const alive = id => psql(`select count(*) from tasks where id='${id}'`) === '1'
+        try {
+          await go(`/spaces/content?view=sheet&tab=${tab}`)
+          await page.waitForSelector(`[data-row="l:${plain}"]`, { timeout: 60000 })
+          // A plain row: hover shows 🗑, a click deletes it.
+          await page.hover(`[data-row="l:${plain}"]`)
+          ok(await page.isVisible(`[data-row="l:${plain}"] [data-row-delete]`), 'hovering a row shows 🗑')
+          await page.click(`[data-row="l:${plain}"] [data-row-delete]`); await page.waitForTimeout(2500)
+          ok(psql(`select count(*) from content_rows where id='${plain}'`) === '0', 'a plain row is deleted at once')
+          // A linked row: 🗑 asks; "Delete the row and its task" deletes both.
+          await page.hover(`[data-row="k:${t1}"]`); await page.click(`[data-row="k:${t1}"] [data-row-delete]`)
+          await page.waitForSelector('[data-delete-row]', { timeout: 10000 })
+          ok(alive(t1), 'nothing is deleted before the answer')
+          await page.click('[data-delete-task="delete"]'); await page.click('[data-delete-row-confirm]'); await page.waitForTimeout(2500)
+          ok(!alive(t1), 'the row and its task are deleted')
+          // Bulk: select both remaining rows, Delete asks, then deletes.
+          await page.click(`[data-cell="k:${t2}|title"]`); await page.click(`[data-cell="k:${t3}|title"]`, { modifiers: ['Shift'] })
+          await page.waitForSelector('[data-bulk-bar]', { timeout: 10000 })
+          ok(!!(await page.$('[data-bulk-archive]')), 'the bulk bar has Archive')
+          await page.click('[data-bulk-remove]')
+          ok(/Delete 2 tasks/.test(await page.textContent('[data-bulk-confirm]')), 'Delete asks first')
+          ok(alive(t2) && alive(t3), 'nothing deleted before Yes')
+          await page.click('[data-bulk-confirm]'); await page.waitForTimeout(3500)
+          ok(!alive(t2) && !alive(t3), 'both tasks are deleted')
+        } finally {
+          psql(`delete from content_rows where sheet_id='${tab}'`); psql(`delete from sheets where id='${tab}'`)
+          drop([t1, t2, t3])
+        }
+      },
+    },
   ]
 }

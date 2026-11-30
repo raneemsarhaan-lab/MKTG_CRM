@@ -87,12 +87,14 @@ export function DestinationPick({ title, rows, options, onConfirm, onCancel }: {
   )
 }
 
-export function DeleteRowPrompt({ name, linked, children, onConfirm, onCancel }: {
+export function DeleteRowPrompt({ name, linked, children, onConfirm, onCancel, taskOnly = false }: {
   name: string; linked: boolean; children: number
+  /** Owner, 30 Nov 2026: on the Board tab a task's row is the task — deleting it deletes the task, no Unlink. */
+  taskOnly?: boolean
   onConfirm(o: { task?: 'unlink' | 'delete'; children?: 'up' | 'delete' }): Promise<string | null>; onCancel(): void
 }) {
   const t = useTranslations('content')
-  const [task, setTask] = useState<'unlink' | 'delete'>('unlink')
+  const [task, setTask] = useState<'unlink' | 'delete'>(taskOnly ? 'delete' : 'unlink')
   const [kids, setKids] = useState<'up' | 'delete'>('up')
   const [note, setNote] = useState<string | null>(null)
   return (
@@ -101,7 +103,8 @@ export function DeleteRowPrompt({ name, linked, children, onConfirm, onCancel }:
       void onConfirm({ task: linked || (children && kids === 'delete') ? task : undefined, children: children ? kids : undefined }).then(setNote)
     }}>
       <span className="fx-sheet-pop-title">{t('rows.deleteTitle', { name })}</span>
-      {linked && (
+      {taskOnly && <span className="fx-sheet-muted" data-delete-task-only="">{t('rows.deleteTaskOnly')}</span>}
+      {linked && !taskOnly && (
         <fieldset className="fx-content-fieldset">
           <legend>{t('rows.linkedAsk')}</legend>
           <label className="fx-content-check"><input type="radio" checked={task === 'unlink'} onChange={() => setTask('unlink')} data-delete-task="unlink" />{t('rows.unlink')}</label>
