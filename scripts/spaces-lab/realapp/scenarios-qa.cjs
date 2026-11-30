@@ -656,5 +656,34 @@ module.exports = (EMAIL, psql, ok) => {
         }
       },
     },
+    {
+      // QF-01 (28 Nov 2026): a Space › Brand folder's Sheet shows the folder's tasks under shared themes (as its Board does),
+      // and only them: not another brand's task or plain idea row under the same shared theme.
+      id: 'qa-folder-sheet-shows-shared-theme-tasks', as: 'admin',
+      async run({ page, go }) {
+        const n = rnd()
+        const ff = psql(`select id from brands where name ilike 'Forefront%' limit 1`), om = psql(`select id from brands where name ilike 'Omnisight%' limit 1`)
+        const th = first(`insert into projects (id, name, standing, is_theme) values (gen_random_uuid(), 'Lab shared theme ${n}', true, true) returning id`)
+        psql(`insert into content_themes (id, project_id, space_id, position) values (gen_random_uuid(), '${th}', '${space('content')}', -6)`)
+        const mine = task(`Lab shared ff ${n}`, { space: 'content' }), other = task(`Lab shared om ${n}`, { space: 'content' })
+        psql(`update tasks set project_id='${th}', brand_id='${ff}' where id='${mine}'`)
+        psql(`update tasks set project_id='${th}', brand_id='${om}' where id='${other}'`)
+        const idea = first(`insert into content_rows (id, title, project_id, position, space_id, created_by) values (gen_random_uuid(), 'Lab shared idea ${n}', '${th}', 1, '${space('content')}', '${who('admin')}') returning id`)
+        try {
+          await go(`/spaces/content/${ff}?view=board`)
+          await page.waitForSelector(`[data-task-card="${mine}"]`, { timeout: 60000 })
+          ok(!(await page.$(`[data-task-card="${other}"]`)), 'the folder board shows the Forefront task only')
+          await go(`/spaces/content/${ff}?view=sheet`)
+          await page.waitForSelector(`[data-content-sheet] [data-row="k:${mine}"]`, { timeout: 60000 })
+          ok(true, 'the folder sheet shows the Forefront task under the shared theme')
+          ok((await page.textContent('[data-content-sheet]')).includes(`Lab shared theme ${n}`), 'with the shared theme as its group')
+          ok(!(await page.$(`[data-content-sheet] [data-row="k:${other}"]`)), "not the other brand's task")
+          ok(!(await page.$(`[data-content-sheet] [data-row="l:${idea}"]`)), "nor another brand's idea row under that theme")
+          await go('/spaces/content?view=sheet')
+          await page.waitForSelector(`[data-content-sheet] [data-row="l:${idea}"]`, { timeout: 60000 })
+          ok(true, "the Space's own sheet still shows the idea row")
+        } finally { drop([mine, other]); psql(`delete from content_rows where id='${idea}'`); psql(`delete from projects where id='${th}'`) }
+      },
+    },
   ]
 }

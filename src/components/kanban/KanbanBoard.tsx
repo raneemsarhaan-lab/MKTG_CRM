@@ -1406,6 +1406,11 @@ function KanbanBoardInner({
     const boardTasks = boardTab
       ? applyBoardFilters(tasks.filter(t => (scopeTasks ? scopeTasks(t) : true) && (scope !== 'me' || isMine(t))), filters, { currentUserId: currentUser.id, slaConfig, today, valueOf: (tid, fid) => cardFieldCtx?.values.get(tid)?.get(fid) })
       : undefined
+    // QF-01: the shared themes (not the folder brand's own) that this folder's tasks sit under.
+    // In a Space › Brand folder (themeScope), only the folder's own tasks — the same as its Board — so a task of another
+    // brand with a row under a theme shown here never appears in this brand's sheet.
+    const sheetTasks = tasks.filter(t => (sheetScope ? sheetScope(t) : true) && (themeScope && scopeTasks ? scopeTasks(t) : true))
+    const borrowedThemes = new Set(themeScope ? themes.filter(th => !themeScope(th) && sheetTasks.some(t => t.project_id === th.id)).map(th => th.id) : [])
     return (
       <div className={`fx-board-page is-sheet${embedded ? ' is-embedded' : ''}`}>
         {!embedded && !hosted && header}
@@ -1434,20 +1439,23 @@ function KanbanBoardInner({
           boardFiltered={boardTab && (narrowed || scope === 'me' || activeFilterCount(filters) > 0)}
           // QA 26 Nov 2026 (QF-03): a Brand page shows the original stage names in every view, as its Board does.
           stages={brandBoard && !spaceId ? null : sheetSpace?.key === 'video' && !spaceId ? videoStages : contentStages}
-          tasks={sheetScope ? tasks.filter(sheetScope) : tasks}
+          tasks={sheetTasks}
           themes={tabSheet
             ? tabThemes.filter(th => th.sheet_id === tabSheet.id)
             // A brand's Board tab: its themes from every Space's sheet, once each.
             : brandBoard
               ? [...new Map(themes.filter(th => th.brand_id === sheetBrandId || boardTasks?.some(t => t.project_id === th.id)).map(th => [th.id, th])).values()]
-              : (themeScope ? themes.filter(themeScope) : themes).filter(th => !sheetSpaceId || !th.space_id || th.space_id === sheetSpaceId)}
+              // QA 28 Nov 2026 (QF-01): a Space › Brand folder lists its brand's themes and any shared theme its
+              // tasks sit under (Strategy, Newsjacking…), so every task on the folder's board is on its sheet too.
+              : (themeScope ? themes.filter(th => themeScope(th) || borrowedThemes.has(th.id)) : themes).filter(th => !sheetSpaceId || !th.space_id || th.space_id === sheetSpaceId)}
           tab={tabSheet ?? undefined}
           me={currentUser}
           members={members}
           contentTypes={types}
           columns={columnsBundle}
           rowHeights={sheetSpace?.key === 'content' || !sheetSpace ? linkedRowHeights?.content : undefined}
-          rows={tabSheet ? tabRows.filter(r => r.sheet_id === tabSheet.id) : brandBoard ? undefined : contentRows_?.filter(r => !sheetSpaceId || !r.space_id || r.space_id === sheetSpaceId)}
+          // QF-01: a shared theme shown in a brand folder brings only this brand's tasks, not other brands' plain rows.
+          rows={tabSheet ? tabRows.filter(r => r.sheet_id === tabSheet.id) : brandBoard ? undefined : contentRows_?.filter(r => (!sheetSpaceId || !r.space_id || r.space_id === sheetSpaceId) && !(!r.task_id && r.project_id && borrowedThemes.has(r.project_id)))}
           sheet={tabSheet ? tabSheetId(tabSheet.id) : brandBoard && sheetBrandId ? `rows:brand:${sheetBrandId}` : sheetSpace ? spaceSheetId(sheetSpace) : 'content'}
           fieldSystem={{
             promoted: standardFields, layouts: myLayouts,
