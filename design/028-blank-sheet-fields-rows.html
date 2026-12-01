@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blank Sheet Fields</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#14131A;--text:#1F2430;--muted:#5B6070;--faint:#8A8F98;--line:#E2E3E3;--grid:#ECECEF;--purple:#7C3AED;--soft:#F1ECFE;--lime:#C8F24E;--navy:#14133C;--green:#18794E;--greenbg:#E9F7EF;--amber:#B45309;--amberbg:#FFF4E0;--red:#C81E3A;--redbg:#FDECEF;--blue:#1D4ED8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#E9E9EF;color:var(--text);font:14px/1.5 Inter,system-ui,sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding:24px 16px 60px}
+h1{font:800 26px Montserrat,sans-serif;color:var(--ink);margin:0 0 6px}
+h2{font:800 19px Montserrat,sans-serif;color:var(--ink);margin:34px 0 6px}
+.lead{color:var(--muted);max-width:900px;margin:0}
+.cap{color:var(--muted);font-size:13px;margin:4px 0 10px}
+.tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border-radius:6px;padding:2px 8px;margin-right:6px}
+.tag.before{background:#F1F1F4;color:var(--muted)}.tag.after{background:var(--lime);color:var(--navy)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px;margin:16px 0}
+.box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.box b{display:block;color:var(--ink)}.box span{color:var(--muted);font-size:13px}
+.box i{font-style:normal;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--soft);color:var(--purple);font-weight:800;font-size:12px;margin-right:6px}
+
+/* workbook */
+.wb{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 20px 50px rgba(20,19,60,.10)}
+.wb-head{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.wb-head .crumb{color:var(--muted)}.wb-head b{color:var(--ink);font:800 18px Montserrat,sans-serif}
+.btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:#fff;font:600 13px Inter,sans-serif;color:var(--ink)}
+.sp{flex:1}
+.gridbox{overflow:auto;position:relative}
+table.sh{border-collapse:separate;border-spacing:0;width:100%;min-width:1060px;font-size:13px}
+.sh th,.sh td{border-bottom:1px solid var(--grid);border-right:1px solid var(--grid);padding:0 10px;height:34px;white-space:nowrap;text-align:left}
+.sh thead th{background:#FAFAFB;color:var(--muted);font-size:12px;font-weight:700;height:38px}
+.sh thead th .k{display:block;font-size:10px;font-weight:600;color:var(--faint);letter-spacing:.03em;line-height:1}
+.sh .rn{width:40px;text-align:center;color:var(--faint);background:#FAFAFB;font-size:11.5px;padding:0}
+.sh td.title{font-weight:600;color:var(--ink)}
+.fk{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:4px;font-size:9px;font-weight:800;margin-right:5px;vertical-align:-2px}
+.fk.b{background:#E8EEFF;color:var(--blue)}.fk.l{background:var(--soft);color:var(--purple)}.fk.r{background:#F1F1F4;color:var(--muted)}
+.st{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600;background:#F3F3F6}
+.st::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--d,#9A9DA1)}
+.ch{display:inline-block;border-radius:6px;padding:0 7px;font-size:11.5px;font-weight:700;margin-right:3px}
+.ch.li{background:#E0ECFF;color:#1D4ED8}.ch.ig{background:#FCE7F3;color:#BE185D}.ch.x{background:#F1F1F4;color:#3D4250}
+.av{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#4B5563;color:#fff;font-size:9px;font-weight:800;margin-right:5px;vertical-align:-5px}
+.mk{display:inline-flex;align-items:center;gap:4px;color:var(--purple);font-weight:700}
+.linked{display:inline-flex;align-items:center;gap:6px}.linked a{color:var(--blue);font-weight:600;text-decoration:none}
+.linked small{color:var(--muted)}
+tr.is-linked td{background:#FAFCFF}
+tr.is-linked td.rn{box-shadow:inset 3px 0 0 var(--purple)}
+.lock{color:var(--faint);font-size:11px;margin-left:6px}
+.menu{position:absolute;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px rgba(20,19,60,.18);padding:6px;font-size:13px;z-index:3}
+.menu .g{font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);padding:8px 10px 4px}
+.menu .it{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;color:var(--ink)}
+.menu .it.on{background:var(--soft)}
+.menu .it small{margin-left:auto;color:var(--faint)}
+.menu hr{border:0;border-top:1px solid var(--grid);margin:4px 6px}
+.note{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:12px}
+.note ul{margin:4px 0 0;padding-left:18px}.note li{margin:4px 0}
+.stack{display:grid;gap:4px}
+.stack .row{background:#fff;border:1px dashed #CFCFD8;border-radius:10px;padding:8px 12px;font-size:12.5px;color:var(--muted)}
+.stack .row b{color:var(--ink)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:900px){.two{grid-template-columns:1fr}}
+/* board card + panel */
+.card{width:280px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:grid;gap:9px;box-shadow:0 6px 20px rgba(20,19,60,.06)}
+.brand{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
+.brand i{width:18px;height:18px;border-radius:4px;background:#B91C1C;color:#fff;font:800 11px/18px Inter;text-align:center;font-style:normal}
+.from{display:inline-flex;align-items:center;gap:5px;width:max-content;border-radius:999px;padding:2px 10px 2px 7px;background:#EEF2FF;color:#3730A3;font-size:12px;font-weight:700}
+.from svg{width:13px;height:13px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 20px;box-shadow:0 20px 50px rgba(20,19,60,.10)}
+.panel h3{font:800 20px Montserrat,sans-serif;color:var(--ink);margin:8px 0 12px}
+.pg{display:grid;grid-template-columns:130px 1fr;gap:8px 14px;align-items:center}
+.pg .k{color:var(--muted)}
+.toast{display:inline-flex;align-items:center;gap:10px;background:var(--navy);color:#fff;border-radius:12px;padding:10px 14px;font-size:13px}
+.toast a{color:var(--lime);font-weight:700;text-decoration:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Blank sheets: fields without linking, and Create task on one row</h1>
+  <p class="lead">A blank sheet (a ＋ tab) works like the Space sheet: every kind of column without linking first, and any single row can become a task. The task appears on the board with a "From sheet" label.</p>
+
+  <div class="rules">
+    <div class="box"><b><i>3</i>Fields without linking</b><span>+ Column offers board fields, library fields (Caption, TOV, Channels, your custom fields) and regular columns. No "Link to board first". An unlinked row keeps its own value, edited with the field's own picker.</span></div>
+    <div class="box"><b><i>4</i>Create task links one row</b><span>The row's Task cell, or its menu, says ＋ Create task. Only that row becomes a task, in the sheet's Space, with the row's values. Nothing else on the sheet changes.</span></div>
+    <div class="box"><b><i>✓</i>Labelled on the board</b><span>Its card and panel say "From sheet · Q1 ideas". Click the label to open the sheet at that row. Filters › Source › From a sheet finds them all.</span></div>
+  </div>
+
+  <h2>Adding a column</h2>
+  <div class="two">
+    <div>
+      <p class="cap"><span class="tag before">Before</span>An unlinked blank sheet</p>
+      <div class="stack">
+        <div class="row"><b>+ Column</b> → Regular column only</div>
+        <div class="row"><b>⚙ Fields › Stage</b> → "Link this sheet to the board first: pick the task column"</div>
+        <div class="row"><b>Caption, TOV, Channels, custom fields</b> → not offered, even on a linked sheet</div>
+      </div>
+    </div>
+    <div>
+      <p class="cap"><span class="tag after">After</span>+ Column on any blank sheet</p>
+      <div style="position:relative;height:330px">
+        <div class="menu" style="left:0;top:0;width:290px">
+          <div class="g">Board fields</div>
+          <div class="it"><span class="fk b">◐</span>Stage</div>
+          <div class="it"><span class="fk b">@</span>Assignee</div>
+          <div class="it"><span class="fk b">▣</span>Type</div>
+          <div class="it"><span class="fk b">31</span>Due date<small>+5 more</small></div>
+          <hr>
+          <div class="g">Library fields</div>
+          <div class="it on"><span class="fk l">☰</span>Channels</div>
+          <div class="it"><span class="fk l">Aa</span>Caption</div>
+          <div class="it"><span class="fk l">Aa</span>Hook<small>custom</small></div>
+          <hr>
+          <div class="it"><span class="fk r">＋</span>Regular column…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h2>The blank sheet</h2>
+  <p class="cap"><span class="tag after">After</span>"Q1 ideas", a ＋ tab in the Content Space, never linked as a whole. Row 2 was made a task with Create task; the others are plain rows with their own values.</p>
+  <div class="wb">
+    <div class="wb-head"><span class="crumb">Content ›</span><b>Q1 ideas</b><span class="sp"></span><span class="btn">⚙ Fields</span><span class="btn">💬 Comments</span></div>
+    <div class="gridbox" style="padding-bottom:150px">
+      <table class="sh">
+        <thead><tr>
+          <th class="rn"></th>
+          <th><span class="k">A</span>Title</th>
+          <th><span class="k">B</span><span class="fk b">◐</span>Stage</th>
+          <th><span class="k">C</span><span class="fk b">@</span>Assignee</th>
+          <th><span class="k">D</span><span class="fk l">☰</span>Channels</th>
+          <th><span class="k">E</span><span class="fk l">Aa</span>Hook</th>
+          <th><span class="k">F</span><span class="fk r">≡</span>Notes</th>
+          <th><span class="k">G</span>Task</th>
+        </tr></thead>
+        <tbody>
+          <tr><td class="rn">1</td><td class="title">Founder story reel</td><td><span class="st" style="--d:#9A9DA1">To Do</span></td><td><span class="av">CC</span>Content Creator</td><td><span class="ch li">LinkedIn</span><span class="ch ig">Instagram</span></td><td>"We almost quit…"</td><td>Ask Islam for photos</td><td><span class="mk">＋ Create task</span></td></tr>
+          <tr class="is-linked"><td class="rn">2</td><td class="title">Q1 results carousel</td><td><span class="st" style="--d:#7C3AED">C-In Progress</span><span class="lock" title="The task's value">● task</span></td><td><span class="av">GD</span>Graphic Designer</td><td><span class="ch li">LinkedIn</span></td><td>"3 numbers that…"</td><td>Use brand template</td><td><span class="linked"><a href="#">↗ Q1 results carousel</a><small>Content · C-In Progress</small></span></td></tr>
+          <tr><td class="rn">3</td><td class="title">Client quote series</td><td><span class="st" style="--d:#9A9DA1">To Do</span></td><td style="color:var(--faint)">—</td><td><span class="ch x">X</span></td><td></td><td>Need approval</td><td><span class="mk">＋ Create task</span></td></tr>
+          <tr><td class="rn">4</td><td class="title"></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+        </tbody>
+      </table>
+      <div class="menu" style="left:52px;top:150px;width:250px">
+        <div class="it on">＋ Create task<small>in Content</small></div>
+        <div class="it">Link to an existing task…</div>
+        <hr>
+        <div class="it">Insert row above</div>
+        <div class="it">Delete row</div>
+      </div>
+    </div>
+  </div>
+  <div class="note">
+    <ul>
+      <li><b>Column kinds</b> show by a small mark: <span class="fk b">◐</span> board field, <span class="fk l">☰</span> library field, <span class="fk r">≡</span> regular. A plain row keeps its own value in each; the field's picker and checks apply (Channels offers its options; Stage the Space's stage names).</li>
+      <li><b>Create task</b> (Task cell or row menu) asks nothing if the sheet has a home Space. The task starts at that Space's start stage, with its default type, assignee and priority and the folder's brand. The row's title is the task name. Its field values go to the task when the type has the field (here Stage, Assignee and Channels); the others stay on the row (Hook, if the type doesn't carry it, and Notes, which is regular).</li>
+      <li><b>Only row 2 is linked.</b> Its field cells now show the task's values, and an edit on either side shows on both. Rows 1 and 3 stay plain. The sheet never gets a task column or mapping.</li>
+      <li>On a <b>My tasks</b> tab, Create task asks which Space. On a <b>brand</b> tab, it uses the brand's Content Space, and you can change it.</li>
+      <li><b>Unlink</b> (row menu) keeps the row's last values as plain cells; the task stays on the board with its label.</li>
+      <li><b>Linking the whole sheet</b> (Data › Board, task column) still works, as the bulk option.</li>
+    </ul>
+  </div>
+
+  <h2>After Create task</h2>
+  <div class="two">
+    <div>
+      <p class="cap">A short note, with a link to the new task</p>
+      <span class="toast">Task created in Content · <a href="#">Open task ↗</a></span>
+      <p class="cap" style="margin-top:18px">The board card</p>
+      <div class="card">
+        <div class="brand"><i>F</i>Forefront Consulting</div>
+        <div style="font-size:16px;color:var(--ink);font-weight:500">Q1 results carousel</div>
+        <span class="from"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>From sheet · Q1 ideas</span>
+        <div style="display:flex;justify-content:space-between;color:var(--muted);font-size:13px"><span>Due —</span><span class="av" style="margin:0">GD</span></div>
+      </div>
+    </div>
+    <div>
+      <p class="cap">The task panel</p>
+      <div class="panel">
+        <span class="from"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>From sheet · Q1 ideas · row 2 ↗</span>
+        <h3>Q1 results carousel</h3>
+        <div class="pg">
+          <span class="k">Status</span><span><span class="st" style="--d:#7C3AED">C-In Progress</span></span>
+          <span class="k">Assignees</span><span><span class="av">GD</span>Graphic Designer</span>
+          <span class="k">Channels</span><span><span class="ch li">LinkedIn</span></span>
+        </div>
+      </div>
+      <p class="cap" style="margin-top:10px">Click the label to open "Q1 ideas" at row 2. If the row or sheet is deleted, the label reads "From sheet (deleted)" and isn't a link.</p>
+    </div>
+  </div>
+
+  <div class="note">
+    <b>Not changing</b>
+    <ul>
+      <li>The Space sheet (first tab) keeps its own Make task, themes and pillars.</li>
+      <li>Linked sheets made with Data › Board keep working as they do.</li>
+      <li>Permissions: plain rows follow the sheet; a linked row's field cells follow the task (owner, assignee, admins, superusers); Create task follows who may create in that Space.</li>
+    </ul>
+  </div>
+</div>
+</body>
+</html>
