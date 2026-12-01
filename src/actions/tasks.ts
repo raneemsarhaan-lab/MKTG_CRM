@@ -1498,19 +1498,43 @@ export async function loadAttachments(taskId: string): Promise<{
   id: string; filename: string; url: string | null; data: string | null
   size_bytes: number | null; content_type: string | null
   uploaded_by: string | null; uploaded_at: string
+  /** A link kept in a sheet column, not an attachment: 'published', 'post', or the column's name. */
+  column?: string | null
 }[]> {
   const member = await getSessionMember()
   if (!member) return []
 
   // Newest first, the order the panel shows (spec 007 FR-001, research R2).
-  const rows = await prisma.taskAttachment.findMany({
-    where: { task_id: taskId },
-    orderBy: [{ uploaded_at: 'desc' }, { id: 'asc' }],
-  })
-  return rows.map(r => ({
+  const [rows, task, sheetValues, fieldValues] = await Promise.all([
+    prisma.taskAttachment.findMany({
+      where: { task_id: taskId },
+      orderBy: [{ uploaded_at: 'desc' }, { id: 'asc' }],
+    }),
+    prisma.task.findUnique({ where: { id: taskId }, select: { published_url: true, post_url: true, updated_at: true } }),
+    prisma.sheetValue.findMany({ where: { task_id: taskId, column: { deleted_at: null } }, select: { value: true, updated_at: true, updated_by: true, column: { select: { id: true, name: true } } } }),
+    prisma.taskFieldValue.findMany({ where: { task_id: taskId, field: { kind: 'link', retired_at: null } }, select: { value: true, updated_at: true, updated_by: true, field: { select: { id: true, name_en: true } } } }),
+  ])
+  const files = rows.map(r => ({
     id: r.id, filename: r.filename, url: r.url, data: r.data,
     size_bytes: r.size_bytes, content_type: r.content_type,
     uploaded_by: r.uploaded_by, uploaded_at: r.uploaded_at.toISOString(),
   }))
+  // Owner, 1 Dec 2026: a link pasted into a sheet column (Published Link, LinkedIn Link, a link column
+  // or field) shows here too, as a link tile named after its column. It is changed in its column.
+  const seen = new Set(files.map(f => f.url).filter(Boolean))
+  const fromColumns: typeof files = []
+  const add = (id: string, column: string, value: unknown, at: Date, by: string | null) => {
+    const url = typeof value === 'string' ? value.trim() : ''
+    if (!/^https?:\/\/\S+$/i.test(url) || seen.has(url)) return
+    seen.add(url)
+    fromColumns.push({ id, filename: linkLabel(url), url, data: null, size_bytes: null, content_type: LINK_CONTENT_TYPE, uploaded_by: by, uploaded_at: at.toISOString(), column } as typeof files[number])
+  }
+  if (task) {
+    add('col:published', 'published', task.published_url, task.updated_at, null)
+    add('col:post', 'post', task.post_url, task.updated_at, null)
+  }
+  for (const v of sheetValues) add(`col:${v.column.id}`, v.column.name ?? '', v.value, v.updated_at, v.updated_by)
+  for (const v of fieldValues) add(`col:f:${v.field.id}`, v.field.name_en, v.value, v.updated_at, v.updated_by)
+  return [...files, ...fromColumns]
 }
 

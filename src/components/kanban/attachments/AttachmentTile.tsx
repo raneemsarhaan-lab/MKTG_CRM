@@ -74,6 +74,7 @@ export function AttachmentTile({
   onMenu: (open: boolean) => void
 }) {
   const t = useTranslations('attachments')
+  const tc = useTranslations('content')
   const age = ageLabel(a.uploaded_at, new Date())
   const { base, ext } = splitExt(a.filename)
   const [draft, setDraft] = useState(base)
@@ -119,7 +120,8 @@ export function AttachmentTile({
             if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); onDelete() }
           }}
         >
-          <Thumb a={a} badge={t('link')} />
+          {/* A link from a sheet column is named by its column (Published Link, LinkedIn Link, …). */}
+          <Thumb a={a} badge={a.column === 'published' ? tc('col.published') : a.column === 'post' ? tc('col.post') : a.column || t('link')} />
         </a>
       ) : (
       <button

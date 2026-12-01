@@ -1237,6 +1237,7 @@ export function TaskModal({
       url: r.url ?? undefined, data: r.data ?? undefined,
       size_bytes: r.size_bytes, content_type: r.content_type,
       uploaded_by: r.uploaded_by ?? undefined, uploaded_at: r.uploaded_at,
+      column: r.column ?? undefined,
     }))
   }
 

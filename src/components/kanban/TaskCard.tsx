@@ -165,7 +165,10 @@ function CardBody({ task, currentStageOwner, slaConfig, today }: {
   const { alert } = cardFacts(task, slaConfig, today)
   const chip = CHIP[alert]
 
-  const attachmentCount = task.attachments?.length ?? 0
+  // Owner, 1 Dec 2026: links kept in the Published and LinkedIn columns count with the attachments.
+  const attUrls = new Set((task.attachments ?? []).map(x => x.url).filter(Boolean))
+  const attachmentCount = (task.attachments?.length ?? 0)
+    + [task.published_url, task.post_url].filter(u => u && /^https?:\/\//i.test(u) && !attUrls.has(u)).length
   const commentCount    = task.comments?.length ?? 0
 
   const brandColor = task.brand?.color ?? PIPE.textFaint
