@@ -2461,6 +2461,7 @@
       "rowsPastePlan": "Paste plan…",
       "rowsMine": "Only my rows",
       "rowsArchived": "Show archived",
+      "rowsPublished": "Show published",
       "noComments": "The copied cells have no comments."
     },
     "fields": {

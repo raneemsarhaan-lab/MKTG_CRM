@@ -427,6 +427,7 @@ export function FormatToolbar({ state, target, onFormatCells, painter, onPainter
           { key: 'rowsPastePlan', label: tb('rowsPastePlan'), onSelect: () => rowsCommand('pastePlan') } as PopItem,
           { key: 'rowsMine', label: tb('rowsMine'), checked: rows.dataset.mine === 'true', onSelect: () => rowsCommand('mine') } as PopItem,
           { key: 'rowsArchived', label: tb('rowsArchived'), checked: rows.dataset.archived === 'true', onSelect: () => rowsCommand('archived') } as PopItem,
+          { key: 'rowsPublished', label: tb('rowsPublished'), checked: rows.dataset.published === 'true', onSelect: () => rowsCommand('published') } as PopItem,
         ] : []),
         ...(onBoardMenu ? [{ kind: 'sep', key: 'sb' } as PopItem, { key: 'board', label: tb('board'), sub: true, onSelect: () => { const el = root.current; if (el) { const item = document.activeElement as HTMLElement | null, r = item?.getBoundingClientRect(); onBoardMenu(el, r ? { x: rtlOf(el) ? r.left : r.right, y: r.top - 8 } : at({ k: 'mb-data', el })) } } } as PopItem] : []),
       ] }

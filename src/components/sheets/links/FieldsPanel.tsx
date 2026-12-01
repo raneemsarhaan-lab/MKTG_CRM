@@ -25,7 +25,7 @@ export const FIELDS_OPEN = 'momentum:fields-open'
 export const openFields = () => document.dispatchEvent(new CustomEvent(FIELDS_OPEN))
 /** A sheet of rows' own commands, from the workbook's Data menu: Paste plan, only my rows, show archived. */
 export const ROWS_COMMAND = 'momentum:rows-command'
-export type RowsCommand = 'pastePlan' | 'mine' | 'archived'
+export type RowsCommand = 'pastePlan' | 'mine' | 'archived' | 'published'
 export const rowsCommand = (c: RowsCommand) => document.dispatchEvent(new CustomEvent(ROWS_COMMAND, { detail: c }))
 /** Spec 026 (§6): a sheet of rows' "+ Column" opens its add menu (Task field or Sheet only) at the button. */
 export const ADD_COLUMN_OPEN = 'momentum:add-column-open'

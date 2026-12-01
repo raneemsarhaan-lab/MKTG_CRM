@@ -2461,6 +2461,7 @@
       "rowsPastePlan": "لصق الخطة…",
       "rowsMine": "صفوفي فقط",
       "rowsArchived": "عرض المؤرشف",
+      "rowsPublished": "عرض المنشور",
       "noComments": "لا توجد تعليقات في الخلايا المنسوخة."
     },
     "fields": {
