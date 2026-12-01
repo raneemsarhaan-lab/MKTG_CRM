@@ -354,17 +354,7 @@ export function FiltersButton({ filters, onChange, tasks, members, themes = [] }
       trigger={<><FilterIcon /><span className="fx-hd-lbl-keep">{behindButton > 0 ? t('filtersN', { n: behindButton }) : t('filters')}</span></>}
     >
       <div className="fx-hd-filters">
-        <PillSection label={tf('search')}>
-          <PillInput
-            name="q"
-            aria-label={tf('searchTasks')}
-            autoComplete="off"
-            value={filters.search}
-            placeholder={tf('searchPlaceholder')}
-            onChange={e => set('search', e.target.value)}
-          />
-        </PillSection>
-
+        {/* Owner, 1 Dec 2026: search is the box in the toolbar now, not a section here. */}
         <PillSection label={tf('assignee')}>
           {members.filter(m => usedOwnerIds.has(m.id)).map(m => (
             <PillOption key={m.id} selected={filters.ownerIds.includes(m.id)} pressed={filters.ownerIds.includes(m.id)}

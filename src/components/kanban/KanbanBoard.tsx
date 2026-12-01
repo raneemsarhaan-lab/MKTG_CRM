@@ -1440,7 +1440,8 @@ function KanbanBoardInner({
               brandIds={filters.brandIds} onBrandIds={ids => setFilters(f => ({ ...f, brandIds: ids }))}
               noProject={null}
               filters={<FiltersButton filters={filters} onChange={setFilters} tasks={liveTasks} members={members} themes={themes} />}
-              sort={null} view="board" onView={() => {}} display={null} noViewPair />
+              sort={null} view="board" onView={() => {}} display={null} noViewPair
+              search={{ value: filters.search, onChange: v => setFilters(f => ({ ...f, search: v })) }} />
           </div>
         )}
         <ContentSheet
@@ -1518,6 +1519,7 @@ function KanbanBoardInner({
           noProject={noProject}
           filters={<FiltersButton filters={filters} onChange={setFilters} tasks={liveTasks} members={members} themes={themes} />}
           sort={<SortMenu value={sortBy} onChange={chooseSort} onReset={resetSort} noPriority={!featureOnAny(liveTasks.map(x => x.brand), 'priorities')} />}
+          search={{ value: filters.search, onChange: v => setFilters(f => ({ ...f, search: v })) }}
           view={hosted && boardLayout === 'list' ? 'sheet' : 'board'}
           onView={v => (hosted ? chooseLayout(v === 'sheet' ? 'list' : 'cards') : setView(v))}
           layoutToggle={hosted}
