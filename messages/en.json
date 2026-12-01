@@ -28,7 +28,9 @@
     "allBrands": "All brands",
     "search": "Search tasks...",
     "newTask": "+ New Task",
-    "empty": "Empty"
+    "empty": "Empty",
+    "showAllDone": "Show all {count}",
+    "showLatestDone": "Show the latest {count} only"
   },
   "overview": {
     "myDay": "☀️ My Day",

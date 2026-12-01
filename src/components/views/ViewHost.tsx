@@ -129,6 +129,9 @@ export function ViewHost({ crumbs, title, tag, color, mark, sub, actions, tabs, 
   const [tabMenu, setTabMenu] = useState<{ key: string; x: number; y: number } | null>(null)
   const [hiddenMenu, setHiddenMenu] = useState<{ x: number; y: number } | null>(null)
   const firstLoad = useRef(true)
+  // Speed audit SPD-07: the view used last is remembered only once the saved choices are in, so opening
+  // a page doesn't write twice (once before they load, once more when the older copy arrives).
+  const prefsLoaded = useRef(false)
   const live = tabs.filter(x => !x.disabled)
   const savedKey = (v: SavedView) => `v:${v.id}`
   const first = live.some(x => x.key === defaultTab) ? defaultTab as string : live[0]?.key ?? ''
@@ -150,6 +153,7 @@ export function ViewHost({ crumbs, title, tag, color, mark, sub, actions, tabs, 
     if (!r?.success) return
     setViews(r.views)
     if (prefsEdits.current === edits) setPrefs(r.prefs)
+    prefsLoaded.current = true
     // Without a ?view= in the address, the page opens on this member's home view.
     if (firstLoad.current) {
       firstLoad.current = false
@@ -177,7 +181,7 @@ export function ViewHost({ crumbs, title, tag, color, mark, sub, actions, tabs, 
   // Spec 027 (US1): the page reopens on the view used last, however it was opened (a click, a link, a refresh).
   useEffect(() => {
     const cur = prefsRef.current
-    if (!node || !tab || cur.last === tab) return
+    if (!node || !tab || !prefsLoaded.current || cur.last === tab) return
     if (tab.startsWith('v:') && !views.some(v => savedKey(v) === tab)) return
     const p = { ...cur, last: tab }
     prefsRef.current = p

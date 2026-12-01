@@ -56,6 +56,7 @@ import type { Priority } from '@/types/index'
 import { AssigneesPicker } from '@/components/people/AssigneesPicker'
 import { TagPicker } from '@/components/tags/TagPicker'
 import { useDialogFocus } from './useDialogFocus'
+import { dtf } from '@/lib/intl-cache'
 
 /**
  * Task detail — rebuilt to the ClickUp reference.
@@ -499,15 +500,15 @@ function BrandMotif() {
 /* Dates and counts in the reader's language — `loc` is intlLocale() of the
    active locale, the same en-GB / ar-EG pair the sheets format with. */
 const fmtDate = (d: string | Date, loc: string) =>
-  new Date(d).toLocaleDateString(loc, { day: 'numeric', month: 'short', year: 'numeric' })
+  dtf(loc, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(d))
 
 const fmtShort = (d: string | Date, loc: string) =>
-  new Date(d).toLocaleDateString(loc, { day: 'numeric', month: 'short' })
+  dtf(loc, { day: 'numeric', month: 'short' }).format(new Date(d))
 
 const fmtTime = (d: string | Date, loc: string) =>
-  new Date(d).toLocaleString(loc, {
+  dtf(loc, {
     day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true,
-  })
+  }).format(new Date(d))
 
 /** "3d", "1.5h": the narrow unit, in the locale's own digits. */
 const fmtUnit = (n: number, unit: 'day' | 'hour', loc: string) =>

@@ -62,6 +62,18 @@ const nextConfig: NextConfig = {
         { key: 'Cache-Control', value: 'no-store, no-cache, must-revalidate, max-age=0' },
         { key: 'Pragma',        value: 'no-cache' },
       ],
+    }, {
+      /**
+       * Speed audit SPD-10 (1 Dec 2026): photos, logos and card pictures are the
+       * exception. Their links carry a version (?v=…) that changes with the
+       * picture, so the browser may keep them for a year. Listed after the rule
+       * above so it wins for these paths; it is still private to the signed-in
+       * person, never a shared cache.
+       */
+      source: '/api/photo/:path*',
+      headers: [
+        { key: 'Cache-Control', value: 'private, max-age=31536000, immutable' },
+      ],
     }]
   },
   experimental: {

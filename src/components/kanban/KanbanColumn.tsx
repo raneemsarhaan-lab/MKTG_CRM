@@ -1,9 +1,9 @@
 'use client'
 
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import { useDroppable } from '@dnd-kit/core'
 import { useBrandGroup } from '@/components/spaces/brandGroup'
-import { useLocale } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { SortableContext, type SortingStrategy } from '@dnd-kit/sortable'
 
 /**
@@ -12,6 +12,10 @@ import { SortableContext, type SortingStrategy } from '@dnd-kit/sortable'
  * shuffle out of the way while it is carried.
  */
 const keepOrder: SortingStrategy = () => null
+/** Speed audit SPD-09: how many cards a finished column shows before "Show all". */
+const FOLD_AT = 20
+/** Newest first: the day it reached the stage, then the last change, then when it was made. */
+const doneKey = (t: { stage_date?: string | null; updated_at?: string | null; created_at?: string | null }) => `${t.stage_date ?? ''}|${t.updated_at ?? ''}|${t.created_at ?? ''}`
 import type { Task, Member, SLAConfig, StageMeta, StageId } from '@/types/index'
 import { PIPE, PIPE_ACCENT, PIPE_ACCENT_INK } from '@/lib/pipeline-tokens'
 import { TaskCard } from './TaskCard'
@@ -69,7 +73,19 @@ export function KanbanColumn({
   // Spec 025: "Group by brand" — the column's cards under their brand's name, the sort kept inside each.
   const byBrand = useBrandGroup()
   const brandKey = (t: { brand?: { name?: string } | null }) => t.brand?.name ?? '\uffff'
-  const shownTasks = byBrand ? [...tasks].sort((a, b) => brandKey(a).localeCompare(brandKey(b))) : tasks
+  const sortedTasks = byBrand ? [...tasks].sort((a, b) => brandKey(a).localeCompare(brandKey(b))) : tasks
+  // Speed audit SPD-09 (1 Dec 2026): finished work no longer draws in full. The
+  // Published column (and a simple board's done column) shows the latest
+  // FOLD_AT cards to reach it, in the board's sort, with "Show all" for the
+  // rest. 349 of the Content board's 452 cards were published, and every one
+  // was redrawn on each change. The header still counts them all.
+  const t = useTranslations('board')
+  const [unfolded, setUnfolded] = useState(false)
+  const foldable = (stage.id === 'publish' || String(stage.id) === 's-done') && sortedTasks.length > FOLD_AT
+  const keep = foldable && !unfolded
+    ? new Set([...sortedTasks].sort((a, b) => doneKey(b).localeCompare(doneKey(a))).slice(0, FOLD_AT).map(x => x.id))
+    : null
+  const shownTasks = keep ? sortedTasks.filter(x => keep.has(x.id)) : sortedTasks
 
   const stageOwner = stage.owner_role
     ? members.find(m => m.role === stage.owner_role) ?? null
@@ -168,6 +184,14 @@ export function KanbanColumn({
             </Fragment>
           ))}
         </SortableContext>
+
+        {foldable && (
+          <button type="button" data-fold-toggle={unfolded ? 'open' : 'folded'} onClick={() => setUnfolded(v => !v)}
+            className="fx-hov-tint fx-focus"
+            style={{ padding: '6px 6px', borderRadius: 8, fontSize: 12.5, fontWeight: 700, color: ink, background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'start' }}>
+            {unfolded ? t('showLatestDone', { count: FOLD_AT }) : t('showAllDone', { count: sortedTasks.length })}
+          </button>
+        )}
 
         {onAddTask && (
           <button

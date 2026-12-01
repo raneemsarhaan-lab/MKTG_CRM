@@ -170,6 +170,29 @@ export async function ensureBrandSheetFolder(brandId: string): Promise<{ success
 }
 
 /**
+ * Speed audit SPD-07 (1 Dec 2026): a Space, folder or brand Sheet opened with two
+ * server calls in a row (the folder list, then its workbook); server calls from
+ * one page wait for each other. One call now answers both.
+ */
+export async function openNodeWorkbook(nodeIn: string): Promise<{ success: true; folder: FolderSummary; folders: FolderSummary[]; sheets: SheetSummary[]; linkedKey: string } | Fail> {
+  const all = await listFolders()
+  const r = await ensureNodeWorkbook(nodeIn)
+  if (!r.success) return r
+  return { ...r, folders: all.success ? all.folders : [] }
+}
+
+/** Speed audit SPD-07: a shared folder's Sheet (Content, Video) in one call: the folder list and its tabs. */
+export async function openFolderWorkbook(kind: string): Promise<{ success: true; folder: FolderSummary; folders: FolderSummary[]; sheets: SheetSummary[] } | Fail> {
+  const all = await listFolders()
+  if (!all.success) return all
+  const f = all.folders.find(x => x.kind === kind)
+  if (!f) return fail('not_found')
+  const s = await listSheets(f.id)
+  if (!s.success) return s
+  return { success: true, folder: f, folders: all.folders, sheets: s.sheets }
+}
+
+/**
  * Spec 021 (T081): the workbook behind a Space's, brand's or My tasks' Sheet tab —
  * the same tabs, toolbar and formatting as /sheets. Its first tab is the live
  * Tasks sheet (kind 'linked_tasks', linked_key 'tasks:<node>'); the team can add

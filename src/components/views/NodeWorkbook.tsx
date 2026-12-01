@@ -19,7 +19,7 @@ import { useTranslations } from 'next-intl'
 import { useSearchParams } from 'next/navigation'
 import { Workbook } from '@/components/sheets/Workbook'
 import { sheetsApi } from '@/components/sheets/api'
-import { createSheet, ensureNodeWorkbook, listFolders, listSheets } from '@/actions/sheets'
+import { createSheet, openFolderWorkbook, openNodeWorkbook } from '@/actions/sheets'
 import { deleteTab, duplicateTab, unlinkTab } from '@/actions/sheet-tabs'
 import { useRouter } from 'next/navigation'
 import type { RowsTabsHost } from '@/components/sheets/Workbook'
@@ -69,24 +69,22 @@ export function NodeWorkbook({ data, node, folder, linked, brandId = null, space
     const timer = window.setTimeout(() => give('timeout', `no answer within ${OPEN_LIMIT_MS / 1000} s`), OPEN_LIMIT_MS)
     void (async () => {
       try {
-        const all = await listFolders()
-        const folders = all?.success ? all.folders : []
         if (node) {
           step = 'workbook'
-          const r = await ensureNodeWorkbook(node)
+          const r = await openNodeWorkbook(node)
           if (!live) return
           if (!r?.success) { give(r?.error ?? 'generic'); return }
           live = false
-          setLoaded({ folder: r.folder, folders: [r.folder, ...folders], sheets: mine(r.sheets) })
-        } else if (folder) {
-          const f = folders.find(x => x.kind === folder)
-          if (!f) { give('gone', all?.success ? 'no such folder' : all); return }
+          setLoaded({ folder: r.folder, folders: [r.folder, ...r.folders], sheets: mine(r.sheets) })
+          return
+        }
+        if (folder) {
           step = 'tabs'
-          const s = await listSheets(f.id)
+          const r = await openFolderWorkbook(folder)
           if (!live) return
-          if (!s?.success) { give(s?.error ?? 'generic'); return }
+          if (!r?.success) { give(r?.error === 'not_found' ? 'gone' : r?.error ?? 'generic', r); return }
           live = false
-          setLoaded({ folder: f, folders, sheets: s.sheets })
+          setLoaded({ folder: r.folder, folders: r.folders, sheets: r.sheets })
         }
       } catch (e) {
         give('error', e)

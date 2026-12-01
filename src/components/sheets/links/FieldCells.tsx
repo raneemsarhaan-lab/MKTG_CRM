@@ -21,6 +21,7 @@ import { PersonChip } from '@/components/sheet/PersonChip'
 import { SheetMenu, type MenuItem } from '@/components/sheet/SheetMenu'
 import { PRIORITY_COLOR } from '@/lib/priorities'
 import { intlLocale } from '@/lib/sheet-format'
+import { dtf } from '@/lib/intl-cache'
 
 export interface FieldChoices {
   people: { id: string; name: string; color: string | null; avatar: string | null }[]
@@ -74,7 +75,7 @@ export function FieldValue({ field, raw, map, people, plain }: { field: TaskFiel
       if (!raw) return null
       const d = new Date(`${raw}T00:00`)
       const late = raw < today()
-      return <span className={`fx-fd-due${late ? ' is-late' : ''}`}>{Number.isNaN(+d) ? raw : new Intl.DateTimeFormat(intlLocale(locale), { day: 'numeric', month: 'short' }).format(d)}</span>
+      return <span className={`fx-fd-due${late ? ' is-late' : ''}`}>{Number.isNaN(+d) ? raw : dtf(intlLocale(locale), { day: 'numeric', month: 'short' }).format(d)}</span>
     }
     case 'task':
       if (raw && plain) return <a className="fx-sheet-link fx-sheet-ellipsis" href={raw} target="_blank" rel="noopener noreferrer" tabIndex={-1} data-open-task=""

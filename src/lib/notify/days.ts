@@ -1,3 +1,4 @@
+import { dtf } from '@/lib/intl-cache'
 /**
  * Dates in the team's time zone (spec 012 FR-050, R9). Pure.
  *
@@ -9,12 +10,12 @@ export const DEFAULT_TZ = 'Africa/Cairo'
 
 /** YYYY-MM-DD for `now` in `tz`. */
 export function teamDay(now: Date, tz = DEFAULT_TZ): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
+  return dtf('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
 }
 
 /** The hour and minute of `now` in `tz`. */
 export function teamClock(now: Date, tz = DEFAULT_TZ): { h: number; m: number } {
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now)
+  const parts = dtf('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now)
   return { h: Number(parts.find(p => p.type === 'hour')?.value ?? 0), m: Number(parts.find(p => p.type === 'minute')?.value ?? 0) }
 }
 

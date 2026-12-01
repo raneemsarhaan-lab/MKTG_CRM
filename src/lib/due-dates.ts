@@ -1,3 +1,4 @@
+import { dtf } from '@/lib/intl-cache'
 /**
  * Publishing dates and due dates. Pure: used by the server actions, the
  * migration, Settings' live example, the views and the lab.
@@ -28,7 +29,7 @@ export const isDay = (v: unknown): v is string => typeof v === 'string' && ISO.t
 
 /** Today's date in Cairo, YYYY-MM-DD. */
 export function cairoToday(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: CAIRO, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
+  return dtf('en-CA', { timeZone: CAIRO, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
 }
 
 /** A day as a Date at UTC midnight (for arithmetic and the database's date columns). */
@@ -100,7 +101,7 @@ export function formatDay(iso: string | null | undefined, locale = 'en', today: 
   if (!isDay(day)) return ''
   const withYear = day.slice(0, 4) !== today.slice(0, 4)
   // Built from its parts so every locale reads weekday, day, month[, year] with plain spaces.
-  const parts = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', {
+  const parts = dtf(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', {
     timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}),
   }).formatToParts(dayDate(day))
   const part = (type: string) => parts.find(p => p.type === type)?.value ?? ''
@@ -134,5 +135,5 @@ export function sheetDate(iso: string | null | undefined, locale = 'en'): string
   if (!iso) return ''
   const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`)
   if (Number.isNaN(d.getTime())) return ''
-  return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(d)
+  return dtf(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(d)
 }

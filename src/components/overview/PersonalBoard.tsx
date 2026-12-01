@@ -12,7 +12,7 @@ import { BigStat } from './BigStat'
 import { CapacityBar } from './CapacityBar'
 import { TaskPanel } from './TaskPanel'
 import { MemberCard } from './MemberCard'
-import { TaskModal } from '@/components/kanban/TaskModal'
+import { TaskModal } from '@/components/views/lazy'
 
 type TaskWithRelations = Task & {
   brand: Brand

@@ -44,6 +44,7 @@ import { offFeatureFor } from '@/lib/brand-features'
 import { useLinkedFormats } from '@/components/sheet/useLinkedFormats'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLinkedMenu } from '@/components/sheet/useLinkedMenu'
+import { dtf } from '@/lib/intl-cache'
 
 export const CONTENT_COLS = ['title', 'type', 'status', 'media', 'assignee', 'doc', 'design', 'task', 'post', 'published', 'pillar', 'date', 'archive'] as const
 export type ContentCol = typeof CONTENT_COLS[number]
@@ -75,7 +76,7 @@ export function pieceLink(task: Task, col: typeof LINK_COLS[number]): string | n
 export function shortDate(ymd: string | null | undefined, lang = 'en'): string {
   if (!ymd) return ''
   const d = new Date(`${ymd.slice(0, 10)}T00:00:00`)
-  return Number.isNaN(d.getTime()) ? '' : new Intl.DateTimeFormat(intlLocale(lang), { day: 'numeric', month: 'short' }).format(d)
+  return Number.isNaN(d.getTime()) ? '' : dtf(intlLocale(lang), { day: 'numeric', month: 'short' }).format(d)
 }
 
 export interface ContentGridProps {

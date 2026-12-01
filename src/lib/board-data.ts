@@ -22,12 +22,14 @@ const privateSheets = (memberId: string) => ({
   NOT: [{ sheet: { startsWith: 'me:' } }, { AND: [{ sheet: { startsWith: 'tasks:me:' } }, { NOT: { sheet: `tasks:me:${memberId}` } }] }],
 })
 
-export async function loadBoardData(member: SessionMember) {
+export async function loadBoardData(member: SessionMember, opts: { withTasks?: boolean } = {}) {
   const now = new Date()
+  // Speed audit SPD-03 (1 Dec 2026): a page that shows no tasks (a brand's Settings) skips them.
+  const withTasks = opts.withTasks !== false
   // Sheet 2b: every theme's pieces have rows, and linked rows follow their tasks.
-  await syncContentSheet().catch(e => console.error('[content] sync failed', e))
+  if (withTasks) await syncContentSheet().catch(e => console.error('[content] sync failed', e))
   const [tasks, members, brands, contentTypes, slaRows, themes, reads, snoozes, prefs, sheetColumns, sheetValues, rowHeights, spaces, spaceMembers, taskSpaces, linkedViews, ws, spaceStages, taskSpaceStages, taskFields, typeFields, fieldValues, milestones, tags, templates, contentRows] = await Promise.all([
-    prisma.task.findMany({
+    withTasks ? prisma.task.findMany({
       include: {
         brand:      true,
         // Names only — the card shows the project under the brand, and the
@@ -69,7 +71,7 @@ export async function loadBoardData(member: SessionMember) {
         { due_date: { sort: 'asc', nulls: 'last' } },
         { created_at: 'desc' },
       ],
-    }),
+    }) : Promise.resolve([]),
     prisma.member.findMany({ orderBy: { name: 'asc' } }),
     prisma.brand.findMany({ orderBy: { name: 'asc' } }),
     prisma.contentType.findMany({ orderBy: { label: 'asc' } }),

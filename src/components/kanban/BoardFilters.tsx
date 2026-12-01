@@ -15,6 +15,7 @@ import { calDaysBetween } from '@/lib/utils'
 import { cairoToday, daysBetween, isOverdue } from '@/lib/due-dates'
 import { intlLocale } from '@/lib/sheet-format'
 import type { AlertStatus, Member, SLAConfig, Task } from '@/types/index'
+import { dtf } from '@/lib/intl-cache'
 
 /**
  * Board filters.
@@ -337,7 +338,7 @@ export function FiltersButton({ filters, onChange, tasks, members, themes = [] }
   // The range reads as dates, in the reader's language, not as ISO strings.
   // The values are calendar days, so they are formatted at UTC midnight to
   // keep a time zone from moving them a day.
-  const dayFmt = new Intl.DateTimeFormat(intlLocale(locale), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+  const dayFmt = dtf(intlLocale(locale), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
   const showDay = (d: string) => (d ? dayFmt.format(new Date(`${d}T00:00:00Z`)) : '…')
   const dueText = filters.duePreset !== 'any'
     ? ({ overdue: tf('overdue'), today: tf('dueToday'), week: tf('next7'), none: tf('noDue') })[filters.duePreset]

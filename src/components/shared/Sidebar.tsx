@@ -3,7 +3,7 @@
 import { MomentumWordmark } from './Logo'
 
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/shared/NavLink'
 import { usePathname } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import type { Member, NavTree as NavTreeData, PinnedFolder } from '@/types/index'

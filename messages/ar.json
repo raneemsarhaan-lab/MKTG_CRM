@@ -28,7 +28,9 @@
     "allBrands": "جميع البراندات",
     "search": "بحث في المهام...",
     "newTask": "+ مهمة جديدة",
-    "empty": "فارغ"
+    "empty": "فارغ",
+    "showAllDone": "عرض الكل ({count})",
+    "showLatestDone": "عرض آخر {count} فقط"
   },
   "overview": {
     "myDay": "☀️ يومي",

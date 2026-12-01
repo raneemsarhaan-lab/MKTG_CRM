@@ -16,6 +16,7 @@ import { CardDrawer, CardGroup, DraftCard, DrawerField } from '@/components/shee
 import type { GridCol } from '@/components/sheet/GridCore'
 import { pieceLink, LINK_COLS } from './ContentGrid'
 import type { ContentRow } from './rows'
+import { dtf } from '@/lib/intl-cache'
 
 export type ContentCardFilter = { late: boolean; missing: boolean }
 
@@ -54,7 +55,7 @@ export function ContentCards({ rows, members, filter, stageName, canEdit, onOpen
   const locale = useLocale()
   const today = ymd(new Date())
   const byId = useMemo(() => new Map(members.map(m => [m.id, m])), [members])
-  const dayFmt = useMemo(() => new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }), [locale])
+  const dayFmt = useMemo(() => dtf(locale === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }), [locale])
   const dueText = (d: string) => dayFmt.format(new Date(`${d.slice(0, 10)}T00:00:00Z`))
   const [openKey, setOpenKey] = useState<string | null>(null)
 
