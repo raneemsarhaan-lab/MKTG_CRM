@@ -1591,11 +1591,9 @@ function KanbanBoardInner({
         onDragEnd={handleDragEnd}
         onDragCancel={() => { setActiveDragId(null); setOverStage(null) }}
       >
-        {/* §7 board: fixed 244px columns on a single scrolling row.
-            On a phone the same columns stack — see .fx-board-cols. Eleven
-            columns at 244px is about seven screens wide, and shrinking them
-            makes a worse tool rather than a smaller one; stacked, each stage
-            is a heading with its cards at full width under it. */}
+        {/* §7 board: fixed 244px columns on a single scrolling row. On a phone
+            each column is nearly the screen's width and the row swipes, one
+            status at a time — see .fx-board-cols. */}
         {/* Spec 027 (US1): on a Space page, List shows the same board as a compact list; it never opens the sheet. */}
         {hosted && boardLayout === 'list' ? (
           <div data-board-list="">
