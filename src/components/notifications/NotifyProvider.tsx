@@ -23,6 +23,8 @@ import { NotificationToasts, type Toast } from './NotificationToasts'
 // Speed audit SPD-05: 5 s, so a colleague's change shows on an open board within a few seconds.
 const VISIBLE_MS = 5_000
 const HIDDEN_MS = 60_000
+/** No typing, clicking or scrolling for this long: the person is away, and phone alerts go out again. */
+const IDLE_MS = 60_000
 
 export interface NotifyContextValue {
   api: NotifyApi
@@ -81,6 +83,15 @@ export function NotifyProvider({ api, meId, storedLocale, children }: {
   const known = useRef<Set<string> | null>(null)
   const timer = useRef<number | null>(null)
   const inFlight = useRef(false)
+  /** The last time this person typed, clicked, scrolled or touched in this tab. */
+  const lastInput = useRef(Date.now())
+  useEffect(() => {
+    const seen = () => { lastInput.current = Date.now() }
+    const opts = { passive: true, capture: true } as const
+    const kinds = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'pointermove'] as const
+    for (const k of kinds) window.addEventListener(k, seen, opts)
+    return () => { for (const k of kinds) window.removeEventListener(k, seen, opts) }
+  }, [])
 
   const announce = useCallback(async (fresh: string[]) => {
     if (dndRef.current || document.visibilityState !== 'visible') return
@@ -97,7 +108,10 @@ export function NotifyProvider({ api, meId, storedLocale, children }: {
     if (inFlight.current) return
     inFlight.current = true
     try {
-      const active = document.visibilityState === 'visible' && document.hasFocus()
+      // Active = using Momentum right now: the tab is in front AND touched in the last minute. A tab left
+      // focused on an idle computer used to count as active all day, so phone alerts (mentions, comments)
+      // were held back in favour of a toast nobody saw (audit, 1 Dec 2026).
+      const active = document.visibilityState === 'visible' && document.hasFocus() && Date.now() - lastInput.current < IDLE_MS
       const p = await api.pulse(active)
       if (!p) return
       // Speed audit SPD-05: tell open boards whether anything changed (they reload only then).

@@ -153,7 +153,11 @@ export async function runDailySummary(now = new Date()): Promise<number> {
 export async function runCleanup(now = new Date()): Promise<number> {
   const cutoff = new Date(now.getTime() - 90 * 24 * 3600_000)
   const r = await prisma.notification.deleteMany({ where: { read_at: { not: null, lt: cutoff } } })
-  await prisma.dueReminder.deleteMany({ where: { due_date: { lt: new Date(now.getTime() - 30 * 24 * 3600_000) } } })
+  // Old reminder keys go only when they no longer guard anything: the task's due date moved, or it was
+  // published, archived or deleted. A task still overdue on that date keeps its key, or the next hourly run
+  // would announce it again (user, 1 Dec 2026: the same overdue tasks alerted after every restart past 03:00).
+  await prisma.$executeRaw`DELETE FROM due_reminders r WHERE r.due_date < ${new Date(now.getTime() - 30 * 24 * 3600_000)}::date
+    AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.id = r.task_id AND t.due_date = r.due_date AND t.status <> 'publish' AND t.dropped_at IS NULL)`
   await prisma.emailDigest.deleteMany({ where: { day: { lt: new Date(now.getTime() - 30 * 24 * 3600_000) } } })
   // Spec 015 (T057) clears formats and comment threads whose row, column or task is gone. It is NOT
   // run in this release (user, 25 Nov 2026: nothing deletes live rows until its removal is approved):
