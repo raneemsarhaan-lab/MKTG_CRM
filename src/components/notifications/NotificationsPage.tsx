@@ -68,7 +68,7 @@ export function NotificationsPage() {
         </select>
       </div>
       <section className="fx-nt-card">
-        <NotificationList list={list} meId={ctx?.meId ?? ''} onOpen={open}
+        <NotificationList list={list} meId={ctx?.meId ?? ''} onOpen={open} selectable
                           emptyText={filtered ? { title: t('history.none') } : undefined} />
       </section>
     </div>

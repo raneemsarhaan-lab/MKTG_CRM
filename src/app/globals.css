@@ -455,21 +455,24 @@ html { -webkit-tap-highlight-color: transparent; }
   .fx-motivation-extra { display: none !important; }
 
   /* ── The board ────────────────────────────────────────────────────────────
-     Eleven 244px columns on one scrolling row is about seven phone screens
-     wide. Squeezing them would make a worse tool, not a smaller one, so the
-     same columns stack instead: each stage a heading with its cards at full
-     width beneath it. The board's own component already draws that; it only
-     needed to stop flowing sideways. Empty stages are dropped in the
-     component — stacked, they are headings with nothing under them. */
+     Owner, 1 Dec 2026: statuses side by side on a phone too. Each status is a
+     column nearly as wide as the screen; a swipe moves to the next one, and
+     the edge of the next column peeks in to say there is more. A column is as
+     tall as its cards: the page scrolls up and down, the row left and right.
+     Empty stages are dropped in the component, so there is less to swipe. */
   .fx-board-cols {
-    grid-auto-flow: row !important;
-    grid-auto-columns: auto !important;
-    overflow-x: visible !important;
+    grid-auto-flow: column !important;
+    grid-auto-columns: calc(100vw - 64px) !important;
+    overflow-x: auto !important;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 14px;
     padding: 0 14px 16px !important;
-    gap: 18px !important;
+    gap: 12px !important;
+    scrollbar-width: none;
   }
-  /* Each column scrolled internally to fit a fixed-height row; stacked, the
-     page does the scrolling and a column is as tall as its cards. */
+  .fx-board-cols::-webkit-scrollbar { display: none; }
+  .fx-board-cols > * { scroll-snap-align: start; }
   .fx-board-cols > div > div:last-child { overflow-y: visible !important; }
 
   /* Two-up hero cards stack. Only the second row is left on a phone (see
@@ -3793,3 +3796,41 @@ body:has(.fx-pc-scrim) .fx-sheet-toast { z-index: 95; }
   .fx-mt-row { grid-template-columns: 22px minmax(0, 1fr) !important; row-gap: 6px !important; }
   .fx-mt-side { grid-column: 2; justify-content: space-between; padding-top: 0 !important; }
 }
+
+/* Owner, 1 Dec 2026: the board toolbar's search box, beside Filters and Sort; the same height and corners as their buttons. */
+.fx-hd-findbox { display: inline-flex; align-items: center; gap: 8px; flex: 0 1 260px; min-width: 180px; height: 42px; padding: 0 12px; border: 1px solid var(--hd-input); border-radius: 12px; background: var(--hd-panel); color: var(--hd-muted); cursor: text; box-sizing: border-box; }
+.fx-hd-findbox:hover { border-color: var(--hd-input-hover); }
+.fx-hd-findbox:focus-within { border-color: var(--hd-purple); box-shadow: 0 0 0 3px var(--hd-purple-soft); }
+.fx-hd-findbox.has-value { border-color: var(--hd-purple); }
+.fx-hd-findbox svg { flex: none; }
+.fx-hd-findbox input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: none; font: 500 14px var(--font-body); color: var(--hd-text); }
+.fx-hd-findbox input::placeholder { color: var(--hd-muted); }
+.fx-hd-findbox input::-webkit-search-cancel-button { display: none; }
+.fx-hd-findbox-x { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 50%; background: var(--hd-surface); color: var(--hd-text); font-size: 16px; line-height: 1; cursor: pointer; }
+@media (max-width: 767px) {
+  .fx-hd-findbox { flex: none; width: 200px; min-width: 0; height: 44px; }
+}
+/* The box shows the focus ring; the field inside it needs no second one. */
+.fx-hd-tools .fx-hd-findbox input:focus, .fx-hd-tools .fx-hd-findbox input:focus-visible { outline: none !important; box-shadow: none !important; }
+
+/* Owner, 1 Dec 2026: the history's bulk selection — a tick box before each row, and a bar above the list. */
+.fx-nt-row.is-selectable { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: start; }
+.fx-nt-row.is-selected { background: var(--nt-tint-hover); box-shadow: inset 0 0 0 1.5px var(--hd-purple); }
+.fx-nt-check { display: grid; place-items: center; width: 40px; height: 64px; cursor: pointer; }
+.fx-nt-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--hd-purple); cursor: pointer; }
+.fx-nt-bulk { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 6px 6px; padding: 4px 10px 4px 0; min-height: 48px; border-bottom: 1px solid var(--hd-line); background: var(--hd-panel); }
+.fx-nt-bulk .fx-nt-check { height: 40px; }
+.fx-nt-bulk.is-on { border-radius: 12px; border: 1px solid #DDD0FB; background: #F6F2FF; }
+.fx-nt-bulk-n { font: 700 14px var(--font-body); color: var(--hd-ink); margin-inline-end: 6px; }
+.fx-nt-bulk-n.is-hint { font-weight: 500; color: var(--hd-muted); }
+.fx-nt-bulk-btn { height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--hd-input); background: var(--hd-panel); font: 600 13.5px var(--font-body); color: var(--hd-text); cursor: pointer; }
+.fx-nt-bulk-btn:hover { border-color: var(--hd-input-hover); }
+.fx-nt-bulk-btn.is-primary { background: var(--hd-purple); border-color: var(--hd-purple); color: #fff; }
+.fx-nt-bulk-btn.is-quiet { border-color: transparent; background: none; color: var(--hd-muted); }
+.fx-nt-bulk > :nth-child(3) { margin-inline-start: auto; }
+.fx-nt-bulk:not(.is-on) > .fx-nt-bulk-btn { margin-inline-start: auto; }
+/* Touch screens always show ⋯: keep the sentence clear of it. */
+@media (hover: none) { .fx-nt-row-main { padding-inline-end: 44px; } .fx-nt-more { inset-inline-end: 6px; } }
+/* Owner, 1 Dec 2026: a Google Drive link's tile shows Drive's mark. */
+.fx-att-file.is-drive { display: grid; place-items: center; }
+.fx-att-drive { display: block; }

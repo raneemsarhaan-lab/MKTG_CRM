@@ -52,6 +52,8 @@ export interface ContentDraft { key: string; themeId: string; pillarId: string |
 export interface ContentRowOptions {
   mine: boolean
   showArchived: boolean
+  /** Owner, 1 Dec 2026: published pieces are hidden unless this is on (missing means shown). */
+  showPublished?: boolean
   me: string
   collapsed: ReadonlySet<string>
   expanded: ReadonlySet<string>
@@ -108,7 +110,7 @@ export function buildContentRows(tasks: Task[], themesIn: ContentTheme[], o: Con
   let n = 1
   const byId = new Map(tasks.map(t => [t.id, t]))
   const recs = o.recs ?? []
-  const shownTask = (t: Task) => (o.showArchived || !t.dropped_at) && (!o.mine || t.task_owner_id === o.me || t.assignee_id === o.me || !!t.assignee_ids?.includes(o.me))
+  const shownTask = (t: Task) => (o.showArchived || !t.dropped_at) && (o.showPublished !== false || t.status !== 'publish') && (!o.mine || t.task_owner_id === o.me || t.assignee_id === o.me || !!t.assignee_ids?.includes(o.me))
   const onBoard = o.boardTasks ? new Set(o.boardTasks.map(t => t.id)) : null
   /** The Board's filter hides this task (only while Mine or a filter is on). */
   const hidden = (id: string) => !!(o.boardFiltered && onBoard && !onBoard.has(id))

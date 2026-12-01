@@ -6,6 +6,7 @@
  * pillars group pieces; every row is a task, moved by the board's own rules.
  * Paste plan brings the Content Library Google Sheet in.
  */
+import { useShowPublished } from '@/lib/use-show-published'
 import { ConfirmDialog } from '@/components/sheets/Dialogs'
 import type { Priority } from '@/types/index'
 import { PRIORITIES, priorityColor } from '@/lib/priorities'
@@ -112,6 +113,9 @@ export function ContentSheet(p: ContentSheetProps) {
   useEffect(() => {
     try { if (window.localStorage.getItem('momentum.content.archived') === '0') setShowArchived(false) } catch { /* private mode */ }
   }, [])
+  // Owner, 1 Dec 2026: published pieces are hidden until Show published (Settings, Display options or Data).
+  const [showPublished, setShowPublished] = useShowPublished()
+  const togglePublished = () => setShowPublished(!showPublished)
   function toggleArchived() {
     setShowArchived(v => {
       try { window.localStorage.setItem('momentum.content.archived', v ? '0' : '1') } catch { /* private mode */ }
@@ -130,10 +134,12 @@ export function ContentSheet(p: ContentSheetProps) {
   const toggle = (set: React.Dispatch<React.SetStateAction<Set<string>>>, id: string) =>
     set(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
 
+  // Phone chip "Missing link" looks at published pieces, so it shows them while it is on.
+  const [missingOnly, setMissingOnly] = useState(false)
   const rows = useMemo(() => buildContentRows(p.tasks, p.themes, {
-    mine, showArchived, me: me.id, collapsed: groupMode === 'theme' ? collapsed : noneCollapsed, expanded, drafts, query: p.query, recs: p.rows,
+    mine, showArchived, showPublished: showPublished || missingOnly, me: me.id, collapsed: groupMode === 'theme' ? collapsed : noneCollapsed, expanded, drafts, query: p.query, recs: p.rows,
     boardTasks: p.boardTasks, boardFiltered: p.boardFiltered, noThemeLabel: t('noTheme'), tabRows: !!p.tab || (!!p.boardTasks && !!p.rows),
-  }), [p.tasks, p.themes, mine, showArchived, me.id, collapsed, groupMode, noneCollapsed, expanded, drafts, p.query, p.rows, p.boardTasks, p.boardFiltered, p.tab, t])
+  }), [p.tasks, p.themes, mine, showArchived, showPublished, missingOnly, me.id, collapsed, groupMode, noneCollapsed, expanded, drafts, p.query, p.rows, p.boardTasks, p.boardFiltered, p.tab, t])
   /** Sheet 2b: rows live on the server when the host has them; otherwise every piece is a row. */
   const rowsOn = !!p.rows && !!p.api.addRow
   const recs = p.rows ?? []
@@ -145,7 +151,6 @@ export function ContentSheet(p: ContentSheetProps) {
   const [phoneView, setPhoneView] = usePhoneView()
   const cards = phone && phoneView === 'cards'
   const [lateOnly, setLateOnly] = useState(false)
-  const [missingOnly, setMissingOnly] = useState(false)
   /** This sheet's pieces, for the chips' counts. */
   const sheetPieces = useMemo(() => p.themes.flatMap(th => piecesIn(p.tasks, th.id, p.rows)), [p.tasks, p.themes, p.rows])
   const summary = useMemo(() => summariseContent(sheetPieces), [sheetPieces])
@@ -821,7 +826,7 @@ export function ContentSheet(p: ContentSheetProps) {
 
   // The Data menu's commands for this sheet (the toolbar no longer carries them).
   const commands = useRef<(c: RowsCommand) => void>(() => {})
-  commands.current = c => { if (c === 'pastePlan') setPaste({ cells: null }); else if (c === 'mine') setMine(v => !v); else toggleArchived() }
+  commands.current = c => { if (c === 'pastePlan') setPaste({ cells: null }); else if (c === 'mine') setMine(v => !v); else if (c === 'published') togglePublished(); else toggleArchived() }
   useEffect(() => {
     const on = (e: Event) => commands.current((e as CustomEvent<RowsCommand>).detail)
     document.addEventListener(ROWS_COMMAND, on)
@@ -844,7 +849,7 @@ export function ContentSheet(p: ContentSheetProps) {
   const linkLabel = (col: LinkCol) => t(`links.${col}`)
 
   return (
-    <div className="fx-sheet" data-content-sheet="" data-mine={mine} data-archived={showArchived} ref={sheetRootRef}>
+    <div className="fx-sheet" data-content-sheet="" data-mine={mine} data-archived={showArchived} data-published={showPublished} ref={sheetRootRef}>
       {/* The header's third row on the Content tab (spec 011 R2): the sheet's
           own controls. Pipeline | Content are the header's tabs now. */}
       {/* Phones (design/sheets-ux.html): Cards or Grid, and in Cards the filter chips. */}
@@ -856,6 +861,7 @@ export function ContentSheet(p: ContentSheetProps) {
               <Chip on={mine} label={t('mine')} onClick={() => setMine(v => !v)} data="mine" />
               <Chip on={lateOnly} label={tp('late')} count={lateCount} tone="red" onClick={() => setLateOnly(v => !v)} data="late" />
               <Chip on={missingOnly} label={tp('missingLink')} count={summary.noLink} tone="amber" onClick={() => setMissingOnly(v => !v)} data="missing" />
+              <Chip on={showPublished} label={tp('published')} count={summary.published} onClick={togglePublished} data="published" />
               <Chip on={showArchived} label={tp('archived')} count={summary.archived} onClick={toggleArchived} data="archived" />
             </span>
           )}

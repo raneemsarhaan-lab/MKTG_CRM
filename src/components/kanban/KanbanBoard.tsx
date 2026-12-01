@@ -1,5 +1,6 @@
 'use client'
 
+import { useShowPublished } from '@/lib/use-show-published'
 import { bulkSetTaskSpace } from '@/actions/task-spaces'
 import { canActOn } from '@/lib/task-access'
 import { CardActionsProvider, useCardActions } from './CardActions'
@@ -452,6 +453,8 @@ function KanbanBoardInner({
   const [byBrand, setByBrand] = useState(false)
   useEffect(() => { try { setByBrand(window.localStorage.getItem(byBrandKey) === '1') } catch { /* private mode */ } }, [byBrandKey])
   const chooseByBrand = (v: boolean) => { setByBrand(v); try { window.localStorage.setItem(byBrandKey, v ? '1' : '0') } catch { /* private mode */ } }
+  // Owner, 1 Dec 2026: published tasks are hidden until Settings › Show published (the page header).
+  const [showPublished] = useShowPublished()
   // QA 26 Nov 2026 (F12): the same Mine as the page's List and Calendar views (useMineScope).
   const [scope, chooseScope] = useMineScope(scopeKey, hosted || pageKey ? 'team' : 'me')
 
@@ -497,11 +500,11 @@ function KanbanBoardInner({
   )
 
   const filteredTasks = useMemo(
-    () => applyBoardFilters(scopedTasks, filters, {
+    () => applyBoardFilters(showPublished ? scopedTasks : scopedTasks.filter(t => t.status !== 'publish'), filters, {
       valueOf: (tid, fid) => cardFieldCtx?.values.get(tid)?.get(fid),
       currentUserId: currentUser.id, slaConfig, today,
     }),
-    [scopedTasks, filters, currentUser.id, slaConfig, today, cardFieldCtx],
+    [scopedTasks, showPublished, filters, currentUser.id, slaConfig, today, cardFieldCtx],
   )
 
   const tasksByStage = useMemo(() => {
@@ -1456,7 +1459,8 @@ function KanbanBoardInner({
               brandIds={filters.brandIds} onBrandIds={ids => setFilters(f => ({ ...f, brandIds: ids }))}
               noProject={null}
               filters={<FiltersButton filters={filters} onChange={setFilters} tasks={liveTasks} members={members} themes={themes} />}
-              sort={null} view="board" onView={() => {}} display={null} noViewPair />
+              sort={null} view="board" onView={() => {}} display={null} noViewPair
+              search={{ value: filters.search, onChange: v => setFilters(f => ({ ...f, search: v })) }} />
           </div>
         )}
         <ContentSheet
@@ -1534,6 +1538,7 @@ function KanbanBoardInner({
           noProject={noProject}
           filters={<FiltersButton filters={filters} onChange={setFilters} tasks={liveTasks} members={members} themes={themes} />}
           sort={<SortMenu value={sortBy} onChange={chooseSort} onReset={resetSort} noPriority={!featureOnAny(liveTasks.map(x => x.brand), 'priorities')} />}
+          search={{ value: filters.search, onChange: v => setFilters(f => ({ ...f, search: v })) }}
           view={hosted && boardLayout === 'list' ? 'sheet' : 'board'}
           onView={v => (hosted ? chooseLayout(v === 'sheet' ? 'list' : 'cards') : setView(v))}
           layoutToggle={hosted}
@@ -1602,11 +1607,9 @@ function KanbanBoardInner({
         onDragEnd={handleDragEnd}
         onDragCancel={() => { setActiveDragId(null); setOverStage(null) }}
       >
-        {/* §7 board: fixed 244px columns on a single scrolling row.
-            On a phone the same columns stack — see .fx-board-cols. Eleven
-            columns at 244px is about seven screens wide, and shrinking them
-            makes a worse tool rather than a smaller one; stacked, each stage
-            is a heading with its cards at full width under it. */}
+        {/* §7 board: fixed 244px columns on a single scrolling row. On a phone
+            each column is nearly the screen's width and the row swipes, one
+            status at a time — see .fx-board-cols. */}
         {/* Spec 027 (US1): on a Space page, List shows the same board as a compact list; it never opens the sheet. */}
         {hosted && boardLayout === 'list' ? (
           <div data-board-list="">

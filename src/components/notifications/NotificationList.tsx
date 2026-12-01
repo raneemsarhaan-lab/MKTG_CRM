@@ -29,7 +29,10 @@ function useNow() {
   return now
 }
 
-export function NotificationRow({ n, actors, ownParent, now, onOpen, onRead, onMute, muted }: {
+export function NotificationRow({ n, actors, ownParent, now, onOpen, onRead, onMute, muted, selected, onSelect }: {
+  /** The history's bulk selection: a tick box before the row. */
+  selected?: boolean
+  onSelect?(on: boolean, shift: boolean): void
   n: AppNotification
   actors: Map<string, NotificationActor>
   ownParent?: boolean
@@ -60,8 +63,15 @@ export function NotificationRow({ n, actors, ownParent, now, onOpen, onRead, onM
   const snip = (n.kind === 'comment' || n.kind === 'reply' || n.kind === 'mention') ? n.meta.snippet : undefined
 
   return (
-    <div ref={rowRef} className={`fx-nt-row${unread ? ' is-unread' : ''}${menu ? ' is-menu' : ''}`}
+    <div ref={rowRef} className={`fx-nt-row${unread ? ' is-unread' : ''}${menu ? ' is-menu' : ''}${onSelect ? ' is-selectable' : ''}${selected ? ' is-selected' : ''}`}
          data-notification={n.id} data-kind={n.kind}>
+      {onSelect && (
+        <label className="fx-nt-check" onClick={e => e.stopPropagation()}>
+          <input type="checkbox" checked={!!selected} aria-label={t('bulk.select')} data-nt-select=""
+                 // A click (or Space) carries Shift; the change event does not.
+                 onChange={() => {}} onClick={e => onSelect(e.currentTarget.checked, e.shiftKey)} />
+        </label>
+      )}
       <button type="button" className="fx-nt-row-main" data-nt-open=""
               onClick={onOpen}
               onKeyDown={e => {
@@ -106,7 +116,9 @@ export function NotificationRow({ n, actors, ownParent, now, onOpen, onRead, onM
   )
 }
 
-export function NotificationList({ list, meId, onOpen, sections = true, emptyText }: {
+export function NotificationList({ list, meId, onOpen, sections = true, emptyText, selectable = false }: {
+  /** Owner, 1 Dec 2026: tick boxes and a bar to mark several read or unread (the history page). */
+  selectable?: boolean
   list: NotificationListState
   meId: string
   onOpen(n: AppNotification): void
@@ -118,6 +130,30 @@ export function NotificationList({ list, meId, onOpen, sections = true, emptyTex
   const sentinel = useRef<HTMLDivElement>(null)
   const [mutedTasks, setMutedTasks] = useState<Set<string>>(new Set())
   const [note, setNote] = useState('')
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const lastPick = useRef<string | null>(null)
+  // A selection only ever holds rows the list still shows (a filter or reload drops the rest).
+  const shownIds = list.items.map(i => i.id)
+  const sel = shownIds.filter(id => picked.has(id))
+  function pick(id: string, on: boolean, shift: boolean) {
+    setPicked(prev => {
+      const next = new Set(prev)
+      const a = lastPick.current ? shownIds.indexOf(lastPick.current) : -1
+      const b = shownIds.indexOf(id)
+      // Shift-click ticks (or clears) every row between the last one and this one.
+      const ids = shift && a >= 0 && b >= 0 ? shownIds.slice(Math.min(a, b), Math.max(a, b) + 1) : [id]
+      for (const x of ids) { if (on) next.add(x); else next.delete(x) }
+      return next
+    })
+    lastPick.current = id
+  }
+  const allOn = sel.length > 0 && sel.length === shownIds.length
+  async function bulk(read: boolean) {
+    const ids = sel
+    await list.setReadMany(ids, read)
+    setPicked(new Set())
+    setNote(read ? t('bulk.doneRead', { n: ids.length }) : t('bulk.doneUnread', { n: ids.length }))
+  }
 
   useEffect(() => {
     const el = sentinel.current
@@ -162,11 +198,35 @@ export function NotificationList({ list, meId, onOpen, sections = true, emptyTex
                      muted={!!n.taskId && mutedTasks.has(n.taskId)}
                      onOpen={() => onOpen(n)}
                      onRead={read => void list.setRead(n.id, read)}
-                     onMute={() => n.taskId && void mute(n.taskId)} />
+                     onMute={() => n.taskId && void mute(n.taskId)}
+                     selected={selectable ? picked.has(n.id) : undefined}
+                     onSelect={selectable ? (on, shift) => pick(n.id, on, shift) : undefined} />
   )
 
   return (
     <div className="fx-nt-list" onKeyDown={onKey} data-nt-list="">
+      {selectable && (
+        <div className={`fx-nt-bulk${sel.length ? ' is-on' : ''}`} role="toolbar" aria-label={t('bulk.label')} data-nt-bulk="">
+          <label className="fx-nt-check">
+            <input type="checkbox" checked={allOn} aria-label={t('bulk.selectAll')} data-nt-select-all=""
+                   ref={el => { if (el) el.indeterminate = sel.length > 0 && !allOn }}
+                   onChange={e => setPicked(e.target.checked ? new Set(shownIds) : new Set())} />
+          </label>
+          {sel.length
+            ? <>
+                <span className="fx-nt-bulk-n" data-nt-bulk-count="">{t('bulk.selected', { n: sel.length })}</span>
+                <button type="button" className="fx-nt-bulk-btn is-primary" data-nt-bulk-read="" onClick={() => void bulk(true)}>✓ {t('markRead')}</button>
+                <button type="button" className="fx-nt-bulk-btn" data-nt-bulk-unread="" onClick={() => void bulk(false)}>{t('markUnread')}</button>
+                <button type="button" className="fx-nt-bulk-btn is-quiet" data-nt-bulk-clear="" onClick={() => setPicked(new Set())}>{t('bulk.clear')}</button>
+              </>
+            : <>
+                <span className="fx-nt-bulk-n is-hint">{t('bulk.selectAll')}</span>
+                {list.items.some(i => !i.read) && (
+                  <button type="button" className="fx-nt-bulk-btn" data-nt-mark-all="" onClick={() => void list.markAll()}>{t('markAll')}</button>
+                )}
+              </>}
+        </div>
+      )}
       {note && <p className="fx-nt-note" role="status">{note}</p>}
       {groups.map(g => (
         <section key={g.key} aria-label={g.key === 'all' ? undefined : t(g.key as 'today' | 'earlier')}>

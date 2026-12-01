@@ -1140,7 +1140,8 @@
       "menu": "Board view",
       "week": "Show your week",
       "upstream": "Columns before design",
-      "byBrand": "Group by brand"
+      "byBrand": "Group by brand",
+      "published": "Show published"
     }
   },
   "header": {
@@ -1186,6 +1187,15 @@
     "all": "All",
     "unread": "Unread",
     "markAll": "Mark all as read",
+    "bulk": {
+      "label": "Selected notifications",
+      "select": "Select",
+      "selectAll": "Select all",
+      "selected": "{n} selected",
+      "clear": "Clear",
+      "doneRead": "{n, plural, one {# notification marked as read} other {# notifications marked as read}}",
+      "doneUnread": "{n, plural, one {# notification marked as unread} other {# notifications marked as unread}}"
+    },
     "markRead": "Mark as read",
     "markUnread": "Mark as unread",
     "mute": "Turn off notifications for this task",
@@ -2462,6 +2472,7 @@
       "rowsPastePlan": "Paste plan…",
       "rowsMine": "Only my rows",
       "rowsArchived": "Show archived",
+      "rowsPublished": "Show published",
       "noComments": "The copied cells have no comments."
     },
     "fields": {
@@ -3606,6 +3617,7 @@
     "copyName": "{name} (copy)",
     "deleteConfirm": "Delete the view “{name}”? Its tasks aren't touched.",
     "simple": {
+      "showPublished": "Show published",
       "crumbs": "Breadcrumb",
       "favourite": "Add to favourites",
       "unfavourite": "Remove from favourites",
@@ -4474,6 +4486,7 @@
   "filters": {
     "search": "Search",
     "searchTasks": "Search tasks",
+    "clearSearch": "Clear search",
     "searchPlaceholder": "Name, owner, theme…",
     "assignee": "Assignee",
     "owner": "Owner",

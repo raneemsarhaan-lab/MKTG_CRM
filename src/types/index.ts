@@ -448,6 +448,8 @@ export interface TaskAttachment {
   content_type?: string | null
   /** On a link attachment: working doc or design (spec 009). */
   link_role?: LinkRole | null
+  /** A link kept in a sheet column, shown with the attachments: 'published', 'post', or the column's name. Changed in its column. */
+  column?: string | null
   uploaded_by?: string
   uploaded_at: string
 }
