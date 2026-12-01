@@ -1138,7 +1138,8 @@
       "menu": "Board view",
       "week": "Show your week",
       "upstream": "Columns before design",
-      "byBrand": "Group by brand"
+      "byBrand": "Group by brand",
+      "published": "Show published"
     }
   },
   "header": {
