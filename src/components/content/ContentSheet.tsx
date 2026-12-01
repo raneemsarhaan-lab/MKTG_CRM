@@ -6,6 +6,7 @@
  * pillars group pieces; every row is a task, moved by the board's own rules.
  * Paste plan brings the Content Library Google Sheet in.
  */
+import { useShowPublished } from '@/lib/use-show-published'
 import { ConfirmDialog } from '@/components/sheets/Dialogs'
 import type { Priority } from '@/types/index'
 import { PRIORITIES, priorityColor } from '@/lib/priorities'
@@ -112,17 +113,9 @@ export function ContentSheet(p: ContentSheetProps) {
   useEffect(() => {
     try { if (window.localStorage.getItem('momentum.content.archived') === '0') setShowArchived(false) } catch { /* private mode */ }
   }, [])
-  // Owner, 1 Dec 2026: published pieces are hidden until Data › Show published; remembered on this device.
-  const [showPublished, setShowPublished] = useState(false)
-  useEffect(() => {
-    try { if (window.localStorage.getItem('momentum.content.published') === '1') setShowPublished(true) } catch { /* private mode */ }
-  }, [])
-  function togglePublished() {
-    setShowPublished(v => {
-      try { window.localStorage.setItem('momentum.content.published', v ? '0' : '1') } catch { /* private mode */ }
-      return !v
-    })
-  }
+  // Owner, 1 Dec 2026: published pieces are hidden until Show published (Settings, Display options or Data).
+  const [showPublished, setShowPublished] = useShowPublished()
+  const togglePublished = () => setShowPublished(!showPublished)
   function toggleArchived() {
     setShowArchived(v => {
       try { window.localStorage.setItem('momentum.content.archived', v ? '0' : '1') } catch { /* private mode */ }

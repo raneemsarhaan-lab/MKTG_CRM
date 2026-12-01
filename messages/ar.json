@@ -3606,6 +3606,7 @@
     "copyName": "{name} (نسخة)",
     "deleteConfirm": "حذف العرض «{name}»؟ لا تتأثر مهامه.",
     "simple": {
+      "showPublished": "عرض المنشور",
       "crumbs": "مسار التنقل",
       "favourite": "إضافة إلى المفضلة",
       "unfavourite": "إزالة من المفضلة",
