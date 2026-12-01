@@ -454,8 +454,8 @@ function KanbanBoardInner({
   const [byBrand, setByBrand] = useState(false)
   useEffect(() => { try { setByBrand(window.localStorage.getItem(byBrandKey) === '1') } catch { /* private mode */ } }, [byBrandKey])
   const chooseByBrand = (v: boolean) => { setByBrand(v); try { window.localStorage.setItem(byBrandKey, v ? '1' : '0') } catch { /* private mode */ } }
-  // Owner, 1 Dec 2026: published tasks are hidden until Show published (Settings, Display options or the sheet's Data menu).
-  const [showPublished, choosePublished] = useShowPublished()
+  // Owner, 1 Dec 2026: published tasks are hidden until Settings › Show published (the page header).
+  const [showPublished] = useShowPublished()
   // QA 26 Nov 2026 (F12): the same Mine as the page's List and Calendar views (useMineScope).
   const [scope, chooseScope] = useMineScope(scopeKey, hosted || pageKey ? 'team' : 'me')
 
@@ -1534,8 +1534,6 @@ function KanbanBoardInner({
               onUpstream={setUpstream}
               byBrand={byBrand}
               onByBrand={brandsInView > 1 ? chooseByBrand : undefined}
-              published={showPublished}
-              onPublished={choosePublished}
             />
           }
         />
