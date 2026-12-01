@@ -48,7 +48,9 @@ for (const sc of chosen) {
     permissions: ['clipboard-read', 'clipboard-write'],
   })
   // A scenario can start with saved preferences (e.g. a phone that chose Grid).
-  if (sc.storage) await context.addInitScript(kv => { try { for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, v) } catch { /* about:blank has no storage */ } }, sc.storage)
+  // Published pieces are hidden until Show published is on (owner, 1 Dec 2026); the fixtures use published ones.
+  const storage = { 'momentum.showPublished': '1', ...(sc.storage ?? {}) }
+  await context.addInitScript(kv => { try { for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, v) } catch { /* about:blank has no storage */ } }, storage)
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
