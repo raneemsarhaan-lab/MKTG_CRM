@@ -425,7 +425,7 @@ export function AttachmentsSection({
                       a={a}
                       who={whoOf(a)}
                       isLatest={a.id === latest}
-                      canEdit={canEdit}
+                      canEdit={canEdit && !a.column}
                       renaming={renamingId === a.id}
                       menuOpen={menuId === a.id}
                       onPreview={() => openPreview(a.id)}
