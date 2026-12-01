@@ -26,6 +26,8 @@ module.exports = (EMAIL, psql, ok) => {
         let ids = []
         try {
           ids = seedPublished(22)
+          // Owner, 1 Dec 2026: published tasks are hidden until Show published is on (src/lib/use-show-published.ts).
+          await page.addInitScript(() => { try { localStorage.setItem('momentum.showPublished', '1') } catch {} })
           await go('/spaces/content?view=board')
           const col = page.locator('[role="region"]:has([data-fold-toggle])').first()
           await col.waitFor({ timeout: 60000 })
