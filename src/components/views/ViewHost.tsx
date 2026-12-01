@@ -13,6 +13,7 @@
  * "+ View". A saved view keeps a view type and a config (filters, group, sort,
  * Sheet fields) edited in the bar above it; its tab key is `v:<id>`.
  */
+import { useShowPublished } from '@/lib/use-show-published'
 import { SheetBarMine } from './SheetBarControls'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
@@ -111,6 +112,7 @@ export function ViewHost({ crumbs, title, tag, color, mark, sub, actions, tabs, 
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null)
   const t = useTranslations('views')
   const th = useTranslations('views.simple')
+  const [showPublished, setShowPublished] = useShowPublished()
   const params = useSearchParams()
   const [views, setViews] = useState<SavedView[]>([])
   const [drafts, setDrafts] = useState<Record<string, ViewConfig>>({})
@@ -191,7 +193,9 @@ export function ViewHost({ crumbs, title, tag, color, mark, sub, actions, tabs, 
   // User, 25 Nov 2026: the breadcrumb header (Spaces / Content ☆ • Saved) is on every view of these pages;
   // the one toolbar row and "+ Post ▾" are the Sheet view's.
   const headSimple = !!simple
-  const settingsItems = [
+  const settingsItems: { key: string; label: string; disabled?: boolean; checked?: boolean; run: () => void }[] = [
+    // Owner, 1 Dec 2026: Show published, for the Board and the sheet alike.
+    { key: 'published', label: th('showPublished'), checked: showPublished, run: () => setShowPublished(!showPublished) },
     ...(isSimple ? [{ key: 'fields', label: th('fields'), run: () => { setSettingsMenu(null); document.dispatchEvent(new CustomEvent(FIELDS_OPEN)) } }] : []),
     ...(simple?.settings ? [{ key: 'settings', label: simple.settings.label, run: () => { setSettingsMenu(null); simple.settings!.open() } }] : []),
   ]
@@ -598,7 +602,7 @@ function ConfigBar({ view, config, options, editable, dirty, first, last, onChan
 
 function TabMenu({ at, items, label, onClose }: {
   at: { x: number; y: number }; label: string; onClose: () => void
-  items: { key: string; label: string; disabled?: boolean; run: () => void }[]
+  items: { key: string; label: string; disabled?: boolean; checked?: boolean; run: () => void }[]
 }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -614,10 +618,11 @@ function TabMenu({ at, items, label, onClose }: {
       style={{ position: 'fixed', top: at.y, left: Math.min(at.x, (typeof window !== 'undefined' ? window.innerWidth : 1200) - 220), zIndex: 400, minWidth: 200,
         background: '#FFFFFF', border: `1px solid ${PIPE.border}`, borderRadius: 10, boxShadow: '0 12px 34px rgba(20,20,20,.16)', padding: 5 }}>
       {items.map(i => (
-        <button key={i.key} type="button" role="menuitem" data-tab-option={i.key} disabled={i.disabled} onClick={i.run}
-          style={{ display: 'block', width: '100%', textAlign: 'start', border: 'none', background: 'none', borderRadius: 7, padding: '7px 10px',
+        <button key={i.key} type="button" role={i.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={i.checked} data-tab-option={i.key} disabled={i.disabled} onClick={i.run}
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, width: '100%', textAlign: 'start', border: 'none', background: 'none', borderRadius: 7, padding: '7px 10px',
             fontFamily: 'inherit', fontSize: 13, cursor: i.disabled ? 'default' : 'pointer', color: i.disabled ? PIPE.textFaintest : PIPE.ink }}>
-          {i.label}
+          <span>{i.label}</span>
+          {i.checked !== undefined && <span className={`fx-view-switch${i.checked ? ' is-on' : ''}`} aria-hidden="true"><i /></span>}
         </button>
       ))}
     </div>

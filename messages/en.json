@@ -2461,6 +2461,7 @@
       "rowsPastePlan": "Paste plan…",
       "rowsMine": "Only my rows",
       "rowsArchived": "Show archived",
+      "rowsPublished": "Show published",
       "noComments": "The copied cells have no comments."
     },
     "fields": {
@@ -3605,6 +3606,7 @@
     "copyName": "{name} (copy)",
     "deleteConfirm": "Delete the view “{name}”? Its tasks aren't touched.",
     "simple": {
+      "showPublished": "Show published",
       "crumbs": "Breadcrumb",
       "favourite": "Add to favourites",
       "unfavourite": "Remove from favourites",

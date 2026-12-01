@@ -1,5 +1,6 @@
 'use client'
 
+import { useShowPublished } from '@/lib/use-show-published'
 import { bulkSetTaskSpace } from '@/actions/task-spaces'
 import { canActOn } from '@/lib/task-access'
 import { CardActionsProvider, useCardActions } from './CardActions'
@@ -453,11 +454,8 @@ function KanbanBoardInner({
   const [byBrand, setByBrand] = useState(false)
   useEffect(() => { try { setByBrand(window.localStorage.getItem(byBrandKey) === '1') } catch { /* private mode */ } }, [byBrandKey])
   const chooseByBrand = (v: boolean) => { setByBrand(v); try { window.localStorage.setItem(byBrandKey, v ? '1' : '0') } catch { /* private mode */ } }
-  // Owner, 1 Dec 2026: published tasks are hidden until Display options › Show published; remembered per page.
-  const publishedKey = `momentum.published.${pageKey ?? 'board'}`
-  const [showPublished, setShowPublished] = useState(false)
-  useEffect(() => { try { setShowPublished(window.localStorage.getItem(publishedKey) === '1') } catch { /* private mode */ } }, [publishedKey])
-  const choosePublished = (v: boolean) => { setShowPublished(v); try { window.localStorage.setItem(publishedKey, v ? '1' : '0') } catch { /* private mode */ } }
+  // Owner, 1 Dec 2026: published tasks are hidden until Settings › Show published (the page header).
+  const [showPublished] = useShowPublished()
   // QA 26 Nov 2026 (F12): the same Mine as the page's List and Calendar views (useMineScope).
   const [scope, chooseScope] = useMineScope(scopeKey, hosted || pageKey ? 'team' : 'me')
 
@@ -1536,8 +1534,6 @@ function KanbanBoardInner({
               onUpstream={setUpstream}
               byBrand={byBrand}
               onByBrand={brandsInView > 1 ? chooseByBrand : undefined}
-              published={showPublished}
-              onPublished={choosePublished}
             />
           }
         />
