@@ -434,8 +434,15 @@ async function markOrigin(taskId: string, sheetId: string, rowId: string) {
 
 /** The Spaces this member may create tasks in, for "Which Space?". */
 async function creatableSpaces(m: { id: string; access: string }) {
-  const [spaces, members] = await Promise.all([loadSpacesWithSettings(), prisma.teamSpaceMember.findMany({ select: { space_id: true, member_id: true } })])
+  const [spaces, members, order] = await Promise.all([
+    loadSpacesWithSettings(),
+    prisma.teamSpaceMember.findMany({ select: { space_id: true, member_id: true } }),
+    // The sidebar's order.
+    prisma.teamSpace.findMany({ where: { archived_at: null }, orderBy: [{ sort_order: 'asc' }, { created_at: 'asc' }], select: { id: true } }),
+  ])
+  const at = new Map(order.map((x, i) => [x.id, i]))
   return spaces.filter(sp => mayCreateIn(sp.settings, m, members.filter(x => x.space_id === sp.id).map(x => x.member_id)))
+    .sort((a, b) => (at.get(a.id) ?? 99) - (at.get(b.id) ?? 99))
     .map(sp => ({ id: sp.id, name: sp.name, key: sp.key }))
 }
 
