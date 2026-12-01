@@ -12,6 +12,7 @@
 import { formatCustom, patternError } from '@/lib/sheet-numfmt'
 import type { BorderSide, CellStyle, Currency, NumberFormat, SheetFormatRecord } from '@/types/index'
 import { CURRENCIES } from '@/types/index'
+import { dtf } from '@/lib/intl-cache'
 
 // ─── fonts and colours ──────────────────────────────────────────────────────
 
@@ -348,7 +349,7 @@ export const intlLocale = (lang: string) => (lang.startsWith('ar') ? 'ar-EG-u-nu
 
 /** A custom date pattern (FR-022): d, dd, ddd, dddd, m, mm, mmm, mmmm, yy, yyyy. */
 export function formatPattern(date: Date, pattern: string, lang: string): string {
-  const f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(intlLocale(lang), { timeZone: 'UTC', ...o }).format(date)
+  const f = (o: Intl.DateTimeFormatOptions) => dtf(intlLocale(lang), { timeZone: 'UTC', ...o }).format(date)
   const parts: Record<string, () => string> = {
     dddd: () => f({ weekday: 'long' }), ddd: () => f({ weekday: 'short' }), dd: () => f({ day: '2-digit' }), d: () => f({ day: 'numeric' }),
     mmmm: () => f({ month: 'long' }), mmm: () => f({ month: 'short' }), mm: () => f({ month: '2-digit' }), m: () => f({ month: 'numeric' }),
@@ -370,12 +371,12 @@ export function display(text: string, num: NumberFormat | null | undefined, lang
     if (num.kind === 'time') {
       const t = d && d.h !== undefined ? { h: d.h, min: d.min ?? 0 } : parseTime(text)
       if (!t) return text
-      return new Intl.DateTimeFormat(loc, { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, 0, 1, t.h, t.min)))
+      return dtf(loc, { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, 0, 1, t.h, t.min)))
     }
     if (!d) return text
     const date = new Date(Date.UTC(d.y, d.m - 1, d.d))
     if (num.pattern) return formatPattern(date, num.pattern, lang)
-    return new Intl.DateTimeFormat(loc, num.long
+    return dtf(loc, num.long
       ? { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }
       : { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(date)
   }

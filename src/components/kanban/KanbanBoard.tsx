@@ -32,7 +32,6 @@ import {
 import { writeClipField } from '@/actions/sheet-links'
 import { PIPE } from '@/lib/pipeline-tokens'
 import { useLocale, useTranslations } from 'next-intl'
-import { ContentSheet } from '@/components/content/ContentSheet'
 import type { ContentApi } from '@/components/content/types'
 import { setLinkedRowHeights } from '@/actions/sheets'
 import { addPlan, addPiece, updatePiece, setPieceLink, addTheme, saveTheme, savePillar, removePillar } from '@/actions/content'
@@ -55,14 +54,12 @@ import {
 } from './BoardFilters'
 import { BoardHeader } from '@/components/board/BoardHeader'
 import { BoardToolbar } from '@/components/board/BoardToolbar'
-import { ListView } from '@/components/views/ListView'
 import { setBoardSort } from '@/actions/views'
 import { defaultAssigneeFor } from '@/lib/spaces'
 import { isLinkedMedia } from '@/lib/media'
 import { MediaIndexContext, MediaPanelSection, buildMediaIndex } from '@/components/media/MediaLinks'
 import { SortMenu, sortTasks, DEFAULT_SORT, SORT_KEYS, type SortKey } from '@/components/board/SortMenu'
 import { UserMenu } from '@/components/shared/UserMenu'
-import { TaskModal } from './TaskModal'
 import { HeroCards } from './HeroCards'
 import { InboxButton } from '@/components/inbox/InboxButton'
 import { NotificationBell } from '@/components/notifications/NotificationBell'
@@ -78,10 +75,10 @@ import { useIsPhone } from '@/hooks/useMediaQuery'
 import { featureOnAny } from '@/lib/brand-features'
 import { BulkBar, type BulkPatch } from './BulkBar'
 import { TaskLinkNames, TaskLinksSection, linkNamesByTask, taskLinkFields } from './TaskLinks'
-import { TaskForm } from '@/components/shared/TaskForm'
 import { handoffRequest } from '@/components/handoff/request'
 import { useMoveError } from '@/components/fields/moveErrors'
 import { CardFieldsProvider, useCardFields } from '@/components/fields/CardFields'
+import { ContentSheet, TaskModal, ListView, TaskForm, warmTaskPanel } from '@/components/views/lazy'
 
 type FullTask = Task & {
   brand: Brand
@@ -261,6 +258,8 @@ function KanbanBoardInner({
   // new data, or every mutation appears to do nothing until a full reload.
   // Local drag order is intentionally discarded here — it is never persisted.
   useEffect(() => { setTasks(initialTasks) }, [initialTasks])
+  // Speed audit SPD-04: the task panel is a separate file now; fetch it while the board sits idle.
+  useEffect(() => { warmTaskPanel() }, [])
   const [themes, setThemes] = useState<ContentTheme[]>(initialThemes)
   // QA 26 Nov 2026 (QF-13): choice fields (Channels…) filter by their values.
   const cardFieldCtx = useCardFields()
@@ -1026,14 +1025,31 @@ function KanbanBoardInner({
   // the device's own clock, ticking each minute for "today" and "late".
   // User, 2026-11-23: a linked row's Status follows its task, so moves made elsewhere
   // show here without a reload — on focus, and every 30 seconds while visible and idle.
+  // Speed audit SPD-05 (1 Dec 2026): it no longer reloads blindly. Every notification pulse (5 s) carries the
+  // boards' change number; the board reloads only when it moved — or every 30 s as before if the number can't
+  // be read. A change waiting while someone types or has a menu open is applied as soon as they're done.
   useEffect(() => {
     const busy = () => { const a = document.activeElement as HTMLElement | null; return !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable) || !!document.querySelector('[role="dialog"], [role="listbox"], [role="menu"]') }
-    const tick = () => { if (document.visibilityState === 'visible' && !busy()) router.refresh() }
-    const onVisible = () => { if (document.visibilityState === 'visible') tick() }
-    window.addEventListener('focus', tick)
+    let seen: string | null | undefined
+    let pending = false
+    let versioned = false
+    const apply = () => { if (pending && document.visibilityState === 'visible' && !busy()) { pending = false; router.refresh() } }
+    const onChanges = (e: Event) => {
+      const v = (e as CustomEvent<string | null>).detail
+      if (v == null) { versioned = false; return }
+      versioned = true
+      if (seen !== undefined && v !== seen) pending = true
+      seen = v
+      apply()
+    }
+    const tick = () => { if (!versioned) { pending = true; apply() } }
+    const onVisible = () => { if (document.visibilityState === 'visible') apply() }
+    window.addEventListener('momentum:changes', onChanges)
+    window.addEventListener('focus', onVisible)
     document.addEventListener('visibilitychange', onVisible)
     const id = window.setInterval(tick, 30_000)
-    return () => { window.removeEventListener('focus', tick); document.removeEventListener('visibilitychange', onVisible); window.clearInterval(id) }
+    const retry = window.setInterval(apply, 2_000)
+    return () => { window.removeEventListener('momentum:changes', onChanges); window.removeEventListener('focus', onVisible); document.removeEventListener('visibilitychange', onVisible); window.clearInterval(id); window.clearInterval(retry) }
   }, [router])
   const [now, setNow] = useState<Date>(today)
   useEffect(() => {

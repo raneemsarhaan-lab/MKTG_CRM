@@ -15,6 +15,8 @@ export interface Pulse {
   unread: number
   latest: { id: string; last_event_at: string }[]
   dnd: boolean
+  /** Speed audit SPD-05: the boards' change number (null when it can't be read). */
+  v?: string | null
 }
 
 export interface ListQuery {

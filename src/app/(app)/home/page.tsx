@@ -6,6 +6,7 @@ import { GreetingHeader } from '@/components/myboard/GreetingHeader'
 import { loadHome, type HomeTask } from '@/lib/home'
 import { DEFAULT_TZ, teamClock, teamDay } from '@/lib/notify/days'
 import { avatarColor, initials } from '@/lib/utils'
+import { dtf } from '@/lib/intl-cache'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,7 +25,7 @@ export default async function HomePage() {
   const t = await getTranslations('home')
   const data = await loadHome({ id: member.id, locale }, today)
 
-  const dateFmt = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+  const dateFmt = dtf(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
   const ago = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'short' })
   const since = (iso: string) => {
     const mins = Math.round((Date.parse(iso) - now.getTime()) / 60_000)

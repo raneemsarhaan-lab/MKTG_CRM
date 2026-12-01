@@ -1,3 +1,4 @@
+import { dtf } from '@/lib/intl-cache'
 // Pure utility functions — no side effects, deterministic
 // research.md Decision 1, data-model.md §Avatar Color Function
 
@@ -13,7 +14,7 @@ export function setWorkWeekend(days: number[] | null | undefined) {
   if (Array.isArray(days) && days.length < 7) workWeekend = [...days]
 }
 export const getWorkWeekend = () => workWeekend
-const cairoDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
+const cairoDay = (d: Date) => dtf('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
 const utcOf = (iso: string) => new Date(`${iso}T00:00:00Z`)
 
 /** Working days from `from` to `to`, counted on Cairo days (the day `from` is in doesn't count; `to`'s does). */

@@ -17,6 +17,7 @@ import { Modal } from '../Dialogs'
 import type { TaskHit } from '@/actions/sheet-links'
 import { intlLocale } from '@/lib/sheet-format'
 import { optionKeys, stopOf } from '../a11y'
+import { dtf } from '@/lib/intl-cache'
 
 /** Counts and row numbers in the member's digits. */
 function useNum() {
@@ -29,7 +30,7 @@ function useDay() {
   return (v: string) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(v.trim())) return v
     const d = new Date(`${v.trim()}T00:00:00Z`)
-    return Number.isNaN(+d) ? v : new Intl.DateTimeFormat(intlLocale(locale), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(d)
+    return Number.isNaN(+d) ? v : dtf(intlLocale(locale), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(d)
   }
 }
 /** Today plus `days`, on this device's calendar (not UTC's, which is a day off near midnight). */

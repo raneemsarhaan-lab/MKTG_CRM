@@ -20,7 +20,8 @@ import type { AppNotification } from '@/types/index'
 import type { NotifyApi, OpenTarget, NotificationActor } from './types'
 import { NotificationToasts, type Toast } from './NotificationToasts'
 
-const VISIBLE_MS = 8_000
+// Speed audit SPD-05: 5 s, so a colleague's change shows on an open board within a few seconds.
+const VISIBLE_MS = 5_000
 const HIDDEN_MS = 60_000
 
 export interface NotifyContextValue {
@@ -99,6 +100,8 @@ export function NotifyProvider({ api, meId, storedLocale, children }: {
       const active = document.visibilityState === 'visible' && document.hasFocus()
       const p = await api.pulse(active)
       if (!p) return
+      // Speed audit SPD-05: tell open boards whether anything changed (they reload only then).
+      if (p.v !== undefined) window.dispatchEvent(new CustomEvent('momentum:changes', { detail: p.v }))
       setUnread(p.unread)
       setDnd(p.dnd)
       dndRef.current = p.dnd

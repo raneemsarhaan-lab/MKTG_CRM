@@ -21,7 +21,8 @@ export default async function BrandRoute({ params }: { params: Promise<{ brandId
   if (slug === 'calendar' || slug === 'sheet') redirect(`/brands/${brandId}?view=${slug}`)
   if (slug === 'settings' && (member.access !== 'admin' || brandId === 'none')) notFound()
   if (slug === 'assets' && brandId === 'none') notFound()
-  const data = await loadBoardData(member)
+  // Speed audit SPD-03: Settings shows the brand's switches, not its tasks.
+  const data = await loadBoardData(member, { withTasks: slug !== 'settings' })
   if (brandId !== 'none' && !data.brands.some(b => b.id === brandId)) notFound()
   return <BrandPage data={data} brandId={brandId === 'none' ? null : brandId} folder={(slug as BrandFolderSlug | undefined) ?? null} />
 }

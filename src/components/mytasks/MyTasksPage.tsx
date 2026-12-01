@@ -28,6 +28,7 @@ import { useMoveError } from '@/components/fields/moveErrors'
 import { TaskPanel } from '@/components/views/TaskPanel'
 import { viewTasks, type BoardData, type ViewTask } from '@/components/views/types'
 import { spaceLabel } from '@/components/shared/NavTree/labels'
+import { dtf } from '@/lib/intl-cache'
 
 type Group = 'date' | 'brand' | 'space'
 type Item = { kind: 'task'; id: string; day: string | null; task: ViewTask } | { kind: 'todo'; id: string; day: string | null; todo: Todo }
@@ -228,7 +229,7 @@ export function MyTasksPage({ data, todos: initialTodos, today: realToday }: { d
           <span aria-hidden="true">📅</span>
           <span className="sr-only" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>{t('dateLabel')}</span>
           <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            {new Intl.DateTimeFormat(locale.startsWith('ar') ? 'ar-EG-u-nu-latn' : 'en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${today}T00:00:00Z`))}
+            {dtf(locale.startsWith('ar') ? 'ar-EG-u-nu-latn' : 'en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${today}T00:00:00Z`))}
             <span aria-hidden="true" style={{ color: C.faint }}>⌄</span>
             <input type="date" value={today} onChange={e => e.target.value && setToday(e.target.value)} data-mt-date=""
               onClick={e => { try { (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.() } catch { /* not supported */ } }}

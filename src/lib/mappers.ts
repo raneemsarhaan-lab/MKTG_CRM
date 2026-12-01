@@ -16,6 +16,18 @@ function toIsoStr(d: Date | string | null | undefined): string {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
+/**
+ * Speed audit SPD-02 (1 Dec 2026): a task's stored thumbnail (a data: URL of about
+ * 16 KB) is served by /api/photo/task/<id>. The link carries a short hash of the
+ * picture, so the browser keeps it until the picture changes.
+ */
+export function thumbLink(id: string, thumb: string): string {
+  if (!thumb.startsWith('data:')) return thumb
+  let h = 0x811c9dc5
+  for (let i = 0; i < thumb.length; i += 7) { h ^= thumb.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0 }
+  return `/api/photo/task/${id}?v=${h.toString(36)}${thumb.length.toString(36)}`
+}
+
 export function mapMember(m: any): Member {
   return {
     id:              m.id,
@@ -184,7 +196,8 @@ export function mapTask(t: any): Task & { brand?: Brand; task_owner?: Member; co
     migrated_simple:    t.migrated_simple === true,
     hours_estimate:     Number(t.hours_estimate),
     cover_image_url:    t.cover_image_url ?? undefined,
-    cover_thumb:        t.cover_thumb ?? undefined,
+    // Speed audit SPD-02: the card picture travels as a cached link, not inside the page (1.46 of 1.85 MB on the Content board).
+    cover_thumb:        t.cover_thumb ? thumbLink(t.id, t.cover_thumb) : undefined,
     priority:           t.priority,
     created_by:         t.created_by ?? undefined,
     created_at:         toIsoStr(t.created_at),

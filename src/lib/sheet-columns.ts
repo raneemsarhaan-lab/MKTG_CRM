@@ -1,3 +1,4 @@
+import { dtf } from '@/lib/intl-cache'
 /**
  * Sheet columns you can shape (spec 010, data-model §3, research R3, R4, R12).
  *
@@ -379,7 +380,7 @@ export function formatValue(kind: ColumnKind, value: string, ctx: ValueCtx = {})
     case 'task': return ctx.tasks?.find(x => x.id === value)?.name ?? ''
     case 'date': {
       const d = new Date(`${value}T00:00:00`)
-      return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString(sheetLocale(ctx.lang ?? 'en'), { day: 'numeric', month: 'short', year: 'numeric' })
+      return Number.isNaN(d.getTime()) ? value : dtf(sheetLocale(ctx.lang ?? 'en'), { day: 'numeric', month: 'short', year: 'numeric' }).format(d)
     }
     case 'number': return Number(value).toLocaleString(ctx.lang ? sheetLocale(ctx.lang) : 'en')
     default: return value

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, useTransition } from 'react'
-import Link from 'next/link'
+import Link from '@/components/shared/NavLink'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import type { Member } from '@/types/index'

@@ -11,10 +11,10 @@ import { setValue } from '@/actions/sheet-columns'
 import { TaskLinksSection, taskLinkFields } from '@/components/kanban/TaskLinks'
 import { MediaPanelSection } from '@/components/media/MediaLinks'
 import { useUIStore } from '@/store/useUIStore'
-import { TaskModal } from '@/components/kanban/TaskModal'
 import { CardFieldsProvider } from '@/components/fields/CardFields'
 import { useSpaceStages } from '@/components/spaces/useSpaceStages'
 import { viewTasks, type BoardData } from './types'
+import { TaskModal } from '@/components/views/lazy'
 
 export function TaskPanel({ data, spaceId = null }: { data: BoardData; /** Spec 024: the Space this page is, for its field rules. */ spaceId?: string | null }) {
   const selectedTaskId = useUIStore(s => s.selectedTaskId)

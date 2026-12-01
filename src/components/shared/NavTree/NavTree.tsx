@@ -16,7 +16,7 @@
  * sections and open Spaces are per-device preferences, read after mount.
  */
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/shared/NavLink'
 import { useTranslations } from 'next-intl'
 import type { NavTree as NavTreeData, PinnedFolder } from '@/types/index'
 import { PIPE } from '@/lib/pipeline-tokens'

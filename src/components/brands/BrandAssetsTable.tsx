@@ -16,6 +16,7 @@ import { ASSET_KINDS, DEFAULT_QUERY, queryAssets, type AssetKind, type AssetQuer
 import { addBrandAsset, deleteBrandAsset, listBrandAssets, updateBrandAsset } from '@/actions/brand-assets'
 import { readAsDataUrl, shrinkImage } from '@/lib/attachment-upload'
 import { MAX_INLINE_BYTES } from '@/lib/attachments'
+import { dtf } from '@/lib/intl-cache'
 
 const COLS: { key: AssetSort | 'preview'; sortable: boolean }[] = [
   { key: 'name', sortable: true }, { key: 'preview', sortable: false }, { key: 'kind', sortable: true },
@@ -85,7 +86,7 @@ export function BrandAssetsTable({ brandId, tasks, hasStorage, onOpenTask }: {
   }
 
   const sortBy = (k: AssetSort) => setQ(x => (x.sort === k ? { ...x, dir: x.dir === 'asc' ? 'desc' : 'asc' } : { ...x, sort: k, dir: k === 'added_at' ? 'desc' : 'asc' }))
-  const date = (iso: string) => new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' }).format(new Date(iso))
+  const date = (iso: string) => dtf(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' }).format(new Date(iso))
   const ext = (r: AssetRow) => (r.name.match(/\.([a-z0-9]{2,5})$/i)?.[1] ?? (r.href?.startsWith('http') && !r.content_type ? 'link' : 'file')).toUpperCase()
 
   const cell: React.CSSProperties = { padding: '6px 10px', borderBottom: `1px solid ${PIPE.border}`, borderInlineEnd: `1px solid ${PIPE.border}`, fontSize: 13, verticalAlign: 'middle', textAlign: 'start' }
