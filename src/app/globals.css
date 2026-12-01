@@ -455,21 +455,24 @@ html { -webkit-tap-highlight-color: transparent; }
   .fx-motivation-extra { display: none !important; }
 
   /* ── The board ────────────────────────────────────────────────────────────
-     Eleven 244px columns on one scrolling row is about seven phone screens
-     wide. Squeezing them would make a worse tool, not a smaller one, so the
-     same columns stack instead: each stage a heading with its cards at full
-     width beneath it. The board's own component already draws that; it only
-     needed to stop flowing sideways. Empty stages are dropped in the
-     component — stacked, they are headings with nothing under them. */
+     Owner, 1 Dec 2026: statuses side by side on a phone too. Each status is a
+     column nearly as wide as the screen; a swipe moves to the next one, and
+     the edge of the next column peeks in to say there is more. A column is as
+     tall as its cards: the page scrolls up and down, the row left and right.
+     Empty stages are dropped in the component, so there is less to swipe. */
   .fx-board-cols {
-    grid-auto-flow: row !important;
-    grid-auto-columns: auto !important;
-    overflow-x: visible !important;
+    grid-auto-flow: column !important;
+    grid-auto-columns: calc(100vw - 64px) !important;
+    overflow-x: auto !important;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 14px;
     padding: 0 14px 16px !important;
-    gap: 18px !important;
+    gap: 12px !important;
+    scrollbar-width: none;
   }
-  /* Each column scrolled internally to fit a fixed-height row; stacked, the
-     page does the scrolling and a column is as tall as its cards. */
+  .fx-board-cols::-webkit-scrollbar { display: none; }
+  .fx-board-cols > * { scroll-snap-align: start; }
   .fx-board-cols > div > div:last-child { overflow-y: visible !important; }
 
   /* Two-up hero cards stack. Only the second row is left on a phone (see
