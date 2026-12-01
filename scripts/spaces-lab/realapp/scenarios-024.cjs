@@ -191,7 +191,14 @@ module.exports = (EMAIL, psql, ok) => {
       async run({ page, go }) {
         await go('/spaces/content?view=board')
         await page.waitForSelector('.fx-board-cols')
-        ok(!(await page.$('[data-space-settings-open]')) && !(await page.$('[data-page-settings]')), 'a member without admin rights sees no Settings button')
+        ok(!(await page.$('[data-space-settings-open]')), 'a member without admin rights has no Space settings button')
+        // Owner, 1 Dec 2026: the page's Settings menu holds Show published for everyone; it offers members nothing else.
+        if (await page.$('[data-page-settings]')) {
+          await page.click('[data-page-settings]')
+          await page.waitForSelector('[data-tab-options]', { timeout: 10000 })
+          const keys = await page.$$eval('[data-tab-options] [data-tab-option]', els => els.map(e => e.getAttribute('data-tab-option')))
+          ok(!keys.includes('settings'), `the Settings menu offers a member no Space settings (${keys.join(', ')})`)
+        }
       },
     },
   ]
