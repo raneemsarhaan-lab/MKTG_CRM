@@ -3809,3 +3809,22 @@ body:has(.fx-pc-scrim) .fx-sheet-toast { z-index: 95; }
 }
 /* The box shows the focus ring; the field inside it needs no second one. */
 .fx-hd-tools .fx-hd-findbox input:focus, .fx-hd-tools .fx-hd-findbox input:focus-visible { outline: none !important; box-shadow: none !important; }
+
+/* Owner, 1 Dec 2026: the history's bulk selection — a tick box before each row, and a bar above the list. */
+.fx-nt-row.is-selectable { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: start; }
+.fx-nt-row.is-selected { background: var(--nt-tint-hover); box-shadow: inset 0 0 0 1.5px var(--hd-purple); }
+.fx-nt-check { display: grid; place-items: center; width: 40px; height: 64px; cursor: pointer; }
+.fx-nt-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--hd-purple); cursor: pointer; }
+.fx-nt-bulk { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 6px 6px; padding: 4px 10px 4px 0; min-height: 48px; border-bottom: 1px solid var(--hd-line); background: var(--hd-panel); }
+.fx-nt-bulk .fx-nt-check { height: 40px; }
+.fx-nt-bulk.is-on { border-radius: 12px; border: 1px solid #DDD0FB; background: #F6F2FF; }
+.fx-nt-bulk-n { font: 700 14px var(--font-body); color: var(--hd-ink); margin-inline-end: 6px; }
+.fx-nt-bulk-n.is-hint { font-weight: 500; color: var(--hd-muted); }
+.fx-nt-bulk-btn { height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--hd-input); background: var(--hd-panel); font: 600 13.5px var(--font-body); color: var(--hd-text); cursor: pointer; }
+.fx-nt-bulk-btn:hover { border-color: var(--hd-input-hover); }
+.fx-nt-bulk-btn.is-primary { background: var(--hd-purple); border-color: var(--hd-purple); color: #fff; }
+.fx-nt-bulk-btn.is-quiet { border-color: transparent; background: none; color: var(--hd-muted); }
+.fx-nt-bulk > :nth-child(3) { margin-inline-start: auto; }
+.fx-nt-bulk:not(.is-on) > .fx-nt-bulk-btn { margin-inline-start: auto; }
+/* Touch screens always show ⋯: keep the sentence clear of it. */
+@media (hover: none) { .fx-nt-row-main { padding-inline-end: 44px; } .fx-nt-more { inset-inline-end: 6px; } }

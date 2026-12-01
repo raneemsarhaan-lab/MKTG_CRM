@@ -1185,6 +1185,15 @@
     "all": "All",
     "unread": "Unread",
     "markAll": "Mark all as read",
+    "bulk": {
+      "label": "Selected notifications",
+      "select": "Select",
+      "selectAll": "Select all",
+      "selected": "{n} selected",
+      "clear": "Clear",
+      "doneRead": "{n, plural, one {# notification marked as read} other {# notifications marked as read}}",
+      "doneUnread": "{n, plural, one {# notification marked as unread} other {# notifications marked as unread}}"
+    },
     "markRead": "Mark as read",
     "markUnread": "Mark as unread",
     "mute": "Turn off notifications for this task",

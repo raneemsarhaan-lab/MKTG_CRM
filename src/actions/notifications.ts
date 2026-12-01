@@ -91,6 +91,15 @@ export async function markNotification(id: string, read: boolean): Promise<{ suc
   return { success: true, unread: await prisma.notification.count({ where: { recipient_id: me.id, read_at: null } }) }
 }
 
+/** Owner, 1 Dec 2026: mark the selected ones read or unread (the history's bulk bar). Only the member's own. */
+export async function markNotifications(ids: string[], read: boolean): Promise<{ success: true; unread: number } | Fail> {
+  const me = await getSessionMember()
+  if (!me) return { success: false, error: 'not_authenticated' }
+  const list = [...new Set(ids)].filter(id => /^[0-9a-f-]{36}$/i.test(id)).slice(0, 500)
+  if (list.length) await prisma.notification.updateMany({ where: { id: { in: list }, recipient_id: me.id }, data: { read_at: read ? new Date() : null } })
+  return { success: true, unread: await prisma.notification.count({ where: { recipient_id: me.id, read_at: null } }) }
+}
+
 /** Mark all as read (FR-033). */
 export async function markAllRead(): Promise<{ success: true; unread: 0 } | Fail> {
   const me = await getSessionMember()

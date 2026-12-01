@@ -3,7 +3,7 @@
  * contracts/server.md). Kept apart from the screens so the lab can swap it.
  */
 import {
-  listNotifications, markNotification, markAllRead, openNotification, muteTaskNotifications,
+  listNotifications, markNotification, markNotifications, markAllRead, openNotification, muteTaskNotifications,
   getFollow, setFollow, getNotificationSettings, saveNotificationSettings, setLocale, setGender, sendTestNotification,
 } from '@/actions/notifications'
 import type { NotifyApi, Pulse } from './types'
@@ -23,6 +23,7 @@ export const notifyApi: NotifyApi = {
   list: q => listNotifications(q).catch(() => fail),
   mark: (id, read) => markNotification(id, read).catch(() => fail),
   markAll: () => markAllRead().catch(() => fail),
+  markMany: (ids, read) => markNotifications(ids, read).catch(() => fail),
   open: id => openNotification(id).catch(() => fail),
   mute: taskId => muteTaskNotifications(taskId).catch(() => fail),
   getFollow: taskId => getFollow(taskId).catch(() => fail),
