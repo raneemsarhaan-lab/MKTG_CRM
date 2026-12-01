@@ -72,9 +72,11 @@ export async function pushNotifications(ids: string[]): Promise<void> {
   const base = appUrl()
   for (const n of rows) {
     const r = n.recipient
-    if (!r.push_subscriptions.length || r.notify_dnd) continue
-    if (r.last_active_at && now - r.last_active_at.getTime() < ACTIVE_MS) continue
-    if (!effective(mergeSettings(r.notification_settings), n.kind as NotificationKind, 'push')) continue
+    // Why an alert didn't go out, in the server log (audit, 1 Dec 2026): "I didn't get it" can be answered.
+    const skip = !r.push_subscriptions.length ? 'no device turned on' : r.notify_dnd ? 'do not disturb'
+      : r.last_active_at && now - r.last_active_at.getTime() < ACTIVE_MS ? 'using Momentum (shown as a toast)'
+      : !effective(mergeSettings(r.notification_settings), n.kind as NotificationKind, 'push') ? 'turned off for the phone' : null
+    if (skip) { console.log(`[notify] no phone alert: ${n.kind} ${n.id} for ${r.id}: ${skip}`); continue }
     const ownParent = n.kind === 'reply' ? n.comment?.parent?.author_id === r.id : undefined
     const { text } = renderNotification(
       { kind: n.kind as NotificationKind, actorIds: n.actor_ids, count: n.count, meta: n.meta as unknown as NotificationMeta, stageId: n.stage_id },
