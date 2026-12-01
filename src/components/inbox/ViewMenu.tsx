@@ -9,7 +9,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 
-export function ViewMenu({ showWeek, onShowWeek, upstream, onUpstream, byBrand, onByBrand }: {
+export function ViewMenu({ showWeek, onShowWeek, upstream, onUpstream, byBrand, onByBrand, published, onPublished }: {
+  /** Owner, 1 Dec 2026: published tasks are hidden unless this is on. */
+  published?: boolean
+  onPublished?(v: boolean): void
   /** QA 26 Nov 2026 (F13): "Group by brand" on boards with more than one brand. */
   byBrand?: boolean
   onByBrand?(v: boolean): void
@@ -41,7 +44,7 @@ export function ViewMenu({ showWeek, onShowWeek, upstream, onUpstream, byBrand, 
     else if (e.key === 'Tab') setOpen(false)
   }
 
-  const item = (key: 'week' | 'upstream' | 'byBrand', on: boolean, set: (v: boolean) => void) => (
+  const item = (key: 'week' | 'upstream' | 'byBrand' | 'published', on: boolean, set: (v: boolean) => void) => (
     <button type="button" role="menuitemcheckbox" aria-checked={on} className="fx-view-item" data-view={key}
             onClick={() => set(!on)}>
       <span>{t(`view.${key}`)}</span>
@@ -64,6 +67,7 @@ export function ViewMenu({ showWeek, onShowWeek, upstream, onUpstream, byBrand, 
           {item('week', showWeek, onShowWeek)}
           {item('upstream', upstream, onUpstream)}
           {onByBrand && item('byBrand', !!byBrand, onByBrand)}
+          {onPublished && item('published', !!published, onPublished)}
         </div>
       )}
     </div>
