@@ -3828,3 +3828,6 @@ body:has(.fx-pc-scrim) .fx-sheet-toast { z-index: 95; }
 .fx-nt-bulk:not(.is-on) > .fx-nt-bulk-btn { margin-inline-start: auto; }
 /* Touch screens always show ⋯: keep the sentence clear of it. */
 @media (hover: none) { .fx-nt-row-main { padding-inline-end: 44px; } .fx-nt-more { inset-inline-end: 6px; } }
+/* Owner, 1 Dec 2026: a Google Drive link's tile shows Drive's mark. */
+.fx-att-file.is-drive { display: grid; place-items: center; }
+.fx-att-drive { display: block; }

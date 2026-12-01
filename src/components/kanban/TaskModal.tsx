@@ -1238,6 +1238,7 @@ export function TaskModal({
       size_bytes: r.size_bytes, content_type: r.content_type,
       uploaded_by: r.uploaded_by ?? undefined, uploaded_at: r.uploaded_at,
       column: r.column ?? undefined,
+      link_role: (r.link_role ?? undefined) as TaskAttachment['link_role'],
     }))
   }
 

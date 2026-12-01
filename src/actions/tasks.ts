@@ -1500,6 +1500,8 @@ export async function loadAttachments(taskId: string): Promise<{
   uploaded_by: string | null; uploaded_at: string
   /** A link kept in a sheet column, not an attachment: 'published', 'post', or the column's name. */
   column?: string | null
+  /** Working doc or design, for a link saved from those columns. */
+  link_role?: string | null
 }[]> {
   const member = await getSessionMember()
   if (!member) return []
@@ -1518,6 +1520,7 @@ export async function loadAttachments(taskId: string): Promise<{
     id: r.id, filename: r.filename, url: r.url, data: r.data,
     size_bytes: r.size_bytes, content_type: r.content_type,
     uploaded_by: r.uploaded_by, uploaded_at: r.uploaded_at.toISOString(),
+    link_role: r.link_role,
   }))
   // Owner, 1 Dec 2026: a link pasted into a sheet column (Published Link, LinkedIn Link, a link column
   // or field) shows here too, as a link tile named after its column. It is changed in its column.
@@ -1527,7 +1530,7 @@ export async function loadAttachments(taskId: string): Promise<{
     const url = typeof value === 'string' ? value.trim() : ''
     if (!/^https?:\/\/\S+$/i.test(url) || seen.has(url)) return
     seen.add(url)
-    fromColumns.push({ id, filename: linkLabel(url), url, data: null, size_bytes: null, content_type: LINK_CONTENT_TYPE, uploaded_by: by, uploaded_at: at.toISOString(), column } as typeof files[number])
+    fromColumns.push({ id, filename: linkLabel(url), url, data: null, size_bytes: null, content_type: LINK_CONTENT_TYPE, uploaded_by: by, uploaded_at: at.toISOString(), link_role: null, column } as typeof files[number])
   }
   if (task) {
     add('col:published', 'published', task.published_url, task.updated_at, null)

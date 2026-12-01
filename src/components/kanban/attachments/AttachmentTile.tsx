@@ -32,9 +32,26 @@ function Avatar({ name }: { name: string }) {
   )
 }
 
+/** Google Drive's mark, for a link to Drive, Docs, Sheets or Slides. */
+function DriveMark() {
+  return (
+    <svg className="fx-att-drive" viewBox="0 0 87.3 78" width="58" height="52" aria-hidden="true">
+      <path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/>
+      <path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0 -1.2 4.5h27.5z" fill="#00ac47"/>
+      <path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335"/>
+      <path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/>
+      <path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/>
+      <path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/>
+    </svg>
+  )
+}
+const isDriveUrl = (url?: string | null) => { try { return /(^|\.)(drive|docs)\.google\.com$/.test(new URL(url ?? '').hostname) } catch { return false } }
+
 function Thumb({ a, children, badge }: { a: Pick<TaskAttachment, 'filename' | 'url' | 'data'>; children?: React.ReactNode; badge?: string }) {
   const image = !badge && isImageAttachment(a)
   const ext = badge ?? extensionOf(a.filename)
+  // Owner, 1 Dec 2026: a Drive link shows Drive's mark, not a blank file.
+  if (badge && isDriveUrl(a.url)) return <span className="fx-att-thumb"><span className="fx-att-file is-drive"><DriveMark /></span>{children}</span>
   return (
     <span className="fx-att-thumb">
       {image
@@ -102,6 +119,9 @@ export function AttachmentTile({
 
   const dl = downloadProps(a)
   const link = isLinkAttachment(a)
+  // Owner, 1 Dec 2026: a link from a sheet column is named by its column (Published Link, LinkedIn Link, Working Doc, …).
+  const columnName = a.column === 'published' ? tc('col.published') : a.column === 'post' ? tc('col.post') : a.column
+    || (a.link_role === 'working_doc' ? tc('col.doc') : a.link_role === 'design' ? tc('col.design') : null)
 
   return (
     <div className="fx-att-tile" data-att-tile={a.id}>
@@ -120,8 +140,7 @@ export function AttachmentTile({
             if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); onDelete() }
           }}
         >
-          {/* A link from a sheet column is named by its column (Published Link, LinkedIn Link, …). */}
-          <Thumb a={a} badge={a.column === 'published' ? tc('col.published') : a.column === 'post' ? tc('col.post') : a.column || t('link')} />
+          <Thumb a={a} badge={t('link')} />
         </a>
       ) : (
       <button
@@ -161,6 +180,8 @@ export function AttachmentTile({
             />
             {ext && <span>{ext}</span>}
           </span>
+        ) : columnName ? (
+          <span className="fx-att-name" title={a.url ?? columnName}><NameLines name={columnName} /></span>
         ) : canEdit ? (
           <button
             type="button"
