@@ -6,21 +6,22 @@ All return `{ success: false, error }` on refusal. Errors: `not_authenticated`, 
 → `{ success: true, board: TaskField[], library: { key: 'f:<id>', name, kind, options, onTypes: string[] }[] }`
 The + Column and ⚙ Fields lists. Library fields exclude retired ones.
 
-## createRowTask(sheetId, rowId, opts?: { spaceId?: string })
-1. Checks the row is on the sheet and plain; reads the row's title and field cells.
+## createRowTask(sheetId, rowId, values, opts?: { spaceId?: string })
+1. Checks the row is on the sheet and plain. `values` are the row's title and field cells as the screen has them (unsaved edits included), keyed by field.
 2. Resolves the Space (R4); refuses `no_space` on a My tasks tab without `opts.spaceId`.
 3. `createTask(...)` with the Space's defaults, the brand, theme/pillar if set, and `from_sheet_id`, `from_row_id`, `from_sheet_name`.
 4. Applies Stage via `moveTask` if set and allowed; library values via `setFieldValues` when the type carries the field.
 5. Sets `sheet_rows.task_id`.
-→ `{ success: true, taskId, task: LinkedTask, applied: string[], kept: { colId, reason }[] }`
+→ `{ success: true, taskId, space, at, tasks, kept: { field, reason }[] }` (`at`: the task's updated_at, for undo)
 
-## linkRowTask(sheetId, rowId, taskId)
-Links one plain row to an existing task (the task's values win, the row fills gaps). Refuses `already_linked`.
-→ `{ success: true, task: LinkedTask }`
+## undoRowTask(sheetId, rowId, taskId, at)
+Deletes the task only if it is unchanged since Create task (research R7). → `{ success: true, deleted }`
 
-## unlinkRowTask(sheetId, rowId)
-Clears `task_id`; writes the task's current field values into the row's cells.
-→ `{ success: true, cells: { colId, value }[] }`
+## rowTaskPlaces(sheetId) / sheetOrigin(sheetId, rowId)
+Where Create task puts the task (and the Spaces to choose from); where a task's "From sheet" label leads, or `gone`.
+
+## Link to an existing task / Unlink
+Built as undo steps of the sheet (a `rowTasks` change, saved by `applySheetChanges`), so no separate actions: Link picks a task with Choose a task; Unlink writes the task's current field values into the row's cells and clears `task_id`.
 
 ## Existing, changed
 - `applySheetChanges`: accepts `taskMap` with `taskCol: null`.

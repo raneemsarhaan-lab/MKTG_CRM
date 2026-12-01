@@ -35,7 +35,7 @@ import { FORMAT_ASK, FORMAT_STATE, sendFormat, type FormatSource, type FormatSta
 import { AdvancedFilterDialog, CreateTableDialog, InsertSlicersDialog, RemoveDuplicatesDialog, TextToColumnsDialog } from './format/CleanupDialogs'
 import { FindPanel, PasteSpecialDialog, readClipboard } from './format/EditTools'
 import { ManageRulesDialog, RuleDialog, SortDialog } from './format/StyleTools'
-import { LINKS_STATE, openLinks, replayTaskFields, type LinksState } from './links/useTaskLinks'
+import { LINKS_STATE, openLinks, replayRowTasks, replayTaskFields, type LinksState } from './links/useTaskLinks'
 import { openFields } from './links/FieldsPanel'
 import type { TaskFieldsChange } from '@/lib/sheet-undo'
 import type { CellStyle, RuleKind } from '@/types/index'
@@ -247,7 +247,11 @@ export function Workbook(p: WorkbookProps) {
   /** Spec 016: undo and redo of mapped cells go back through the board's rules (R5). */
   const tl = useTranslations('sheets.links')
   function replayFields(id: string, changes: BlankChange[]) {
-    for (const ch of changes) if (ch.kind === 'taskFields') void replayTaskFields(api, id, ch as TaskFieldsChange, fn => patchDoc(id, fn), say, (k, v) => tl(k, v))
+    for (const ch of changes) {
+      if (ch.kind === 'taskFields') void replayTaskFields(api, id, ch as TaskFieldsChange, fn => patchDoc(id, fn), say, (k, v) => tl(k, v))
+      // Spec 028 (R7): undoing Create task deletes the task while it is still as it was made.
+      if (ch.kind === 'rowTasks') void replayRowTasks(api, id, ch, say, k => tl(k))
+    }
   }
   const apply = useCallback((id: string, label: string, forward: BlankChange[]) => {
     if (!docsRef.current[id]) return

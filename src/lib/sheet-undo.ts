@@ -38,7 +38,7 @@ export type CommentsChange = { kind: 'comments'; ops: CommentOp[] }
 /** Spec 016: the sheet's column mapping before and after. */
 export type TaskMapChange = { kind: 'taskMap'; before: SheetTaskMap | null; after: SheetTaskMap | null }
 /** Spec 016: rows' tasks before and after (null = not linked). */
-export type RowTasksChange = { kind: 'rowTasks'; rows: { rowId: string; before: string | null; after: string | null }[] }
+export type RowTasksChange = { kind: 'rowTasks'; rows: { rowId: string; before: string | null; after: string | null; /** Spec 028: the task was made by Create task at this updated_at; undo deletes it while it is unchanged. */ made?: string }[] }
 /** Spec 016: mapped cells written to tasks, before and after. Saved through writeTaskFields, not the outbox. */
 export type TaskFieldsChange = { kind: 'taskFields'; cells: { rowId: string; field: TaskField; before: string; after: string }[] }
 /** Stage 3: Sort moves rows by changing their positions (blank sheets). */
@@ -105,7 +105,7 @@ export function invert(ch: Change): Change {
     case 'rowOrder': return { kind: 'rowOrder', rows: ch.rows.map(x => ({ id: x.id, before: x.after, after: x.before })) }
     case 'colOrder': return { kind: 'colOrder', cols: ch.cols.map(x => ({ id: x.id, before: x.after, after: x.before })) }
     case 'taskMap': return { kind: 'taskMap', before: ch.after, after: ch.before }
-    case 'rowTasks': return { kind: 'rowTasks', rows: ch.rows.map(x => ({ rowId: x.rowId, before: x.after, after: x.before })) }
+    case 'rowTasks': return { kind: 'rowTasks', rows: ch.rows.map(x => ({ ...x, before: x.after, after: x.before })) }
     case 'taskFields': return { kind: 'taskFields', cells: ch.cells.map(x => ({ ...x, before: x.after, after: x.before })) }
   }
 }

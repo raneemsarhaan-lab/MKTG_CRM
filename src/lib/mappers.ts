@@ -216,6 +216,7 @@ export function mapTask(t: any): Task & { brand?: Brand; task_owner?: Member; co
       id: s.id, name: s.name, status: s.status, dropped_at: s.dropped_at ? toIsoStr(s.dropped_at) : null,
     })),
     published_url:      t.published_url ?? null,
+    from_sheet:         t.from_sheet_id ? { id: t.from_sheet_id, rowId: t.from_row_id ?? null, name: t.from_sheet_name ?? '' } : null,
     post_url:           t.post_url ?? null,
     pillar_id:          t.pillar_id ?? null,
     kind:               t.kind === 'simple' ? 'simple' : 'pipeline',

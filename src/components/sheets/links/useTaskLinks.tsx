@@ -20,12 +20,13 @@ import { WORD_FIELDS } from '@/types/index'
 import type { BlankChange, RowTasksChange, TaskFieldsChange } from '@/lib/sheet-undo'
 import type { GridRect } from '@/components/sheet/GridCore'
 import type { SheetsApi } from '../types'
-import type { LinkChoices, TaskHit } from '@/actions/sheet-links'
+import type { LinkChoices, RowTaskPlaces, TaskHit } from '@/actions/sheet-links'
 import { STAGE_META } from '@/lib/stage-meta'
-import { shownWord, taskIdFrom, taskLink } from '@/lib/sheet-links'
+import { libCell, libFieldId, libInput, matchMember, matchStage, shownWord, taskIdFrom, taskLink } from '@/lib/sheet-links'
+import { formatValue, parseValue } from '@/lib/task-fields'
 import { colLetters } from '@/lib/sheet-selection'
 import { useUIStore } from '@/store/useUIStore'
-import { AddTasks, ChooseTask, CreateTasksPreview, LinkDialog, stageLabel, type ColInfo, type CreateRow, type TeamCol } from './LinkDialogs'
+import { AddTasks, ChooseTask, CreateTasksPreview, LinkDialog, SpacePick, stageLabel, type ColInfo, type CreateRow, type TeamCol } from './LinkDialogs'
 
 export const LINKS_OPEN = 'momentum:links-open'
 export type LinksWhat = 'link' | 'add' | 'create' | 'refresh'
@@ -34,7 +35,7 @@ export const openLinks = (what: LinksWhat) => document.dispatchEvent(new CustomE
 export const LINKS_STATE = 'momentum:links-state'
 export interface LinksState { linked: boolean; canCreate: boolean; unlinkedSelected: number; readOnly: string | null }
 
-export type LinksApi = Pick<SheetsApi, 'resolveTaskCells' | 'writeTaskFields' | 'refreshTaskFields' | 'taskValues' | 'searchTasks' | 'linkChoices' | 'createTasksForRows' | 'addTheme'>
+export type LinksApi = Pick<SheetsApi, 'resolveTaskCells' | 'writeTaskFields' | 'refreshTaskFields' | 'taskValues' | 'searchTasks' | 'linkChoices' | 'createTasksForRows' | 'addTheme' | 'createRowTask' | 'undoRowTask' | 'rowTaskPlaces'>
 type Row = { id: string; position: number; height: number | null }
 
 /** The text a snapshot cell keeps (R7): a stage's English name; the rest as shown. */
@@ -56,7 +57,7 @@ export function useTaskLinks(p: {
   rect(): GridRect
   /** Spec 017: the selected rows across every area (several areas), ascending. */
   rows?(): number[]
-  say(text: string): void
+  say(text: string, undo?: boolean, link?: { label: string; href: string }): void
   onNote(key: string, note: string | null): void
   /** New rows at a visible index, for Add tasks. */
   makeRows(at: number, n: number): { id: string; position: number }[]
@@ -74,6 +75,7 @@ export function useTaskLinks(p: {
     | { k: 'choose'; rowId: string; text: string; choices: TaskHit[] }
     | { k: 'add' }
     | { k: 'create'; rows: CreateRow[] }
+    | { k: 'space'; rowId: string }
     | null>(null)
   const [choices, setChoices] = useState<LinkChoices | null>(null)
   /** Rows that matched several tasks, until they're chosen (not stored: after a reload they read as Not linked). */
@@ -95,26 +97,56 @@ export function useTaskLinks(p: {
   }, [])
 
   // ── what a cell shows ──
+  // Spec 028: a row's task is its own link (sheet_rows.task_id), with or without the sheet's field map.
   const taskOfRow = (rowId: string): LinkedTask | null => {
-    if (!map) return null
     const id = rowTasks[rowId]
     return id ? tasks[id] ?? null : null
   }
-  /** A mapped cell on a linked row: its field and shown text, or "Not applicable". Null for every other cell. */
-  function shown(rowId: string, colId: string): { field: TaskField; text: string; raw: string; na: boolean; editable: boolean } | null {
+  const lib = choices?.library ?? []
+  const libDef = (f: TaskField) => { const id = libFieldId(f); return id ? lib.find(x => x.id === id) ?? null : null }
+  const memberName = (id: string) => choices?.people.find(x => x.id === id)?.name
+  /** Spec 028: how a field's value reads (a library field's options and people by name). */
+  function fieldText(f: TaskField, raw: string): string {
+    const def = libDef(f)
+    if (def) return formatValue(def, libInput(def.kind, raw), { locale, memberName })
+    if (libFieldId(f)) return ''
+    if (f === 'stage') {
+      const id = matchStage(raw, (Object.keys(STAGE_META) as (keyof typeof STAGE_META)[]).map(k => ({ id: k, names: [STAGE_META[k].label_en, STAGE_META[k].label_ar] })), map?.words?.stage) ?? raw
+      return shownWord(id, map?.words?.stage, map?.show, stageLabel(id, locale))
+    }
+    return (WORD_FIELDS as readonly string[]).includes(f) ? shownWord(raw, map?.words?.[f as WordField], map?.show, raw) : raw
+  }
+  /**
+   * A field cell: its field and shown text. On a linked row, the task's value or "Not applicable";
+   * on a plain row (spec 028), the row's own value. Null for regular cells and the headings row.
+   */
+  function shown(rowId: string, colId: string): { field: TaskField; text: string; raw: string; na: boolean; editable: boolean; plain?: boolean } | null {
     const f = map?.fields[colId]
     if (!f) return null
     const tk = taskOfRow(rowId)
-    if (!tk) return null
+    if (!tk) {
+      if (isHeading(rowId)) return null
+      const own = p.value(rowId, colId)
+      // A stage kept by its English name (a snapshot after Unlink) reads as the stage.
+      const raw = f === 'stage' ? matchStage(own, (Object.keys(STAGE_META) as (keyof typeof STAGE_META)[]).map(k => ({ id: k, names: [STAGE_META[k].label_en, STAGE_META[k].label_ar] })), map?.words?.stage) ?? own : own
+      return { field: f, raw, text: f === 'task' ? '' : fieldText(f, own), na: false, editable: !p.ro, plain: true }
+    }
     const na = !tk.applies.includes(f)
     const raw = tk.values[f] ?? ''
     // Spec 019: this sheet's words for a stage, type or priority, when it shows them.
-    const board = f === 'stage' ? stageLabel(raw, locale) : raw
-    const text = (WORD_FIELDS as readonly string[]).includes(f) ? shownWord(raw, map?.words?.[f as WordField], map?.show, board) : board
+    const text = fieldText(f, raw)
     return { field: f, raw, text: na ? t('na') : text, na, editable: f === 'task' ? false : f === 'stage' ? !tk.dropped : tk.editable && !tk.dropped }
   }
-  /** The first row is the sheet's headings unless it names a task by link. */
-  const isHeading = (rowId: string, m = map) => !!m && p.doc.rows[0]?.id === rowId && !taskIdFrom(p.value(rowId, m.taskCol))
+  /** The first row is the sheet's headings unless it names a task by link (or, spec 028, is linked itself). */
+  const isHeading = (rowId: string, m = map) => p.doc.rows[0]?.id === rowId && !rowTasks[rowId] && !(m?.taskCol && taskIdFrom(p.value(rowId, m.taskCol)))
+  /** Spec 028: a row's title — its Title field, else its Task cell, else its first regular column. */
+  function rowTitle(rowId: string, m = map): string {
+    const titleCol = m ? Object.entries(m.fields).find(([, f]) => f === 'title')?.[0] : undefined
+    if (titleCol && p.value(rowId, titleCol).trim()) return p.value(rowId, titleCol).trim()
+    if (m?.taskCol && p.value(rowId, m.taskCol).trim()) return p.value(rowId, m.taskCol).trim()
+    const first = p.vCols.find(c => !m?.fields[c.id] && c.id !== m?.taskCol)
+    return first ? p.value(rowId, first.id).trim() : ''
+  }
   function noteOfRow(rowId: string): 'notLinked' | 'choose' | 'dropped' | null {
     if (!map || isHeading(rowId)) return null
     if (ambiguous[rowId]) return 'choose'
@@ -122,9 +154,8 @@ export function useTaskLinks(p: {
     if (tk) return tk.dropped ? 'dropped' : null
     // QA 26 Nov 2026 (F29, owner): in a spreadsheet tab that uses the Link task column, every titled row
     // without a task offers Make task — its title from the column matched to Title, else the Link task cell.
-    // The tab stays a spreadsheet: formatting and merged cells are untouched.
-    const titleCol = Object.entries(map.fields).find(([, f]) => f === 'title')?.[0]
-    return (titleCol && p.value(rowId, titleCol).trim()) || p.value(rowId, map.taskCol).trim() ? 'notLinked' : null
+    // The tab stays a spreadsheet: formatting and merged cells are untouched. Spec 028: else its first column.
+    return rowTitle(rowId) ? 'notLinked' : null
   }
 
   // ── saving ──
@@ -140,8 +171,8 @@ export function useTaskLinks(p: {
         const tk = x.taskId ? vals[x.taskId] : null
         if (!tk) continue
         // Spec 019: the Task cell holds the task's title only (a pasted link becomes the title).
-        const tc = ref.current.value(x.rowId, m.taskCol)
-        if (tk.name && tc !== tk.name && taskIdFrom(tc)) cells.push({ rowId: x.rowId, colId: m.taskCol, before: tc, after: tk.name })
+        const tc = m.taskCol ? ref.current.value(x.rowId, m.taskCol) : ''
+        if (m.taskCol && tk.name && tc !== tk.name && taskIdFrom(tc)) cells.push({ rowId: x.rowId, colId: m.taskCol, before: tc, after: tk.name })
         for (const [colId, f] of Object.entries(m.fields)) {
           if (!tk.applies.includes(f)) continue
           const after = snap(f, tk.values[f] ?? ''), before = ref.current.value(x.rowId, colId)
@@ -156,8 +187,8 @@ export function useTaskLinks(p: {
   /** In front of the sheet's apply: mapped cells to their tasks, Task cells re-link, the rest as before. */
   const applyRouted = useCallback(async (label: string, forward: BlankChange[]) => {
     const cur = ref.current, ex2 = cur.doc.extras, m = ex2?.taskMap ?? null
-    if (!m) { cur.apply(label, forward); return }
     const rt = ex2?.rowTasks ?? {}, tk = ex2?.tasks ?? {}
+    if (!m && !Object.keys(rt).length) { cur.apply(label, forward); return }
     const writes: { rowId: string; field: TaskField; value: string; before: string; colId: string }[] = []
     const relink: { rowId: string; text: string }[] = []
     const fwd: BlankChange[] = []
@@ -169,19 +200,29 @@ export function useTaskLinks(p: {
         fwd.push(ch)
         continue
       }
-      if (ch.kind === 'deleteCols') {
+      if (ch.kind === 'deleteCols' && m) {
         const gone = new Set(ch.cols.map(c => c.id))
-        if (gone.has(m.taskCol)) fwd.push({ kind: 'taskMap', before: m, after: null })
+        if (m.taskCol && gone.has(m.taskCol)) fwd.push({ kind: 'taskMap', before: m, after: null })
         else if (Object.keys(m.fields).some(c => gone.has(c))) fwd.push({ kind: 'taskMap', before: m, after: { ...m, fields: Object.fromEntries(Object.entries(m.fields).filter(([c]) => !gone.has(c))) } })
         fwd.push(ch)
         continue
       }
-      if (ch.kind !== 'cells') { fwd.push(ch); continue }
+      if (ch.kind !== 'cells' || !m) { fwd.push(ch); continue }
       const keep: typeof ch.cells = []
       for (const x of ch.cells) {
         const f = m.fields[x.colId], tid = rt[x.rowId]
         if (f && tid && tk[tid]) { writes.push({ rowId: x.rowId, field: f, value: x.after, before: tk[tid].values[f] ?? '', colId: x.colId }); continue }
-        if (x.colId === m.taskCol) relink.push({ rowId: x.rowId, text: x.after })
+        if (m.taskCol && x.colId === m.taskCol) relink.push({ rowId: x.rowId, text: x.after })
+        // Spec 028: a library field on a plain row keeps the row's own value, read by the field's rules.
+        const def = f ? libDef(f) : null
+        if (def && x.after.trim() && cur.doc.rows[0]?.id !== x.rowId) {
+          let input = libInput(def.kind, x.after)
+          if (def.kind === 'person' && typeof input === 'string' && !/^[0-9a-f-]{36}$/i.test(input)) { const who = matchMember(input, choices?.people ?? []); input = typeof who === 'object' ? who.id : '' }
+          const parsed = parseValue(def, input)
+          if (!parsed.ok) { if (ch.cells.length === 1) cur.onNote(`${x.rowId}|${x.colId}`, t('why.bad_value')); continue }
+          keep.push({ ...x, after: libCell(parsed.value) })
+          continue
+        }
         keep.push(x)
       }
       if (keep.length) fwd.push({ ...ch, cells: keep })
@@ -199,7 +240,7 @@ export function useTaskLinks(p: {
         extra.push(...linkParts(pairs, m, r.tasks))
       }
     }
-    if (writes.length) {
+    if (writes.length && m) {
       const r = await cur.api.writeTaskFields(sheetId, writes.map(w => ({ rowId: w.rowId, field: w.field, value: w.value })), m)
       if (!r.success) { cur.say(t(`why.${r.error === 'protected' ? 'protected' : 'generic'}`)) }
       else {
@@ -219,7 +260,7 @@ export function useTaskLinks(p: {
       }
     }
     if (fwd.length || extra.length) cur.apply(label, [...fwd, ...extra])
-  }, [mergeTasks, t]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mergeTasks, t, choices]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Link to board ──
   const colInfo = (): ColInfo[] => {
@@ -231,7 +272,9 @@ export function useTaskLinks(p: {
   async function saveLink(next: SheetTaskMap) {
     const cur = ref.current, sheetId = cur.doc.id
     // Every row's Task cell, from what is on screen (unsaved edits included).
-    const cells = cur.doc.rows.map(r => ({ rowId: r.id, text: cur.value(r.id, next.taskCol) })).filter(c => (c.text.trim() || rowTasks[c.rowId]) && !isHeading(c.rowId, next))
+    const tcol = next.taskCol
+    // Spec 028: rows linked one by one (no Task column before) keep their task unless their new Task cell names another.
+    const cells = tcol ? cur.doc.rows.map(r => ({ rowId: r.id, text: cur.value(r.id, tcol) })).filter(c => (c.text.trim() || (rowTasks[c.rowId] && map?.taskCol)) && !isHeading(c.rowId, next)) : []
     const res = cells.length ? await cur.api.resolveTaskCells(sheetId, cells) : { success: true as const, linked: [], ambiguous: [], unmatched: [], cleared: [], tasks: {} }
     if (!res.success) { cur.say(t(`why.${res.error === 'protected' ? 'protected' : 'generic'}`)); return null }
     // A row already linked to one of several same-named tasks keeps it (it was chosen; its cell holds only the title).
@@ -259,24 +302,24 @@ export function useTaskLinks(p: {
   }
   function review() {
     const first = Object.keys(ambiguous)[0]
-    if (first && map) setDlg({ k: 'choose', rowId: first, text: ref.current.value(first, map.taskCol), choices: ambiguous[first] })
+    if (first) setDlg({ k: 'choose', rowId: first, text: map?.taskCol ? ref.current.value(first, map.taskCol) : rowTitle(first), choices: ambiguous[first] })
   }
+  /** Choose a task for a row (several matched), or (spec 028) Link to an existing task… on a plain row. */
   async function chooseTask(rowId: string, taskId: string) {
     const cur = ref.current
-    if (!map) return
     const tv = await cur.api.taskValues(cur.doc.id, [taskId], map)
     const vals = tv.success ? tv.tasks : {}
     mergeTasks(vals)
-    // The cell keeps the title; the row's link to this one task is what decides between same-named tasks.
-    const title = vals[taskId]?.name ?? cur.value(rowId, map.taskCol)
     const parts = linkParts([{ rowId, taskId }], map, vals)
-    const before = cur.value(rowId, map.taskCol)
-    cur.apply('chooseTask', [...(before !== title ? [{ kind: 'cells' as const, cells: [{ rowId, colId: map.taskCol, before, after: title }] }] : []), ...parts])
+    // The cell keeps the title; the row's link to this one task is what decides between same-named tasks.
+    const tcol = map?.taskCol
+    const title = vals[taskId]?.name ?? (tcol ? cur.value(rowId, tcol) : '')
+    const before = tcol ? cur.value(rowId, tcol) : ''
+    cur.apply(tcol ? 'chooseTask' : 'linkRow', [...(tcol && before !== title ? [{ kind: 'cells' as const, cells: [{ rowId, colId: tcol, before, after: title }] }] : []), ...parts])
     setAmbiguous(a => { const n = { ...a }; delete n[rowId]; return n })
   }
   async function openChoose(rowId: string) {
-    if (!map) return
-    const text = ref.current.value(rowId, map.taskCol)
+    const text = map?.taskCol ? ref.current.value(rowId, map.taskCol) : rowTitle(rowId)
     let list = ambiguous[rowId]
     if (!list) { const r = await ref.current.api.searchTasks(text, {}); list = r.success ? r.tasks : [] }
     setDlg({ k: 'choose', rowId, text, choices: list })
@@ -289,8 +332,9 @@ export function useTaskLinks(p: {
    * tasks to the column's values; otherwise the board's values show. One step.
    */
   async function addField(field: TaskField, at: { colId: string } | { newCol: { id: string; position: number } }, opts: { win?: 'board' | 'sheet'; words?: Record<string, string[]>; heading?: string } = {}) {
-    const cur = ref.current, m = cur.doc.extras?.taskMap ?? null
-    if (!m) { setDlg({ k: 'link' }); return }
+    const cur = ref.current, was = cur.doc.extras?.taskMap ?? null
+    // Spec 028: field columns need no link; the first one starts a field map with no Task column.
+    const m: SheetTaskMap = was ?? { taskCol: null, fields: {} }
     const colId = 'colId' in at ? at.colId : at.newCol.id
     const words = opts.words && (WORD_FIELDS as readonly string[]).includes(field) ? { ...(m.words ?? {}), [field]: { ...(m.words?.[field as WordField] ?? {}), ...opts.words } } : m.words
     const next: SheetTaskMap = { ...m, fields: { ...Object.fromEntries(Object.entries(m.fields).filter(([, f]) => f !== field)), [colId]: field }, ...(words ? { words } : {}) }
@@ -298,7 +342,7 @@ export function useTaskLinks(p: {
     const ids = [...new Set(Object.values(rt))]
     const changes: BlankChange[] = []
     if ('newCol' in at) changes.push({ kind: 'insertCols', cols: [{ ...at.newCol, width: null }] })
-    changes.push({ kind: 'taskMap', before: m, after: next })
+    changes.push({ kind: 'taskMap', before: was, after: next })
     if (opts.win === 'sheet' && ids.length) {
       // The column's values go to their tasks first (the board's rules; refusals are counted).
       const writes = Object.entries(rt).map(([rowId]) => ({ rowId, field, value: cur.value(rowId, colId) })).filter(w => w.value.trim())
@@ -350,6 +394,7 @@ export function useTaskLinks(p: {
   async function addTasks(ids: string[]) {
     const cur = ref.current
     if (!map || !ids.length) return
+    const titleCol = map.taskCol ?? Object.entries(map.fields).find(([, f]) => f === 'title')?.[0] ?? cur.vCols.find(c => !map.fields[c.id])?.id
     const q = cur.rect()
     const made = cur.makeRows(q.r1 + 1, ids.length)
     const tv = await cur.api.taskValues(cur.doc.id, ids, map)
@@ -358,7 +403,7 @@ export function useTaskLinks(p: {
     const origin = window.location.origin
     const cells: { rowId: string; colId: string; before: string; after: string }[] = []
     made.forEach((r, i) => {
-      cells.push({ rowId: r.id, colId: map.taskCol, before: '', after: vals[ids[i]]?.name || taskLink(ids[i], origin) })
+      if (titleCol) cells.push({ rowId: r.id, colId: titleCol, before: '', after: vals[ids[i]]?.name || taskLink(ids[i], origin) })
       const tk = vals[ids[i]]
       if (tk) for (const [colId, f] of Object.entries(map.fields)) if (tk.applies.includes(f) && tk.values[f]) cells.push({ rowId: r.id, colId, before: '', after: snap(f, tk.values[f] ?? '') })
     })
@@ -379,7 +424,7 @@ export function useTaskLinks(p: {
       if (!row || rowTasks[row.id]) continue
       const values: TaskFieldValues = {}
       for (const [colId, f] of Object.entries(map.fields)) { if (f === 'task') continue; const v = cur.value(row.id, colId).trim(); if (v) values[f] = v }
-      if (!values.title) { const tc = cur.value(row.id, map.taskCol).trim(); if (tc) values.title = tc }
+      if (!values.title) { const tc = rowTitle(row.id); if (tc) values.title = tc }
       if (!Object.keys(values).length) continue
       out.push({ rowId: row.id, n: (cur.rowIndex.get(row.id) ?? 0) + 1, values })
     }
@@ -400,10 +445,77 @@ export function useTaskLinks(p: {
     if (!r.success) { cur.say(t(`why.${r.error === 'protected' || r.error === 'not_authorized' ? r.error : 'generic'}`)); return }
     mergeTasks(r.tasks)
     const origin = window.location.origin
-    const cells = r.created.map(c => ({ rowId: c.rowId, colId: map.taskCol, before: cur.value(c.rowId, map.taskCol), after: r.tasks[c.taskId]?.name || taskLink(c.taskId, origin) })).filter(c => c.before !== c.after)
+    const tcol = map.taskCol
+    const cells = tcol ? r.created.map(c => ({ rowId: c.rowId, colId: tcol, before: cur.value(c.rowId, tcol), after: r.tasks[c.taskId]?.name || taskLink(c.taskId, origin) })).filter(c => c.before !== c.after) : []
     const parts = linkParts(r.created.map(c => ({ rowId: c.rowId, taskId: c.taskId })), map, r.tasks)
     if (r.created.length) cur.apply('createTasks', [...(cells.length ? [{ kind: 'cells' as const, cells }] : []), ...parts])
     cur.say(t('create.done', { n: r.created.length }) + (r.problems.length ? ` ${t('result.skippedMixed', { n: r.problems.length })}` : ''))
+  }
+
+  // ── spec 028: one row at a time ──
+  const [places, setPlaces] = useState<RowTaskPlaces | null>(null)
+  useEffect(() => {
+    let live = true
+    void ref.current.api.rowTaskPlaces(p.doc.id).then(r => { if (live && r.success) setPlaces(r) })
+    return () => { live = false }
+  }, [p.doc.id, p.api])
+  /** The row's values for its task: every field column's cell, and its title. */
+  function rowValues(rowId: string): TaskFieldValues {
+    const cur = ref.current, m = cur.doc.extras?.taskMap ?? null
+    const values: TaskFieldValues = {}
+    for (const [colId, f] of Object.entries(m?.fields ?? {})) { if (f === 'task') continue; const v = cur.value(rowId, colId).trim(); if (v) values[f] = v }
+    if (!values.title) { const tt = rowTitle(rowId, m); if (tt) values.title = tt }
+    return values
+  }
+  /** Create task on one row (FR-003–FR-006): only this row is linked; undo deletes the task while it's unchanged. */
+  async function makeTask(rowId: string, spaceId?: string) {
+    const cur = ref.current
+    if (cur.ro) { cur.say(cur.ro); return }
+    if (rowTasks[rowId]) return
+    const values = rowValues(rowId)
+    if (!values.title) { cur.say(t('row.noTitle')); return }
+    if (!spaceId && !places?.home) { setDlg({ k: 'space', rowId }); return }
+    const r = await cur.api.createRowTask(cur.doc.id, rowId, values, spaceId ? { spaceId } : {})
+    if (!r.success) {
+      if (r.error === 'no_space') { setDlg({ k: 'space', rowId }); return }
+      const known = ['no_title', 'not_allowed_in_space', 'type_not_allowed', 'already_linked', 'not_authorized', 'protected']
+      cur.say(t(`row.why.${known.includes(r.error) ? r.error : 'generic'}`))
+      return
+    }
+    mergeTasks(r.tasks)
+    const tcol = cur.doc.extras?.taskMap?.taskCol
+    const name = r.tasks[r.taskId]?.name ?? values.title
+    const cells = tcol && !cur.value(rowId, tcol).trim() ? [{ kind: 'cells' as const, cells: [{ rowId, colId: tcol, before: '', after: name }] }] : []
+    cur.apply('createTask', [...cells, { kind: 'rowTasks', rows: [{ rowId, before: null, after: r.taskId, made: r.at }] }])
+    const fieldName = (f: TaskField) => { const d = libDef(f); return d ? (locale.startsWith('ar') && d.name_ar ? d.name_ar : d.name_en) : f.startsWith('col:') ? choices?.teamCols.find(c => `col:${c.id}` === f)?.name ?? f : t(`fields.${f}`) }
+    const kept = r.kept.length ? ` ${t('row.kept', { list: r.kept.map(k => fieldName(k.field)).join(', ') })}` : ''
+    cur.say(t('row.created', { space: r.space?.name ?? '' }) + kept, false, { label: t('row.openTask'), href: taskLink(r.taskId) })
+  }
+  /** Unlink one row: the task stays on the board, the row keeps the values it shows. */
+  function unlinkRow(rowId: string) {
+    const cur = ref.current
+    if (cur.ro) { cur.say(cur.ro); return }
+    const id = rowTasks[rowId]
+    if (!id) return
+    const m = cur.doc.extras?.taskMap ?? null, tk = tasks[id]
+    // The cells keep what they showed (a stage by its id, library values as stored).
+    const cells: { rowId: string; colId: string; before: string; after: string }[] = []
+    if (tk && m) for (const [colId, f] of Object.entries(m.fields)) {
+      if (f === 'task' || !tk.applies.includes(f)) continue
+      const after = tk.values[f] ?? '', before = cur.value(rowId, colId)
+      if (after !== before) cells.push({ rowId, colId, before, after })
+    }
+    cur.apply('unlinkRow', [...(cells.length ? [{ kind: 'cells' as const, cells }] : []), { kind: 'rowTasks', rows: [{ rowId, before: id, after: null }] }])
+    cur.say(t('row.unlinked'))
+  }
+  /** The row menu's task items for one row (spec 028): Create task in <Space>, Link to an existing task…, Unlink. */
+  function rowActions(rowId: string): { key: string; label: string; onSelect(): void }[] {
+    if (isHeading(rowId)) return []
+    if (rowTasks[rowId]) return [{ key: 'unlinkRow', label: t('row.unlink'), onSelect: () => unlinkRow(rowId) }]
+    return [
+      { key: 'createRow', label: places?.home ? t('row.createIn', { space: places.home.name }) : t('row.create'), onSelect: () => void makeTask(rowId) },
+      { key: 'linkRow', label: t('row.link'), onSelect: () => void openChoose(rowId) },
+    ]
   }
 
   // ── the workbook's Board ▾ menu ──
@@ -429,7 +541,7 @@ export function useTaskLinks(p: {
   // ── board changes (R6): on focus and every 60 s while visible ──
   const refresh = useCallback(async (loud = false) => {
     const cur = ref.current
-    if (!cur.doc.extras?.taskMap) return
+    if (!cur.doc.extras?.taskMap && !Object.keys(cur.doc.extras?.rowTasks ?? {}).length) return
     const r = await cur.api.refreshTaskFields(cur.doc.id)
     if (!r.success) return
     cur.patch(d => {
@@ -439,15 +551,16 @@ export function useTaskLinks(p: {
     })
     if (loud) cur.say(t('result.refreshed'))
   }, [t])
+  const anyLinked = !!map || Object.keys(rowTasks).length > 0
   useEffect(() => {
-    if (!map) return
+    if (!anyLinked) return
     const tick = () => { if (document.visibilityState === 'visible') void refresh() }
     const id = window.setInterval(tick, 60_000)
     const onVis = () => { if (document.visibilityState === 'visible') void refresh() }
     document.addEventListener('visibilitychange', onVis)
     window.addEventListener('focus', onVis)
     return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('focus', onVis) }
-  }, [!!map, refresh]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [anyLinked, refresh]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── dialogs ──
   const close = () => setDlg(null)
@@ -458,8 +571,19 @@ export function useTaskLinks(p: {
   if (dlg?.k === 'add') node = <AddTasks below={(p.rowIndex.get(p.vRows[p.rect().r1]?.id ?? '') ?? 0) + 1} people={choices?.people ?? []} projects={choices?.projects ?? []}
     search={async (q, f) => { const r = await p.api.searchTasks(q, f); return r.success ? r.tasks : [] }} onAdd={ids => void addTasks(ids)} onClose={close} />
   if (dlg?.k === 'create') node = <CreateTasksPreview rows={dlg.rows} people={choices?.people ?? []} onCreate={createTasks} onClose={close} />
+  if (dlg?.k === 'space') { const rowId = dlg.rowId; node = <SpacePick spaces={places?.spaces ?? []} onPick={id => { close(); void makeTask(rowId, id) }} onClose={close} /> }
 
-  return { map, rowTasks, tasks, taskOfRow, shown, noteOfRow, applyRouted, openChoose, node, teamCols: choices?.teamCols ?? [], choices, addField, removeField, setWords, askLink, isHeading, createForRow, canCreate: !!choices?.canCreate, addTheme, canAddTheme: !!choices?.canAddTheme }
+  return { map, rowTasks, tasks, taskOfRow, shown, noteOfRow, applyRouted, openChoose, node, teamCols: choices?.teamCols ?? [], choices, addField, removeField, setWords, askLink, isHeading, createForRow, canCreate: !!choices?.canCreate, addTheme, canAddTheme: !!choices?.canAddTheme,
+    library: lib, libDef, makeTask, unlinkRow, rowActions, home: places?.home ?? null }
+}
+
+/** Spec 028 (R7): undoing Create task deletes the task while it is still as it was made. */
+export async function replayRowTasks(api: LinksApi, sheetId: string, change: RowTasksChange, say: (text: string) => void, tr: (k: string) => string) {
+  for (const x of change.rows) {
+    if (!x.made || !x.before || x.after) continue
+    const r = await api.undoRowTask(sheetId, x.rowId, x.before, x.made)
+    if (r.success && !r.deleted) say(tr('row.undoKept'))
+  }
 }
 
 /** Undo and redo of mapped cells: the earlier values go back through the board's rules (R5). */

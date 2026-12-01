@@ -39,5 +39,8 @@ export const sheetsApi: SheetsApi = {
   searchTasks: safe(Lk.searchTasks),
   linkChoices: safe(Lk.linkChoices),
   createTasksForRows: safe(Lk.createTasksForRows),
+  createRowTask: safe(Lk.createRowTask),
+  undoRowTask: safe(Lk.undoRowTask),
+  rowTaskPlaces: safe(Lk.rowTaskPlaces),
   addTheme: safe(addTheme),
 } as SheetsApi

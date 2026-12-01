@@ -37,6 +37,9 @@ export interface SheetsApi {
   searchTasks: typeof import('@/actions/sheet-links').searchTasks
   linkChoices: typeof import('@/actions/sheet-links').linkChoices
   createTasksForRows: typeof import('@/actions/sheet-links').createTasksForRows
+  createRowTask: typeof import('@/actions/sheet-links').createRowTask
+  undoRowTask: typeof import('@/actions/sheet-links').undoRowTask
+  rowTaskPlaces: typeof import('@/actions/sheet-links').rowTaskPlaces
   /** Spec 019: + Theme from a team sheet (the Content sheet's own action; admins only). */
   addTheme: typeof import('@/actions/content').addTheme
 }

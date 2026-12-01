@@ -11,7 +11,8 @@
 import { FieldGlyph } from '@/components/sheet/AddColumnPanel'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
-import type { GroupBy, SheetTaskMap, StageId, TaskField, WordField } from '@/types/index'
+import type { GroupBy, SheetTaskMap, StageId, TaskField, TaskFieldDef, WordField } from '@/types/index'
+import { fieldName as libFieldName } from '@/lib/task-fields'
 import { TASK_FIELDS } from '@/types/index'
 import { STAGE_META } from '@/lib/stage-meta'
 import { normTitle } from '@/lib/sheet-links'
@@ -42,10 +43,12 @@ export function boardValues(field: WordField, types: string[], locale: string): 
   return PRIORITIES.map(x => ({ value: x, name: x }))
 }
 
-export function FieldsDrawer({ map, cols, teamCols, groupBy, groupCols, readOnly, look, onLook, onToggle, onValues, onGroupBy, onAddRegular, onAskLink, onClose }: {
+export function FieldsDrawer({ map, cols, teamCols, library = [], groupBy, groupCols, readOnly, look, onLook, onToggle, onValues, onGroupBy, onAddRegular, onAskLink, onClose }: {
   map: SheetTaskMap | null
   cols: ColRef[]
   teamCols: { id: string; name: string }[]
+  /** Spec 028: the field library (Caption, Channels, custom fields). */
+  library?: TaskFieldDef[]
   groupBy: GroupBy | null
   groupCols: ColRef[]
   readOnly: string | null
@@ -64,8 +67,9 @@ export function FieldsDrawer({ map, cols, teamCols, groupBy, groupCols, readOnly
   const [q, setQ] = useState('')
   const ref = useRef<HTMLElement>(null)
   useEffect(() => { ref.current?.querySelector<HTMLElement>('button, input, select')?.focus() }, [])
-  const all: TaskField[] = [...TASK_FIELDS.filter(f => f !== 'title' && f !== 'platform' /* QF-07 */), ...teamCols.map(c => `col:${c.id}` as TaskField)]
-  const name = (f: TaskField) => (f.startsWith('col:') ? teamCols.find(c => `col:${c.id}` === f)?.name ?? f : t(`names.${f}`))
+  const locale = useLocale()
+  const all: TaskField[] = [...TASK_FIELDS.filter(f => f !== 'title' && f !== 'platform' /* QF-07 */), ...teamCols.map(c => `col:${c.id}` as TaskField), ...library.map(d => `f:${d.id}` as TaskField)]
+  const name = (f: TaskField) => fieldLabel(f, teamCols, library, locale, t)
   const colOf = new Map(cols.filter(c => c.field).map(c => [c.field!, c]))
   const taskCol = cols.find(c => c.task)
   const shownList = all.filter(f => !q || name(f).toLowerCase().includes(q.toLowerCase()))
@@ -96,8 +100,8 @@ export function FieldsDrawer({ map, cols, teamCols, groupBy, groupCols, readOnly
           {map && taskCol
             ? <div className="fx-fd-src"><b>{t('taskColIs', { col: `${taskCol.letter} · ${taskCol.name || t('untitled')}` })}</b><small>{t('taskColHelp')}</small>
                 <button type="button" className="fx-fd-link" onClick={onAskLink} disabled={!!readOnly}>{t('changeTaskCol')}</button></div>
-            : <div className="fx-fd-src"><b>{t('notLinked')}</b><small>{t('notLinkedHelp')}</small>
-                <button type="button" className="fx-fd-go" data-fields-link="" onClick={onAskLink} disabled={!!readOnly}>{t('pickTaskCol')}</button></div>}
+            : <div className="fx-fd-src"><b>{t('rowsOneByOne')}</b><small>{t('rowsOneByOneHelp')}</small>
+                <button type="button" className="fx-fd-link" data-fields-link="" onClick={onAskLink} disabled={!!readOnly}>{t('pickTaskColOptional')}</button></div>}
         </section>
         <section>
           <h3>{t('groupTitle')}</h3>
@@ -155,24 +159,36 @@ export function FieldsDrawer({ map, cols, teamCols, groupBy, groupCols, readOnly
 }
 
 /** The ＋ after the last heading: a task field not shown yet, or a regular column. */
-export function AddFieldMenu({ anchor, shown, teamCols, linked, onField, onRegular, onClose }: {
+export function AddFieldMenu({ anchor, shown, teamCols, library = [], onField, onRegular, onClose }: {
   anchor: HTMLElement
   shown: Set<TaskField>
   teamCols: { id: string; name: string }[]
-  linked: boolean
+  /** Spec 028: the field library, offered with no link first (FR-001). */
+  library?: TaskFieldDef[]
+  linked?: boolean
   onField(f: TaskField): void
   onRegular(): void
   onClose(restore: boolean): void
 }) {
   const t = useTranslations('sheets.fields')
-  const fields: TaskField[] = [...TASK_FIELDS.filter(f => f !== 'title' && f !== 'platform' /* QF-07 */), ...teamCols.map(c => `col:${c.id}` as TaskField)].filter(f => !shown.has(f))
-  const name = (f: TaskField) => (f.startsWith('col:') ? teamCols.find(c => `col:${c.id}` === f)?.name ?? f : t(`names.${f}`))
+  const locale = useLocale()
+  const board: TaskField[] = [...TASK_FIELDS.filter(f => f !== 'title' && f !== 'platform' /* QF-07 */), ...teamCols.map(c => `col:${c.id}` as TaskField)].filter(f => !shown.has(f))
+  const lib: TaskField[] = library.map(d => `f:${d.id}` as TaskField).filter(f => !shown.has(f))
+  const name = (f: TaskField) => fieldLabel(f, teamCols, library, locale, t)
+  const item = (group: string) => (f: TaskField) => ({ key: f, text: name(f), group, label: <span className="fx-fd-mi"><FieldIcon field={f} />{name(f)}</span>, onSelect: () => onField(f) })
   const items: MenuItem[] = [
-    ...fields.map(f => ({ key: f, text: name(f), group: t('fieldsTitle'), label: <span className="fx-fd-mi"><FieldIcon field={f} />{name(f)}</span>, onSelect: () => onField(f) })),
+    ...board.map(item(t('boardFields'))),
+    ...lib.map(item(t('libraryFields'))),
     { key: 'regular', text: t('spreadsheetCol'), group: t('regularTitle'), label: <span className="fx-fd-mi"><FieldIcon field="regular" />{t('spreadsheetCol')}</span>, onSelect: onRegular },
   ]
-  if (!linked) items.unshift({ key: 'link', text: t('pickTaskCol'), group: t('linkedTitle'), label: <span className="fx-fd-mi"><span aria-hidden="true">↗ </span>{t('pickTaskCol')}</span>, onSelect: () => onField('title') })
   return <SheetMenu anchor={anchor} label={t('addTitle')} items={items} onClose={onClose} />
+}
+
+/** A field's name: a board field's, a team column's, or (spec 028) a library field's in the reader's language. */
+export function fieldLabel(f: TaskField, teamCols: { id: string; name: string }[], library: TaskFieldDef[], locale: string, t: (k: string) => string): string {
+  if (f.startsWith('col:')) return teamCols.find(c => `col:${c.id}` === f)?.name ?? f
+  if (f.startsWith('f:')) { const d = library.find(x => `f:${x.id}` === f); return d ? libFieldName(d, locale) : f }
+  return t(`names.${f}`)
 }
 
 /** ⚙ Fields → Values: each board value and this sheet's words for it. */

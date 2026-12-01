@@ -25,7 +25,7 @@ import { defaultMode, fillModesFor, learnFlash, planSeries, planSeriesDialog, pr
 import { allowed, listSpelling, overlaps } from '@/lib/sheet-validate'
 import { foldCells, type GoSpecial } from '@/lib/sheet-selection'
 import { WORD_FIELDS } from '@/types/index'
-import { STAGE_META } from '@/lib/stage-meta'
+import { ALL_STAGES, STAGE_META } from '@/lib/stage-meta'
 import type { BlankChange } from '@/lib/sheet-undo'
 import { BLANK_COL_LIMIT, BLANK_ROW_LIMIT, DEFAULT_COL_W, cellsOfCols, cellsOfRows, emptyExtras, growTo, insertAt } from '@/lib/sheet-doc'
 import { display, formatKey, indexFormats, parseNumber, planBorders, planFormat, planRect, resolveStyle, showsRed, toCss, validateStyle, type FormatItem } from '@/lib/sheet-format'
@@ -35,8 +35,9 @@ import { TOTAL_FNS } from '@/types/index'
 import { FilterMenu } from './format/StyleTools'
 import { useTaskLinks, type LinksApi } from './links/useTaskLinks'
 import { normTitle, shownWord, taskIdFrom } from '@/lib/sheet-links'
-import { CONTROL_FIELDS, FieldEditor, FieldIcon, FieldValue } from './links/FieldCells'
-import { AddFieldMenu, FIELDS_OPEN, FieldsDrawer, MatchDialog, ValuesDialog, type ColRef } from './links/FieldsPanel'
+import { CONTROL_FIELDS, FieldEditor, FieldIcon, FieldValue, LIB_CONTROL_KINDS } from './links/FieldCells'
+import { AddFieldMenu, FIELDS_OPEN, FieldsDrawer, MatchDialog, ValuesDialog, fieldLabel, type ColRef } from './links/FieldsPanel'
+import { stageLabel } from './links/LinkDialogs'
 import { SERIES_OPEN, announceFind, askComment, clearComments, useCommentBridge, useFormatBridge, type CleanOp, type FormatCmd, type FormatState, type MergeMode, type SplitFormat, type ViewOp } from './format/bus'
 import { fitHeight } from './format/fit'
 import { areaCols, areaRows, cellName, colLetters, unionCells, unionSize, wholeCols, wholeRows } from '@/lib/sheet-selection'
@@ -82,7 +83,7 @@ export interface BlankSheetProps {
   onSelect(info: { cell: string; count: number; areas?: number; label?: string; more?: number; adding?: boolean; stats?: SelStats }): void
   onSkipped(skipped: Partial<Record<string, number>>): void
   /** A short message for the workbook's toast (a menu Paste the browser refused). */
-  onNotice(text: string, undo?: boolean): void
+  onNotice(text: string, undo?: boolean, act?: { label: string; run(): void } | null): void
   /** Spec 020: Advanced Filter › Copy to a new sheet. */
   onNewSheet?(grid: string[][]): void
   /** Spec 020 stage C: Alt+drag to another sheet: the block leaving this sheet, and one arriving here. */
@@ -130,8 +131,9 @@ export function BlankSheet(p: BlankSheetProps) {
   const headRow = useMemo(() => {
     const f = doc.rows[0]
     if (!f) return null
-    return linkedMap && taskIdFrom(doc.cells[f.id]?.[linkedMap.taskCol] ?? '') ? null : f.id
-  }, [doc.rows, doc.cells, linkedMap])
+    // Spec 028: a first row that is linked (Create task) is a task, not the headings.
+    return (linkedMap?.taskCol && taskIdFrom(doc.cells[f.id]?.[linkedMap.taskCol] ?? '')) || doc.extras?.rowTasks?.[f.id] ? null : f.id
+  }, [doc.rows, doc.cells, linkedMap, doc.extras?.rowTasks])
   const [mine, setMine] = useState(false)
   // Shown until the browser says otherwise: read after mount, so the server's first render and the browser's match.
   const [showDone, setShowDone] = useState(true)
@@ -315,7 +317,8 @@ export function BlankSheet(p: BlankSheetProps) {
   const lk = useTaskLinks({
     doc, api: p.links ?? noLinks, ro: p.readOnly, vRows, vCols, rowIndex, colIndex,
     value: (r, c) => doc.cells[r]?.[c] ?? '',
-    apply: p.apply, patch: fn => p.patch?.(fn), rect: () => rectRef.current, rows: () => areaRows(areasRef.current), say: p.onNotice, onNote,
+    apply: p.apply, patch: fn => p.patch?.(fn), rect: () => rectRef.current, rows: () => areaRows(areasRef.current), onNote,
+    say: (text, undo, link) => p.onNotice(text, undo, link ? { label: link.label, run: () => { window.open(link.href, '_blank', 'noopener') } } : null),
     makeRows: (at, n) => insertAt(doc.rows, at < vRows.length ? rowIndex.get(vRows[at].id) ?? doc.rows.length : doc.rows.length, n, p.newId),
   })
   /** Every change goes through the link router: mapped cells to their tasks, the rest as before (spec 016 R5). */
@@ -364,7 +367,7 @@ export function BlankSheet(p: BlankSheetProps) {
     return () => document.removeEventListener(FIELDS_OPEN, on)
   }, [])
   const isWord = (f: TaskField): f is WordField => (WORD_FIELDS as readonly string[]).includes(f)
-  const fieldName = (f: TaskField) => (f.startsWith('col:') ? lk.teamCols.find(c => `col:${c.id}` === f)?.name ?? f : tf(`names.${f}`))
+  const fieldName = (f: TaskField) => fieldLabel(f, lk.teamCols, lk.library, locale, k => tf(k))
   /** The headings row: an unlinked sheet's first row, or a linked sheet's first row that names no task. */
   const headId = (() => { const f = doc.rows[0]?.id; if (!f) return null; return lk.map ? (lk.isHeading(f) ? f : null) : f })()
   const colRefs: ColRef[] = vCols.map(c => ({
@@ -374,7 +377,7 @@ export function BlankSheet(p: BlankSheetProps) {
   /** ＋ and the drawer: a field as a new column at the sheet's end, named in the headings row. */
   function addFieldAtEnd(f: TaskField) {
     if (ro) { p.onNotice(ro); return }
-    if (!lk.map) { lk.askLink(); return }
+    // Spec 028 (FR-001): no link first; the field keeps each plain row's own value.
     if (doc.cols.length + 1 > BLANK_COL_LIMIT) { p.onNotice(t('err.too_many_cols')); return }
     const last = doc.cols[doc.cols.length - 1]
     void lk.addField(f, { newCol: { id: p.newId(), position: (last?.position ?? 0) + 1 } }, { heading: fieldName(f) })
@@ -427,7 +430,7 @@ export function BlankSheet(p: BlankSheetProps) {
   /** The items of "Use this column for a task field ▸": the fields not shown yet. */
   function useForItems(colId: string): PopItem[] {
     const shownF = new Set(Object.values(lk.map?.fields ?? {}))
-    const all: TaskField[] = [...(['stage', 'assignee', 'owner', 'due', 'priority', 'platform', 'type', 'theme', 'pillar', 'link:doc', 'link:design', 'link:post', 'link:published'] as TaskField[]), ...lk.teamCols.map(c => `col:${c.id}` as TaskField)]
+    const all: TaskField[] = [...(['stage', 'assignee', 'owner', 'due', 'priority', 'platform', 'type', 'theme', 'pillar', 'link:doc', 'link:design', 'link:post', 'link:published'] as TaskField[]), ...lk.teamCols.map(c => `col:${c.id}` as TaskField), ...lk.library.map(d => `f:${d.id}` as TaskField)]
     return all.filter(f => !shownF.has(f)).map(f => ({ key: `use-${f}`, label: fieldName(f), onSelect: () => useColumnFor(colId, f) }))
   }
 
@@ -681,9 +684,13 @@ export function BlankSheet(p: BlankSheetProps) {
     const commentItem: PopItem = { key: 'comment', label: t('comments.new'), kbd: mac ? '⌘⌥M' : 'Ctrl+Alt+M', onSelect: () => askComment() }
     const e = (k: string) => t(`format.edit.${k}`)
     let items: PopItem[]
+    // Spec 028: one row's task — Create task in <Space>, Link to an existing task…, or Unlink.
+    const oneRow = !several && q.r0 === q.r1 ? vRows[q.r0]?.id : undefined
+    const taskItems: PopItem[] = oneRow ? lk.rowActions(oneRow).map(a => ({ key: a.key, label: a.label, ...lock, onSelect: a.onSelect })) : []
+    const taskPart: PopItem[] = taskItems.length ? [...taskItems, { kind: 'sep', key: 'sT' }] : []
     if (target.kind === 'row') {
       const ids = (several ? selRows : range(q.r0, q.r1)).map(r => vRows[r]?.id).filter((x): x is string => !!x)
-      items = [...clip, { kind: 'sep', key: 's1' }, ...rowItems, delRow, clearItem, { kind: 'sep', key: 's2' },
+      items = [...taskPart, ...clip, { kind: 'sep', key: 's1' }, ...rowItems, delRow, clearItem, { kind: 'sep', key: 's2' },
         { key: 'resizeRow', label: t('menu.resizeRow'), ...lock, onSelect: () => setResize({ kind: 'row', ids, value: vRows[q.r0]?.height ?? BLANK_ROW_H }) },
         { key: 'hideRows', label: e('hideRows'), ...lock, ...(ro ? {} : allRows), onSelect: () => viewOp('hideRows') },
         ...(hiddenNear('rows', q).length ? [{ key: 'unhideRows', label: e('unhideRows'), ...lock, onSelect: () => viewOp('unhideRows') }] : [])]
@@ -701,10 +708,11 @@ export function BlankSheet(p: BlankSheetProps) {
             { key: 'toRegular', label: tf('menuToRegular'), ...lock, onSelect: () => lk.removeField(colId) },
           )
           if (isWord(f)) fieldItems.push({ key: 'values', label: tf('menuValues'), onSelect: () => setValuesFor(f) })
-        } else if (lk.map && colId !== lk.map.taskCol) {
+        } else if (colId !== lk.map?.taskCol) {
+          // Spec 028: any blank sheet may turn a column into a field, linked or not.
           fieldItems.push({ key: 'useFor', label: tf('menuUseFor'), sub: true, ...lock,
             onSelect: () => requestAnimationFrame(() => requestAnimationFrame(() => setMenu({ at, anchor, items: useForItems(colId) }))) })
-        } else if (!lk.map) fieldItems.push({ key: 'linkBoard', label: tf('menuLink'), ...lock, onSelect: () => lk.askLink() })
+        }
       }
       items = [...clip, { kind: 'sep', key: 's1' }, ...colItems, delCol, clearItem, { kind: 'sep', key: 's2' },
         ...(fieldItems.length ? [...fieldItems, { kind: 'sep' as const, key: 's3' }] : []),
@@ -714,7 +722,7 @@ export function BlankSheet(p: BlankSheetProps) {
     } else {
       const pickItem: PopItem = { key: 'pickList', label: `${tt('pickFrom')}…`, kbd: 'Alt+↓', ...lock,
         onSelect: () => { const row = vRows[target.r], col = vCols[target.c]; if (row && col) requestAnimationFrame(() => pickList({ key: row.id, ...row }, col.id, anchor, 'menu')) } }
-      items = [...clip, { kind: 'sep', key: 's1' }, commentItem, clearItem, pickItem, { kind: 'sep', key: 's2' }, ...rowItems, ...colItems, { kind: 'sep', key: 's3' }, delRow, delCol]
+      items = [...clip, { kind: 'sep', key: 's1' }, commentItem, clearItem, pickItem, { kind: 'sep', key: 's2' }, ...taskPart, ...rowItems, ...colItems, { kind: 'sep', key: 's3' }, delRow, delCol]
     }
     setMenu({ at, items, anchor })
   }
@@ -769,7 +777,7 @@ export function BlankSheet(p: BlankSheetProps) {
       if (col === lk.map.taskCol) return <span className="fx-lk-hic is-task" data-task-col-badge="" role="img" aria-label={tl('taskCol')} title={tl('taskCol')}><FieldIcon field="taskcol" /></span>
       const f = lk.map.fields[col]
       if (!f) return null
-      const name = f.startsWith('col:') ? tl('teamCol', { name: lk.teamCols.find(c => c.id === f.slice(4))?.name ?? '' }) : tl(`fields.${f}`)
+      const name = f.startsWith('col:') ? tl('teamCol', { name: lk.teamCols.find(c => c.id === f.slice(4))?.name ?? '' }) : f.startsWith('f:') ? fieldName(f) : tl(`fields.${f}`)
       return <span className="fx-lk-hic" data-field-badge={f} role="img" aria-label={tl('badgeTip', { field: name })} title={tl('badgeTip', { field: name })}><FieldIcon field={f} /></span>
     },
     rowProps: row => ({ className: `is-blank${(rowIndex.get(row.id) ?? 0) > 0 && hiddenR.has(doc.rows[(rowIndex.get(row.id) ?? 1) - 1].id) ? ' is-after-hidden' : ''}`, level: 1 }),
@@ -786,7 +794,9 @@ export function BlankSheet(p: BlankSheetProps) {
     isMenu: (row, col) => {
       if (col === 'rowNo' || ro) return false
       const sh = lk.shown(row.id, col)
-      return !!sh && !sh.na && sh.editable && CONTROL_FIELDS.has(sh.field)
+      if (!sh || sh.na || !sh.editable) return false
+      const def = lk.libDef(sh.field)
+      return def ? LIB_CONTROL_KINDS.has(def.kind) : CONTROL_FIELDS.has(sh.field)
     },
     render: (row, col) => {
       if (col === 'rowNo') return null
@@ -794,7 +804,18 @@ export function BlankSheet(p: BlankSheetProps) {
       const sh = lk.shown(row.id, col)
       if (sh) {
         if (sh.na) return <span className="fx-sheet-cell-text fx-lk-na">{sh.text}</span>
-        if (lk.map) return <FieldValue field={sh.field} raw={sh.raw} map={lk.map} people={lk.choices?.people ?? []} plain={content} />
+        // Spec 028: a Task field on a plain row offers Create task; on a linked row it names the task.
+        if (sh.field === 'task') {
+          const tk = lk.taskOfRow(row.id)
+          if (tk) return <a className="fx-sheet-link fx-lk-open fx-sheet-ellipsis" href={`/board?task=${tk.id}`} target="_blank" rel="noopener noreferrer" tabIndex={-1} data-open-task={tk.id}
+                            onPointerDown={ev => ev.stopPropagation()} onClick={ev => ev.stopPropagation()}><span aria-hidden="true">↗ </span>{tk.name}<span className="fx-sheet-muted"> · {stageLabel(tk.stage, locale)}</span></a>
+          if (!ro && lk.canCreate && lk.noteOfRow(row.id) === 'notLinked') {
+            return <button type="button" className="fx-lk-create" data-create-task={row.id} tabIndex={-1}
+                           onPointerDown={ev => ev.stopPropagation()} onClick={ev => { ev.stopPropagation(); void lk.makeTask(row.id) }}><span aria-hidden="true">＋</span> {tf('createTask')}</button>
+          }
+          return null
+        }
+        if (lk.map) return <FieldValue field={sh.field} raw={sh.raw} map={lk.map} people={lk.choices?.people ?? []} plain={content} def={lk.libDef(sh.field)} />
         return <span className="fx-sheet-cell-text" dir="auto">{sh.text}</span>
       }
       if (lk.map && col === lk.map.taskCol) {
@@ -805,7 +826,7 @@ export function BlankSheet(p: BlankSheetProps) {
           <span className={`fx-sheet-cell-text${tk && !content ? ' fx-lk-link' : ''}`} dir="auto">{tk && taskIdFrom(v) ? tk.name : v}</span>
           {note === 'notLinked' && lk.canCreate && !ro
             ? <button type="button" className="fx-lk-create is-icon" data-create-task={row.id} tabIndex={-1} aria-label={tf('createTask')} title={tf('createTask')}
-                      onPointerDown={ev => ev.stopPropagation()} onClick={ev => { ev.stopPropagation(); lk.createForRow(row.id) }}>＋</button>
+                      onPointerDown={ev => ev.stopPropagation()} onClick={ev => { ev.stopPropagation(); void lk.makeTask(row.id) }}>＋</button>
             : note && <button type="button" className={`fx-lk-note is-${note}`} data-link-note={note} tabIndex={-1}
                            onPointerDown={ev => ev.stopPropagation()} onClick={ev => { ev.stopPropagation(); if (note !== 'dropped') void lk.openChoose(row.id) }}>
             {note === 'choose' ? tl('notes.choose', { n: 2 }) : tl(`notes.${note}`)}</button>}
@@ -924,7 +945,7 @@ export function BlankSheet(p: BlankSheetProps) {
       if (ro && lockedAt(row.id, col)) return lockedNote()
       if (totalCell(row.id, col)?.fn) return tt('total.readOnly')
       const sh = lk.shown(row.id, col)
-      if (sh?.na) return tl('naWhy', { field: tl(`fields.${sh.field.startsWith('col:') ? 'none' : sh.field}`) })
+      if (sh?.na) return tl('naWhy', { field: sh.field.startsWith('f:') ? fieldName(sh.field) : tl(`fields.${sh.field.startsWith('col:') ? 'none' : sh.field}`) })
       if (sh?.field === 'task') return tf('taskLinkWhy')
       if (sh && !sh.editable) return lk.taskOfRow(row.id)?.dropped ? tl('why.dropped') : tl('why.not_authorized')
       return null
@@ -2765,21 +2786,29 @@ export function BlankSheet(p: BlankSheetProps) {
                        onCancel={() => { setSplitAsk(null); focusActive() }} onOk={() => { const run = splitAsk.run; setSplitAsk(null); run(); focusActive() }} />
       )}
       {fieldEd && lk.map && (() => {
-        const tk = lk.taskOfRow(fieldEd.rowId)
+        const map = lk.map
+        // Spec 028: a plain row's field opens the same control, with the row's own value and every stage.
+        const own = lk.shown(fieldEd.rowId, fieldEd.col)
+        const themeCol = Object.entries(map.fields).find(([, f]) => f === 'theme')?.[0]
+        const tk = lk.taskOfRow(fieldEd.rowId) ?? (own ? {
+          id: '', name: '', stage: own.raw, dropped: false, editable: true, applies: [],
+          values: { [fieldEd.field]: own.raw }, moves: ALL_STAGES.filter(x => x !== own.raw),
+          meta: { theme: themeCol ? value(fieldEd.rowId, themeCol) : '', pillar: '', stage: own.raw, assignee: '', assigneeId: null, type: '' },
+        } : null)
         if (!tk) return null
         const ch = lk.choices
-        return <FieldEditor field={fieldEd.field} task={tk} anchor={fieldEd.anchor} map={lk.map}
+        return <FieldEditor field={fieldEd.field} task={tk} anchor={fieldEd.anchor} map={map} def={lk.libDef(fieldEd.field)}
                             choices={{ people: ch?.people ?? [], types: ch?.types ?? [], pillars: ch?.pillars ?? [], projects: ch?.projects ?? [] }}
                             onPick={v => { const c = cellChange([{ rowId: fieldEd.rowId, colId: fieldEd.col, value: v }]); if (c) applyR('edit', [c]) }}
                             onClose={restore => { setFieldEd(null); if (restore) focusActive() }} />
       })()}
       {addMenu && (
-        <AddFieldMenu anchor={addMenu} shown={new Set(Object.values(lk.map?.fields ?? {}))} teamCols={lk.teamCols} linked={!!lk.map}
+        <AddFieldMenu anchor={addMenu} shown={new Set(Object.values(lk.map?.fields ?? {}))} teamCols={lk.teamCols} library={lk.library} linked={!!lk.map}
                       onField={f => { setAddMenu(null); addFieldAtEnd(f) }} onRegular={() => { setAddMenu(null); insertCols(vCols.length, 1) }}
                       onClose={() => { setAddMenu(null); focusActive() }} />
       )}
       {drawer && (
-        <FieldsDrawer map={lk.map} cols={colRefs} teamCols={lk.teamCols} groupBy={groupBy} groupCols={colRefs} readOnly={ro}
+        <FieldsDrawer map={lk.map} cols={colRefs} teamCols={lk.teamCols} library={lk.library} groupBy={groupBy} groupCols={colRefs} readOnly={ro}
                       look={look} onLook={l => setView('look', { look: l })}
                       onToggle={(f, on) => (on ? addFieldAtEnd(f) : hideField(f))} onValues={f => setValuesFor(f)}
                       onGroupBy={g => setView('groupBy', { groupBy: g ?? (content && lk.map ? { by: 'none' } : null) })} onAddRegular={() => insertCols(vCols.length, 1)}
@@ -2857,7 +2886,7 @@ export function groupRows<R extends { id: string }>(doc: SheetDoc, rows: R[], g:
   if (g.by === 'col' && !doc.cols.some(c => c.id === g.col)) return { rows, bands }
   const rt = ex?.rowTasks ?? {}, tks = ex?.tasks ?? {}
   const first = doc.rows[0]?.id
-  const head = first && rows[0]?.id === first && (!map || !taskIdFrom(doc.cells[first]?.[map.taskCol] ?? '')) ? rows[0] : null
+  const head = first && rows[0]?.id === first && !rt[first] && (!map?.taskCol || !taskIdFrom(doc.cells[first]?.[map.taskCol] ?? '')) ? rows[0] : null
   type Key = { key: string; order: string; main: string; sub?: string }
   const keyOf = (rowId: string): Key => {
     if (g.by === 'col') {

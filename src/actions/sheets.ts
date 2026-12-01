@@ -351,7 +351,8 @@ export async function loadSheet(id: string): Promise<{ success: true; doc: Sheet
   const linkedRows = await prisma.sheetRow.findMany({ where: { sheet_id: id, task_id: { not: null } }, select: { id: true, task_id: true } })
   extras.taskMap = taskMap
   extras.rowTasks = Object.fromEntries(linkedRows.map(r => [r.id, r.task_id!]))
-  extras.tasks = taskMap ? await linkedTasks(linkedRows.map(r => r.task_id!), taskMap, m) : {}
+  // Spec 028: a row is linked by its own task_id, with or without the sheet's field map.
+  extras.tasks = linkedRows.length ? await linkedTasks(linkedRows.map(r => r.task_id!), taskMap, m) : {}
   return { success: true, sheet: summary(sheet), doc: { id, updatedAt: sheet.updated_at.toISOString(), rows, cols, cells: map, extras } }
 }
 
@@ -877,6 +878,8 @@ export async function renameSheet(id: string, name: string): Promise<{ success: 
   await prisma.$transaction(async tx => {
     await tx.sheet.update({ where: { id }, data: { name: v.name, updated_by: m.id, updated_at: new Date() } })
     await bumpFolder(tx, sheet.folder_id, m.id)
+    // Spec 028: tasks made from this sheet's rows say "From sheet · <name>" with its current name.
+    await tx.task.updateMany({ where: { from_sheet_id: id }, data: { from_sheet_name: v.name } })
   })
   touched()
   return { success: true, name: v.name }
