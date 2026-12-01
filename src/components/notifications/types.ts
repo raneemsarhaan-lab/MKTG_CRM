@@ -58,6 +58,8 @@ export interface NotifyApi {
   list(q: ListQuery): Promise<ListPage | Fail>
   mark(id: string, read: boolean): Promise<{ success: true; unread: number } | Fail>
   markAll(): Promise<{ success: true; unread: 0 } | Fail>
+  /** Several at once (the history's bulk bar). Optional: a host without it marks them one by one. */
+  markMany?(ids: string[], read: boolean): Promise<{ success: true; unread: number } | Fail>
   /** `href` (spec 015): a sheet comment, opened at its cell. */
   open(id: string): Promise<{ success: true; target: OpenTarget | null; href?: string } | Fail>
   mute(taskId: string): Promise<{ success: true } | Fail>

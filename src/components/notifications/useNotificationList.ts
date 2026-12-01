@@ -26,6 +26,8 @@ export interface NotificationListState {
   error: boolean
   loadMore(): void
   setRead(id: string, read: boolean): Promise<void>
+  /** Several at once, as one change. */
+  setReadMany(ids: string[], read: boolean): Promise<void>
   markAll(): Promise<void>
   mute(taskId: string): Promise<boolean>
 }
@@ -116,6 +118,20 @@ export function useNotificationList(query: ListQuery, enabled = true): Notificat
     else setItems(prev => prev.map(i => (i.id === id ? { ...i, read: !read } : i)))
   }, [api, ctx])
 
+  const setReadMany = useCallback(async (ids: string[], read: boolean) => {
+    if (!api || !ids.length) return
+    const pick = new Set(ids)
+    const before = new Map(items.filter(i => pick.has(i.id)).map(i => [i.id, i.read]))
+    setItems(prev => prev.map(i => (pick.has(i.id) ? { ...i, read } : i)))
+    if (api.markMany) {
+      const r = await api.markMany(ids, read)
+      if (r.success) ctx?.setUnread(r.unread)
+      else setItems(prev => prev.map(i => (before.has(i.id) ? { ...i, read: before.get(i.id)! } : i)))
+      return
+    }
+    for (const id of ids) { const r = await api.mark(id, read); if (r.success) ctx?.setUnread(r.unread) }
+  }, [api, ctx, items])
+
   const markAll = useCallback(async () => {
     if (!api) return
     const before = items
@@ -131,5 +147,5 @@ export function useNotificationList(query: ListQuery, enabled = true): Notificat
     return r.success
   }, [api])
 
-  return { items, actors, parents, loading, loaded, hasMore: !!next, error, loadMore, setRead, markAll, mute }
+  return { items, actors, parents, loading, loaded, hasMore: !!next, error, loadMore, setRead, setReadMany, markAll, mute }
 }
