@@ -55,25 +55,55 @@ export function matchCells(cells: { rowId: string; text: string }[], ids: Set<st
 }
 
 export const MAX_MAPPED = 20
-/** A field a column may stand for: one of TASK_FIELDS, or a team column that exists. */
-export function isTaskField(f: unknown, teamCols: Set<string>): f is TaskField {
+/** Spec 028: a field of the field library, `f:<id>`. */
+export const libFieldId = (f: string): string | null => (f.startsWith('f:') && UUID.test(f.slice(2)) && f.length === 38 ? f.slice(2).toLowerCase() : null)
+/** A field a column may stand for: one of TASK_FIELDS, a team column that exists, or (spec 028) a library field. */
+export function isTaskField(f: unknown, teamCols: Set<string>, libFields?: Set<string>): f is TaskField {
   if (typeof f !== 'string') return false
   if ((TASK_FIELDS as readonly string[]).includes(f)) return true
+  const lib = libFieldId(f)
+  if (lib) return !libFields || libFields.has(lib)
   return f.startsWith('col:') && teamCols.has(f.slice(4))
 }
-/** A mapping as sent, checked (R2): real columns, the Task column not also a field, each field once. Null when unusable. */
-export function cleanMap(map: unknown, colIds: Set<string>, teamCols: Set<string>): SheetTaskMap | null {
+/**
+ * A mapping as sent, checked (R2): real columns, the Task column not also a field, each field once. Null when unusable.
+ * Spec 028: the Task column is optional (null: field columns only; rows link one by one).
+ */
+export function cleanMap(map: unknown, colIds: Set<string>, teamCols: Set<string>, libFields?: Set<string>): SheetTaskMap | null {
   const m = map as Partial<SheetTaskMap> | null
-  if (!m || typeof m.taskCol !== 'string' || !colIds.has(m.taskCol)) return null
+  if (!m || typeof m !== 'object') return null
+  const taskCol = typeof m.taskCol === 'string' && colIds.has(m.taskCol) ? m.taskCol : null
+  if (m.taskCol != null && !taskCol) return null
   const fields: Record<string, TaskField> = {}
   const used = new Set<string>()
   for (const [col, f] of Object.entries(m.fields ?? {})) {
     if (Object.keys(fields).length >= MAX_MAPPED) break
-    if (col === m.taskCol || !colIds.has(col) || !isTaskField(f, teamCols) || used.has(f)) continue
+    if (col === taskCol || !colIds.has(col) || !isTaskField(f, teamCols, libFields) || used.has(f)) continue
     used.add(f)
     fields[col] = f
   }
-  return { taskCol: m.taskCol, fields, ...cleanWords(m) }
+  return { taskCol, fields, ...cleanWords(m) }
+}
+
+// ─── spec 028: library field values in sheet cells ───────────────────────────
+
+/** Several choices in one cell: their option ids, joined by this separator. */
+export const MULTI_SEP = '\u001f'
+/** A library field's stored value (task_field_values) as the text a sheet cell keeps. */
+export function libCell(v: unknown): string {
+  if (v === null || v === undefined) return ''
+  if (Array.isArray(v)) return v.filter(x => typeof x === 'string').join(MULTI_SEP)
+  if (typeof v === 'boolean') return v ? '1' : ''
+  if (typeof v === 'object') { const k = (v as { kept?: unknown }).kept; return typeof k === 'string' ? k : '' }
+  return String(v)
+}
+/** A sheet cell's text as the input the field's parse reads (multi as a list, checkbox as true/false). */
+export function libInput(kind: string, cell: string): unknown {
+  const t = cell.trim()
+  if (!t) return null
+  if (kind === 'multi') return t.includes(MULTI_SEP) ? t.split(MULTI_SEP) : t.split(',').map(x => x.trim())
+  if (kind === 'checkbox') return ['1', 'true', 'yes', '✓', 'x', 'نعم'].includes(t.toLowerCase())
+  return t
 }
 
 /** Spec 019: a sheet's own words, checked: known fields, short strings, each word once per field. */

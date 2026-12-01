@@ -50,6 +50,8 @@ export interface BoardFilterState {
   publishTo?:     string
   onlyMine:       boolean
   withAttachments: boolean
+  /** Spec 028: only tasks made from a blank sheet's row (Filters › Source › From a sheet). */
+  fromSheet?:     boolean
   /** QA 26 Nov 2026 (QF-13): the task's owner (who created it), apart from who is doing it. */
   creatorIds?:    string[]
   tagIds?:        string[]
@@ -86,6 +88,7 @@ export function activeFilterCount(f: BoardFilterState): number {
     ((f.publishPreset ?? 'any') !== 'any' || f.publishFrom || f.publishTo ? 1 : 0) +
     (f.onlyMine        ? 1 : 0) +
     (f.withAttachments ? 1 : 0) +
+    (f.fromSheet ? 1 : 0) +
     (f.creatorIds?.length ? 1 : 0) + (f.tagIds?.length ? 1 : 0) + (f.themeIds?.length ? 1 : 0) + (f.pillarIds?.length ? 1 : 0) +
     Object.values(f.fieldOptions ?? {}).filter(v => v.length).length
   )
@@ -107,7 +110,7 @@ const LIST_PARAMS = {
 const MORE_PARAMS = { creatorIds: 'owner', tagIds: 'tag', themeIds: 'theme', pillarIds: 'pillar' } as const
 
 /** Every query key the filters own, and nothing else. */
-const FILTER_PARAMS = ['q', ...Object.values(LIST_PARAMS), ...Object.values(MORE_PARAMS), 'fld', 'due', 'from', 'to', 'mine', 'files']
+const FILTER_PARAMS = ['q', ...Object.values(LIST_PARAMS), ...Object.values(MORE_PARAMS), 'fld', 'due', 'from', 'to', 'mine', 'files', 'src']
 
 type ParamSource = Pick<URLSearchParams, 'get' | 'getAll'>
 
@@ -129,6 +132,7 @@ export function filtersFromParams(p: ParamSource): BoardFilterState {
     dueTo:           day('to'),
     onlyMine:        p.get('mine') === '1',
     withAttachments: p.get('files') === '1',
+    fromSheet: p.get('src') === 'sheet',
     creatorIds:      list(MORE_PARAMS.creatorIds),
     tagIds:          list(MORE_PARAMS.tagIds),
     themeIds:        p.getAll(MORE_PARAMS.themeIds),
@@ -149,6 +153,7 @@ export function writeFiltersToUrl(url: URL, f: BoardFilterState): boolean {
   if (f.dueTo) want.set('to', f.dueTo)
   if (f.onlyMine) want.set('mine', '1')
   if (f.withAttachments) want.set('files', '1')
+  if (f.fromSheet) want.set('src', 'sheet')
   for (const [field, key] of Object.entries(MORE_PARAMS) as [keyof typeof MORE_PARAMS, string][]) (f[field] ?? []).forEach(v => want.append(key, v))
   for (const [fid, opts] of Object.entries(f.fieldOptions ?? {})) opts.forEach(o => want.append('fld', `${fid}:${o}`))
 
@@ -195,6 +200,7 @@ export function applyBoardFilters<T extends Task>(
     if (f.platforms.length    && !(featureOn(t.brand, 'platform') && f.platforms.includes(t.platform ?? ''))) return false
     if (f.priorities.length   && !(featureOn(t.brand, 'priorities') && f.priorities.includes(t.priority))) return false
     if (f.withAttachments && (t.attachments?.length ?? 0) === 0) return false
+    if (f.fromSheet && !t.from_sheet) return false
 
     if (f.alerts.length) {
       if (!f.alerts.includes(getAlertStatus(t, ctx.slaConfig, ctx.today))) return false
@@ -499,6 +505,16 @@ export function FiltersButton({ filters, onChange, tasks, members, themes = [] }
           {/* QA 26 Nov 2026 (F12): "My tasks" is the avatar Mine button now. */}
           <PillOption selected={filters.withAttachments} pressed={filters.withAttachments} onClick={() => set('withAttachments', !filters.withAttachments)}>
             <Check on={filters.withAttachments} /> {tf('hasFiles')}
+          </PillOption>
+        </PillSection>
+
+        {/* Spec 028 (FR-008): tasks made from a blank sheet's row. */}
+        <PillSection label={tf('source')}>
+          <PillOption selected={!filters.fromSheet} onClick={() => onChange({ ...filters, fromSheet: false })}>
+            <Check on={!filters.fromSheet} /> {tf('sourceAny')}
+          </PillOption>
+          <PillOption selected={!!filters.fromSheet} pressed={!!filters.fromSheet} data-filter-from-sheet="" onClick={() => onChange({ ...filters, fromSheet: !filters.fromSheet })}>
+            <Check on={!!filters.fromSheet} /> {tf('fromSheet')}
           </PillOption>
         </PillSection>
 

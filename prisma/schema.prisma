@@ -376,6 +376,11 @@ model Task {
   /// Any task may carry one; the video sheet shows it per clip and asks for it
   /// when a clip is moved to Published there.
   published_url        String?   @db.Text
+  /// Spec 028 (R6): the blank sheet and row this task was created from ("From sheet" on the card and
+  /// panel). No foreign keys: the label outlives the sheet. The name is kept current on rename.
+  from_sheet_id        String?   @db.Uuid
+  from_row_id          String?   @db.Uuid
+  from_sheet_name      String?
   /// Set while a clip is dropped (spec 008 FR-060).
   ///
   /// A dropped task keeps its stage, files and comments but is left out of the

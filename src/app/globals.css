@@ -3008,6 +3008,11 @@ body:has(.fx-sheet-menu, .fx-sheet-pop) .fx-sheet-tip { display: none !important
 .fx-band-sub { font-weight: 600; color: var(--inbox-muted); }
 .fx-band-n { font-size: 11px; font-weight: 700; border-radius: 999px; padding: 0 7px; background: var(--sh-tab-grouped); color: var(--sh-linked-ink); }
 .fx-fd-chip { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; font-weight: 600; border-radius: 999px; padding: 1px 8px; background: var(--inbox-surface); color: var(--inbox-text); box-shadow: inset 0 0 0 1px var(--inbox-border); }
+/* Spec 028: a library field's choices in one cell, and the ticks of a multi-choice menu. */
+.fx-fd-chips { display: inline-flex; gap: 4px; min-width: 0; overflow: hidden; }
+.fx-fd-chips > .fx-fd-chip { flex-shrink: 0; }
+.fx-fd-tick { display: inline-block; width: 14px; font-weight: 800; }
+.fx-fd-check { font-weight: 700; }
 .fx-fd-prio { font-size: 12px; font-weight: 700; white-space: nowrap; }
 .fx-fd-due { font-size: 12px; white-space: nowrap; }
 .fx-fd-due.is-late { color: var(--inbox-late, #B42318); font-weight: 700; }

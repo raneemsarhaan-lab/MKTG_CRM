@@ -19,6 +19,7 @@ import { initials, avatarColor, calDaysBetween } from '@/lib/utils'
 import { attachmentKind, coverImageFor, isLinkAttachment } from '@/lib/attachments'
 import { ImageWithFallback } from '@/components/shared/ImageWithFallback'
 import { PIPE } from '@/lib/pipeline-tokens'
+import { FromSheetChip } from './FromSheetChip'
 import { CardFieldValues, useCardFields, useCardShows } from '@/components/fields/CardFields'
 import { TypeIcon } from '@/components/types/TypeIcon'
 import { typeName } from '@/lib/task-types'
@@ -242,6 +243,8 @@ function CardBody({ task, currentStageOwner, slaConfig, today }: {
       }}>
         {task.name}
       </div>
+      {/* Spec 028: made from a blank sheet's row. */}
+      {task.from_sheet && <div style={{ marginTop: 5, display: 'flex', minWidth: 0 }}><FromSheetChip origin={task.from_sheet} /></div>}
 
       {/* Spec 023: custom field values the page shows. */}
       <CardFieldValues taskId={task.id} typeLabel={task.content_type_label} status={task.status} brand={task.brand} homeSpaceId={task.home_space_id} />

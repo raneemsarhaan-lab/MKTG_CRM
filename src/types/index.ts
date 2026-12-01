@@ -372,6 +372,8 @@ export interface Task {
   attachments?: TaskAttachment[]
   /** The live post's link (spec 008). */
   published_url?: string | null
+  /** Spec 028: the blank sheet (and row) this task was created from, shown as "From sheet · <name>". */
+  from_sheet?: { id: string; rowId: string | null; name: string } | null
   /** ISO time the clip was dropped; absent or null while live (spec 008). */
   dropped_at?: string | null
   /** Clip details, when this task is a clip with details (spec 008). */
@@ -898,13 +900,14 @@ export interface ConditionalRule {
 // ─── Spec 016: a blank sheet's columns linked to board tasks ────────────────
 
 export const TASK_FIELDS = ['title', 'stage', 'due', 'assignee', 'owner', 'priority', 'platform', 'type', 'theme', 'pillar', 'link:doc', 'link:design', 'link:post', 'link:published', 'task'] as const
-/** A task field a column can stand for; `col:<id>` is one of the team's own Content columns (spec 010). */
-export type TaskField = typeof TASK_FIELDS[number] | `col:${string}`
+/** A task field a column can stand for; `col:<id>` is one of the team's own Content columns (spec 010); `f:<id>` a field of the field library (spec 028). */
+export type TaskField = typeof TASK_FIELDS[number] | `col:${string}` | `f:${string}`
 /** Spec 019: fields whose values a sheet may call by its own words ("editing in progress" → D-In Progress). */
 export const WORD_FIELDS = ['stage', 'type', 'priority'] as const
 export type WordField = typeof WORD_FIELDS[number]
 export interface SheetTaskMap {
-  taskCol: string
+  /** Spec 028: null when the sheet only shows fields; rows link one by one (sheet_rows.task_id). */
+  taskCol: string | null
   fields: Record<string, TaskField>
   /** Spec 019: this sheet's words for each value, by field then value (a stage id, a type label, a priority). */
   words?: Partial<Record<WordField, Record<string, string[]>>>

@@ -213,6 +213,31 @@ export function ChooseTask({ text, row, choices, search, onPick, onClose }: {
   )
 }
 
+/** Spec 028: Create task on a My tasks tab asks which Space the task goes to. */
+export function SpacePick({ spaces, onPick, onClose }: { spaces: { id: string; name: string }[]; onPick(spaceId: string): void; onClose(): void }) {
+  const t = useTranslations('sheets.links')
+  const [sel, setSel] = useState<string | null>(spaces[0]?.id ?? null)
+  return (
+    <Modal title={t('row.whichSpace')} onCancel={onClose} attr="data-space-pick">
+      <p className="fx-fc-hint">{t('row.whichSpaceHint')}</p>
+      <div className="fx-lk-list" role="radiogroup" aria-label={t('row.whichSpace')} onKeyDown={e => optionKeys(e)}>
+        {spaces.length
+          ? spaces.map((x, i) => (
+            <button key={x.id} type="button" role="radio" aria-checked={sel === x.id} className={`fx-lk-trow${sel === x.id ? ' is-on' : ''}`} data-space-option={x.id}
+                    tabIndex={stopOf(i, spaces.findIndex(y => y.id === sel))} onClick={() => setSel(x.id)}>
+              <span className="fx-lk-radio" aria-hidden="true" />
+              <span className="fx-lk-tt"><b dir="auto">{x.name}</b></span>
+            </button>))
+          : <p className="fx-fc-hint">{t('row.noSpaces')}</p>}
+      </div>
+      <div className="fx-sh-dialog-row">
+        <button type="button" onClick={onClose}>{t('dialog.cancel')}</button>
+        <button type="button" className="is-go" data-ok="" disabled={!sel} onClick={() => { if (sel) onPick(sel) }}>{t('row.create')}</button>
+      </div>
+    </Modal>
+  )
+}
+
 export function AddTasks({ below, people, projects, search, onAdd, onClose }: {
   below: number
   people: { id: string; name: string }[]

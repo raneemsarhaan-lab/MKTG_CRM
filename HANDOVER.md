@@ -1052,6 +1052,24 @@ Also changed on 24–25 Nov at the user's request: the sidebar's Brands show eac
 
 If a style change doesn't show in the dev server, its build cache is stale: stop it, delete `.next`, start it again.
 
+### 7.zd Blank sheets: fields without linking, Create task per row (spec 028)
+
+A blank tab (a ＋ tab in a Space, brand or My tasks workbook) follows the Space sheet's rules (owner, 1 Dec 2026). Spec and decisions: `specs/028-blank-sheet-fields-rows/`; design `design/028-blank-sheet-fields-rows.html`.
+
+| Rule | Where it lives |
+|---|---|
+| A row's task is its own `sheet_rows.task_id`, whether matched by a Task column, made by Create task or linked by hand. The sheet's map (`sheets.task_map`) may have no Task column (`taskCol: null`): field columns only | `SheetTaskMap` in `src/types/index.ts`; `cleanMap` in `src/lib/sheet-links.ts`; sheet load in `src/actions/sheets.ts` (`extras.tasks` from linked rows, with or without a map) |
+| ＋ and ⚙ Fields offer Board fields, Library fields (`f:<field id>`, every live field incl. custom ones) and a regular column, with no "link first" step | `AddFieldMenu`, `FieldsDrawer`, `fieldLabel` in `src/components/sheets/links/FieldsPanel.tsx`; `addFieldAtEnd` in `BlankSheet.tsx`; `addField` in `useTaskLinks.tsx` |
+| On a plain row a field cell keeps the row's own value in `sheet_cells`, picked with the field's control: a stage id, a type label, a name for people; library fields as their stored form (option ids, several joined by U+001F, `1` for a tick, a member id). Typed text is read by the field's rules; a value that doesn't fit is refused with the reason | `shown` (plain rows), `applyRouted` in `useTaskLinks.tsx`; `libCell`, `libInput`, `MULTI_SEP` in `src/lib/sheet-links.ts`; `LibValue`, `LibEditor` in `FieldCells.tsx` |
+| On a linked row a field cell is the task's (library fields through `setFieldValue`, the panel's own write); a field the task's type doesn't carry reads "Not applicable" | `linkedTasks` in `src/lib/sheet-links-server.ts`; `writeOne` in `src/actions/sheet-links.ts` |
+| Row menu (row number or cell, one row): ＋ Create task in <Space>, Link to an existing task…, Unlink from task. A Task field column shows "＋ Create task" on a plain row and "↗ name · stage" on a linked one | `rowActions`, `makeTask`, `unlinkRow` in `useTaskLinks.tsx`; menus in `BlankSheet.tsx` |
+| Create task (`createRowTask`): the task goes to the tab's Space; a brand tab's to the Content Space; a My tasks tab asks which Space (`SpacePick`). It is made by `createTask` (the Space's start stage, defaults and create rules); Stage, theme, pillar, links, team and library fields are then written as a linked cell would; what a task can't take stays on the row and is named in the note | `createRowTask`, `rowTaskHome`, `rowTaskPlaces` in `src/actions/sheet-links.ts` |
+| The task records its origin: `tasks.from_sheet_id`, `from_row_id`, `from_sheet_name` (no foreign keys; the name follows a tab rename). The card shows "From sheet · <name>"; the panel adds "· row N ↗" to the workbook at that cell, or "From sheet (deleted)". Filters › Source › From a sheet (`?src=sheet`) | `markOrigin`, `sheetOrigin` in `src/actions/sheet-links.ts`; `renameSheet` in `src/actions/sheets.ts`; `FromSheetChip.tsx`; `BoardFilters.tsx` (`fromSheet`) |
+| Undo of Create task unlinks the row and deletes the task only while it is as it was made (same `updated_at`, no comments, files or subtasks, made by this member from this row); otherwise the task stays and the note says so | `made` on `RowTasksChange` (`src/lib/sheet-undo.ts`); `replayRowTasks` in `useTaskLinks.tsx`, called from `Workbook.tsx`; `undoRowTask` |
+| Sheets linked the old way (a Task column and a mapping) keep working; rows linked one by one keep their task when a Task column is chosen later, unless their new Task cell names another | `saveLink` in `useTaskLinks.tsx` |
+
+Tests: `scripts/spreadsheet-lab/realapp/blank-fields.cjs` (37 checks on the running app: fields on plain rows, Create task, label, filter, undo, Unlink, rename, phone).
+
 ---
 
 ## 8. The Islam Check toggle (9-stage vs 8-stage)

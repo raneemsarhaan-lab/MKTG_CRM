@@ -2349,7 +2349,31 @@
         "not_mapped": "This column isn't linked.",
         "generic": "That didn't save. Try again."
       },
-      "openTask": "Open task"
+      "openTask": "Open task",
+      "row": {
+        "create": "＋ Create task",
+        "createIn": "＋ Create task in {space}",
+        "link": "Link to an existing task…",
+        "unlink": "Unlink from task",
+        "unlinked": "Row unlinked. The task stays on the board; the row keeps its values.",
+        "noTitle": "Give the row a title first.",
+        "created": "Task created in {space}.",
+        "kept": "Kept on the row: {list}.",
+        "openTask": "Open task ↗",
+        "undoKept": "The row is unlinked. The task was changed since, so it stays on the board.",
+        "whichSpace": "Which Space?",
+        "whichSpaceHint": "This tab isn't in a Space. Choose where the task goes; it starts at that Space's first stage.",
+        "noSpaces": "You can't create tasks in any Space.",
+        "why": {
+          "no_title": "Give the row a title first.",
+          "not_allowed_in_space": "You can't create tasks in this Space.",
+          "type_not_allowed": "This Space doesn't take that type.",
+          "already_linked": "This row is already linked to a task.",
+          "not_authorized": "You can't create this task.",
+          "protected": "This sheet is protected.",
+          "generic": "The task wasn't created. Try again."
+        }
+      }
     },
     "areas": {
       "status": "{label} · {n} areas, {count} cells",
@@ -2606,7 +2630,13 @@
       "unlinked": "{name} is a sheet column again, with the values it showed.",
       "alreadyLinked": "another column follows it",
       "boardFieldsTitle": "Board fields",
-      "notSaved": "That didn't save. Try again."
+      "notSaved": "That didn't save. Try again.",
+      "boardFields": "Board fields",
+      "libraryFields": "Library fields",
+      "rowsOneByOne": "Rows link one at a time",
+      "rowsOneByOneHelp": "Use Create task on a row, or link it to an existing task. To match many rows at once, choose a Task column.",
+      "pickTaskColOptional": "Choose a Task column (optional)",
+      "yes": "Yes"
     },
     "tips": {
       "handle": "Fill handle: drag to fill, double-click to fill down",
@@ -4481,7 +4511,12 @@
     "empty": "Empty",
     "pillar": "Pillar",
     "noPillar": "No pillar",
-    "saved": "{label} saved"
+    "saved": "{label} saved",
+    "fromSheet": "From sheet · {name}",
+    "fromSheetUntitled": "Untitled sheet",
+    "fromSheetGone": "From sheet (deleted)",
+    "fromSheetRow": "row {n}",
+    "fromSheetOpen": "Open the sheet at this row"
   },
   "filters": {
     "search": "Search",
@@ -4520,7 +4555,10 @@
       "AtRisk": "At Risk",
       "Idle": "Idle",
       "OnTrack": "On Track"
-    }
+    },
+    "source": "Source",
+    "sourceAny": "Any",
+    "fromSheet": "From a sheet"
   },
   "cardEdit": {
     "assignee": "Assignee",

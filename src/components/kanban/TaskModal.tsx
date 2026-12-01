@@ -56,6 +56,7 @@ import type { Priority } from '@/types/index'
 import { AssigneesPicker } from '@/components/people/AssigneesPicker'
 import { TagPicker } from '@/components/tags/TagPicker'
 import { useDialogFocus } from './useDialogFocus'
+import { FromSheetLink } from './FromSheetChip'
 import { dtf } from '@/lib/intl-cache'
 
 /**
@@ -1960,6 +1961,9 @@ export function TaskModal({
 
             {/* scrolls */}
             <div style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', padding: '18px 26px 40px' }}>
+
+              {/* Spec 028: made from a blank sheet's row — the label opens the sheet at that row. */}
+              {task.from_sheet && <div style={{ marginBottom: 8, display: 'flex', minWidth: 0 }}><FromSheetLink origin={task.from_sheet} /></div>}
 
               {/* Title */}
               {editingName ? (

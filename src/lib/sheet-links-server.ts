@@ -8,7 +8,8 @@ import type { LinkedTask, SheetTaskMap, TaskField } from '@/types/index'
 import { TASK_FIELDS } from '@/types/index'
 import { STAGE_META } from '@/lib/stage-meta'
 import { allowedStages } from '@/lib/stage-moves'
-import { fieldApplies, matchCells, normTitle, type MatchResult } from '@/lib/sheet-links'
+import { fieldApplies, libCell, libFieldId, matchCells, normTitle, type MatchResult } from '@/lib/sheet-links'
+import { applies as libApplies } from '@/lib/task-fields'
 
 type Who = { id: string; access: string; role?: string }
 const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : '')
@@ -32,6 +33,13 @@ export async function linkedTasks(taskIds: string[], map: SheetTaskMap | null, m
   const ids = [...new Set(taskIds)]
   if (!ids.length) return {}
   const fields = new Set<TaskField>(map ? Object.values(map.fields) : [])
+  // Spec 028: library fields (`f:<id>`), their values and the types they're on.
+  const libIds = [...fields].map(f => libFieldId(f)).filter((x): x is string => !!x)
+  const [libVals, libLinks] = libIds.length ? await Promise.all([
+    prisma.taskFieldValue.findMany({ where: { task_id: { in: ids }, field_id: { in: libIds } }, select: { task_id: true, field_id: true, value: true } }),
+    prisma.taskTypeField.findMany({ where: { field_id: { in: libIds } }, select: { type_label: true, field_id: true, position: true } }),
+  ]) : [[], []]
+  const links = libLinks.map(l => ({ ...l, required_from: null, default_value: null }))
   const [tasks, members] = await Promise.all([
     prisma.task.findMany({
       where: { id: { in: ids } },
@@ -75,13 +83,20 @@ export async function linkedTasks(taskIds: string[], map: SheetTaskMap | null, m
         case 'link:published': values['link:published'] = t.published_url ?? ''; break
         // The row's task on the board (the Content sheet's Task Link): shown as "Open task", never typed.
         case 'task': values.task = `/board?task=${t.id}`; break
-        default: values[f] = svals.find(v => v.column_id === f.slice(4))?.value ?? ''
+        default: {
+          const lib = libFieldId(f)
+          if (lib) { values[f] = libCell(libVals.find(v => v.task_id === t.id && v.field_id === lib)?.value); break }
+          values[f] = svals.find(v => v.column_id === f.slice(4))?.value ?? ''
+        }
       }
     }
     out[t.id] = {
       id: t.id, name: t.name, values, stage: t.status, dropped: !!t.dropped_at,
       editable: mayActOn(t, me),
-      applies: [...TASK_FIELDS, ...[...fields].filter(f => f.startsWith('col:'))].filter(f => fieldApplies(kind, f as TaskField)) as TaskField[],
+      applies: [
+        ...[...TASK_FIELDS, ...[...fields].filter(f => f.startsWith('col:'))].filter(f => fieldApplies(kind, f as TaskField)) as TaskField[],
+        ...[...fields].filter(f => { const lib = libFieldId(f); return !!lib && libApplies(t.content_type_label, lib, links) }),
+      ],
       // Spec 019: the stage menu's choices, and what rows group by.
       moves: me.role ? allowedStages({ status: t.status, nine_stage: t.nine_stage, task_owner_id: t.task_owner_id, assignee_id: t.assignee_id, dropped_at: t.dropped_at }, { id: me.id, role: me.role, access: me.access }) : undefined,
       meta: { theme: t.project?.name ?? '', pillar: t.pillar?.name ?? '', stage: t.status, assignee: t.assignee_id ? name.get(t.assignee_id) ?? '' : '', assigneeId: t.assignee_id, type: t.content_type_label ?? '', ownerId: t.task_owner_id },

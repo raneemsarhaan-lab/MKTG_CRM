@@ -13,13 +13,17 @@ import { visibleTaskWhere } from '@/lib/task-visibility-server'
 import { revalidatePath } from 'next/cache'
 import { prisma } from '@/lib/prisma'
 import { getSessionMember } from '@/lib/authz'
-import type { LinkedTask, SheetTaskMap, StageId, TaskField, TaskFieldResult, TaskFieldValues, TaskFieldWrite } from '@/types/index'
+import type { LinkedTask, SheetTaskMap, StageId, TaskField, TaskFieldDef, TaskFieldResult, TaskFieldValues, TaskFieldWrite } from '@/types/index'
+import { mapTaskField } from '@/lib/mappers'
 import { STAGE_META } from '@/lib/stage-meta'
-import { cleanMap, matchMember, matchPriority, matchStage, readDay, taskLink, wordValue } from '@/lib/sheet-links'
+import { cleanMap, libFieldId, libInput, matchMember, matchPriority, matchStage, readDay, taskLink, wordValue } from '@/lib/sheet-links'
 import { linkedTasks, resolveCells, snapshotOf, teamColumns } from '@/lib/sheet-links-server'
 import { createTask, setTaskStage, updateTask } from './tasks'
 import { setPieceLink, updatePiece } from './content'
 import { setValue } from './sheet-columns'
+import { setFieldValue } from './task-fields'
+import { loadSpacesWithSettings } from '@/lib/space-settings-server'
+import { mayCreateIn } from '@/lib/space-settings'
 
 type Fail = { success: false; error: string }
 const fail = (error: string): Fail => ({ success: false, error })
@@ -107,7 +111,7 @@ const LINK_ROLE = { 'link:doc': 'working_doc', 'link:design': 'design' } as cons
 const stageList = () => (Object.keys(STAGE_META) as StageId[]).map(id => ({ id, names: [STAGE_META[id].label_en, STAGE_META[id].label_ar] }))
 
 /** One mapped cell to its task, through the board's own action. Null = saved; otherwise the reason. */
-async function writeOne(taskId: string, field: TaskField, raw: string, ctx: { members: { id: string; name: string }[]; themes: { id: string; name: string }[]; types: string[]; words?: SheetTaskMap['words'] }): Promise<{ error?: string; celebrate?: boolean }> {
+async function writeOne(taskId: string, field: TaskField, raw: string, ctx: { members: { id: string; name: string }[]; themes: { id: string; name: string }[]; types: string[]; words?: SheetTaskMap['words']; lib?: Map<string, string> }): Promise<{ error?: string; celebrate?: boolean }> {
   const v = raw.trim()
   const r = (x: { success: boolean; error?: string }) => (x.success ? {} : { error: x.error ?? 'generic' })
   switch (field) {
@@ -144,6 +148,21 @@ async function writeOne(taskId: string, field: TaskField, raw: string, ctx: { me
     case 'link:published': return r(await updatePiece(taskId, { published_url: v || null }))
     case 'task': return { error: 'bad_value' }
     default: {
+      // Spec 028: a library field, through the panel's own write (its parse, its rules).
+      const lib = libFieldId(field)
+      if (lib) {
+        const kind = ctx.lib?.get(lib) ?? (await prisma.taskField.findUnique({ where: { id: lib }, select: { kind: true } }))?.kind
+        if (!kind) return { error: 'gone' }
+        let input = libInput(kind, v)
+        if (kind === 'person' && typeof input === 'string' && !/^[0-9a-f-]{36}$/i.test(input)) {
+          const who = matchMember(input, ctx.members.length ? ctx.members : await prisma.member.findMany({ select: { id: true, name: true } }))
+          if (who === 'none') return { error: 'unknown_member' }
+          if (who === 'ambiguous') return { error: 'ambiguous_member' }
+          input = who.id
+        }
+        const res = await setFieldValue(taskId, lib, input)
+        return res.success ? {} : { error: res.error === 'invalid' ? 'bad_value' : res.error }
+      }
       const res = await setValue(field.slice(4), taskId, v)
       return res.success ? {} : { error: res.error }
     }
@@ -172,11 +191,14 @@ export async function writeTaskFields(sheetId: string, writes: TaskFieldWrite[],
   const taskOf = new Map(rows.map(r => [r.id, r.task_id]))
   const before = await linkedTasks([...new Set(rows.map(r => r.task_id).filter((x): x is string => !!x))], s.map, s.m)
   const needs = (f: string) => list.some(w => w.field === f)
-  const [members, themes, types] = await Promise.all([
-    needs('assignee') || needs('owner') ? prisma.member.findMany({ select: { id: true, name: true } }) : [],
+  const libIds = [...new Set(list.map(w => libFieldId(w.field)).filter((x): x is string => !!x))]
+  const [members, themes, types, libRows] = await Promise.all([
+    needs('assignee') || needs('owner') || libIds.length ? prisma.member.findMany({ select: { id: true, name: true } }) : [],
     needs('theme') ? prisma.project.findMany({ where: { is_theme: true }, select: { id: true, name: true } }) : [],
     needs('type') ? prisma.contentType.findMany({ select: { label: true } }).then(r => r.map(x => x.label)) : [],
+    libIds.length ? prisma.taskField.findMany({ where: { id: { in: libIds } }, select: { id: true, kind: true } }) : [],
   ])
+  const lib = new Map(libRows.map(f => [f.id, f.kind]))
   const results: TaskFieldResult[] = []
   const snaps: { rowId: string; colId: string; value: string }[] = []
   for (const w of list) {
@@ -193,7 +215,7 @@ export async function writeTaskFields(sheetId: string, writes: TaskFieldWrite[],
     if ((t.values[field] ?? '') === value.trim()) { results.push({ rowId: w.rowId, field, ok: true, shown: value.trim() }); continue }
     // Spec 019: a stage named by this sheet's word, already the task's stage, is no change.
     if (field === 'stage' && matchStage(value, stageList(), s.map.words?.stage) === t.stage) { results.push({ rowId: w.rowId, field, ok: true }); continue }
-    const out = await writeOne(taskId, field, value, { members, themes, types, words: s.map.words })
+    const out = await writeOne(taskId, field, value, { members, themes, types, words: s.map.words, lib })
     if (out.error) { results.push({ rowId: w.rowId, field, ok: false, reason: out.error }); continue }
     const stageLabel = field === 'stage' ? STAGE_META[matchStage(value, stageList(), s.map.words?.stage) as StageId]?.label_en : undefined
     results.push({ rowId: w.rowId, field, ok: true, celebrate: out.celebrate, stageLabel })
@@ -237,16 +259,17 @@ export async function refreshTaskFields(sheetId: string): Promise<{ success: tru
   if (!sheet || sheet.kind !== 'blank') return fail('gone')
   const map = (sheet.task_map ?? null) as SheetTaskMap | null
   const rows = await prisma.sheetRow.findMany({ where: { sheet_id: sheetId, task_id: { not: null } }, select: { id: true, task_id: true } })
-  const tasks = map ? await linkedTasks(rows.map(r => r.task_id!), map, m) : {}
+  // Spec 028: rows link one by one, with or without a field map.
+  const tasks = rows.length ? await linkedTasks(rows.map(r => r.task_id!), map, m) : {}
   const cells: { rowId: string; colId: string; value: string }[] = []
   if (map) {
-    const have = await prisma.sheetCell.findMany({ where: { sheet_id: sheetId, row_id: { in: rows.map(r => r.id) }, col_id: { in: [...Object.keys(map.fields), map.taskCol] } }, select: { row_id: true, col_id: true, value: true } })
+    const have = await prisma.sheetCell.findMany({ where: { sheet_id: sheetId, row_id: { in: rows.map(r => r.id) }, col_id: { in: [...Object.keys(map.fields), ...(map.taskCol ? [map.taskCol] : [])] } }, select: { row_id: true, col_id: true, value: true } })
     const cur = new Map(have.map(c => [`${c.row_id}|${c.col_id}`, c.value]))
     for (const r of rows) {
       const t = tasks[r.task_id!]
       if (!t) continue
       // Spec 019: a linked row's Task cell is the task's title (a pasted link, or a rename on the board, becomes the current title).
-      if (t.name && (cur.get(`${r.id}|${map.taskCol}`) ?? '') !== t.name) cells.push({ rowId: r.id, colId: map.taskCol, value: t.name })
+      if (map.taskCol && t.name && (cur.get(`${r.id}|${map.taskCol}`) ?? '') !== t.name) cells.push({ rowId: r.id, colId: map.taskCol, value: t.name })
       for (const [colId, f] of Object.entries(map.fields)) {
         if (!t.applies.includes(f)) continue
         const v = snapshotOf(f, t.values[f] ?? '')
@@ -265,10 +288,10 @@ export async function taskValues(sheetId: string, taskIds: string[], map: SheetT
   if (!s.ok) return fail(s.error)
   const ids = (Array.isArray(taskIds) ? taskIds : []).filter(x => typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x)).slice(0, MAX_WRITES)
   const m = map ?? s.map
-  if (!m || typeof m.taskCol !== 'string' || typeof m.fields !== 'object') return { success: true, tasks: {} }
+  if (!m || typeof m.fields !== 'object') return { success: true, tasks: await linkedTasks(ids, null, s.m) }
   const team = new Set((await teamColumns()).map(c => c.id))
   const fields = Object.fromEntries(Object.entries(m.fields).filter(([, f]) => typeof f === 'string' && (!f.startsWith('col:') || team.has(f.slice(4))))) as SheetTaskMap['fields']
-  return { success: true, tasks: await linkedTasks(ids, { taskCol: m.taskCol, fields }, s.m) }
+  return { success: true, tasks: await linkedTasks(ids, { taskCol: typeof m.taskCol === 'string' ? m.taskCol : null, fields }, s.m) }
 }
 
 // ─── finding and creating tasks (US3, US4) ───────────────────────────────────
@@ -324,16 +347,19 @@ export interface LinkChoices {
   /** Spec 019: who is asking (the team sheet's Mine), and whether they may add a theme (admins). */
   me: string
   canAddTheme: boolean
+  /** Spec 028: the field library (Caption, Channels, custom fields), retired ones left out. */
+  library: TaskFieldDef[]
 }
 export async function linkChoices(): Promise<LinkChoices | Fail> {
   const m = await getSessionMember()
   if (!m) return fail('not_authenticated')
-  const [projects, people, teamCols, types, pillars] = await Promise.all([
+  const [projects, people, teamCols, types, pillars, library] = await Promise.all([
     prisma.project.findMany({ select: { id: true, name: true, is_theme: true }, orderBy: { name: 'asc' } }),
     prisma.member.findMany({ select: { id: true, name: true, color: true, avatar_url: true }, orderBy: { name: 'asc' } }),
     teamColumns(),
     prisma.contentType.findMany({ select: { label: true }, orderBy: { label: 'asc' } }),
     prisma.contentPillar.findMany({ select: { id: true, name: true, project_id: true }, orderBy: { name: 'asc' } }),
+    prisma.taskField.findMany({ where: { retired_at: null }, orderBy: [{ position: 'asc' }, { name_en: 'asc' }] }),
   ])
   return {
     success: true,
@@ -343,6 +369,7 @@ export async function linkChoices(): Promise<LinkChoices | Fail> {
     pillars: pillars.map(p => ({ id: p.id, name: p.name, projectId: p.project_id })),
     // Spec 021 (FR-027a): everyone may create tasks they own; createTask checks the owner.
     teamCols, canCreate: true, me: m.id, canAddTheme: m.access === 'admin' || m.access === 'superuser',
+    library: library.map(mapTaskField),
   }
 }
 
@@ -384,14 +411,202 @@ export async function createTasksForRows(sheetId: string, rows: { rowId: string;
       priority: v.priority ? matchPriority(v.priority) ?? undefined : undefined,
     })
     if (!res.success || !res.id) { problems.push({ rowId: row.rowId, reason: res.error ?? 'generic' }); continue }
+    await markOrigin(res.id, sheetId, row.rowId)
     created.push({ rowId: row.rowId, taskId: res.id, link: taskLink(res.id) })
   }
   if (created.length) {
     await prisma.$executeRaw`UPDATE sheet_rows s SET task_id = t.tid FROM unnest(${created.map(x => x.rowId)}::uuid[], ${created.map(x => x.taskId)}::text[]::uuid[]) AS t(rid, tid)
       WHERE s.id = t.rid AND s.sheet_id = ${sheetId}::uuid`
-    await writeSnapshots(sheetId, s.m.id, created.map(c => ({ rowId: c.rowId, colId: s.map!.taskCol, value: c.link })))
+    const taskCol = s.map.taskCol
+    if (taskCol) await writeSnapshots(sheetId, s.m.id, created.map(c => ({ rowId: c.rowId, colId: taskCol, value: c.link })))
   }
   return { success: true, created, problems, tasks: await linkedTasks(created.map(c => c.taskId), s.map, s.m) }
+}
+
+// ─── spec 028: Create task on one row ────────────────────────────────────────
+
+/** The task's origin: this sheet and row, and the sheet's name as it is now ("From sheet · <name>"). */
+async function markOrigin(taskId: string, sheetId: string, rowId: string) {
+  const sheet = await prisma.sheet.findUnique({ where: { id: sheetId }, select: { name: true } })
+  // updated_at is left alone: undo deletes the task only if nobody changed it since (research R7).
+  await prisma.task.update({ where: { id: taskId }, data: { from_sheet_id: sheetId, from_row_id: rowId, from_sheet_name: sheet?.name ?? null } })
+}
+
+/** The Spaces this member may create tasks in, for "Which Space?". */
+async function creatableSpaces(m: { id: string; access: string }) {
+  const [spaces, members, order] = await Promise.all([
+    loadSpacesWithSettings(),
+    prisma.teamSpaceMember.findMany({ select: { space_id: true, member_id: true } }),
+    // The sidebar's order.
+    prisma.teamSpace.findMany({ where: { archived_at: null }, orderBy: [{ sort_order: 'asc' }, { created_at: 'asc' }], select: { id: true } }),
+  ])
+  const at = new Map(order.map((x, i) => [x.id, i]))
+  return spaces.filter(sp => mayCreateIn(sp.settings, m, members.filter(x => x.space_id === sp.id).map(x => x.member_id)))
+    .sort((a, b) => (at.get(a.id) ?? 99) - (at.get(b.id) ?? 99))
+    .map(sp => ({ id: sp.id, name: sp.name, key: sp.key }))
+}
+
+/**
+ * Where Create task puts a row's task (research R4): a Space tab's Space; a
+ * brand tab's Content Space; a My tasks tab asks (`home` null, `ask` true).
+ */
+async function rowTaskHome(sheetId: string): Promise<{ spaceId: string | null; brandId: string | null }> {
+  const home = await tabHome(sheetId)
+  if (home.spaceId || !home.brandId) return home
+  const content = await prisma.teamSpace.findFirst({ where: { key: 'content', archived_at: null }, select: { id: true } })
+  return { spaceId: content?.id ?? null, brandId: home.brandId }
+}
+
+export interface RowTaskPlaces {
+  success: true
+  /** The Space a row's task goes to, or null (My tasks: ask). */
+  home: { id: string; name: string } | null
+  /** Spaces to choose from (My tasks), with the home first when there is one. */
+  spaces: { id: string; name: string }[]
+}
+export async function rowTaskPlaces(sheetId: string): Promise<RowTaskPlaces | Fail> {
+  const s = await sheetFor(sheetId)
+  if (!s.ok) return fail(s.error)
+  const [home, spaces] = await Promise.all([rowTaskHome(sheetId), creatableSpaces(s.m)])
+  const homeSpace = home.spaceId ? await prisma.teamSpace.findUnique({ where: { id: home.spaceId }, select: { id: true, name: true } }) : null
+  return { success: true, home: homeSpace, spaces: spaces.map(x => ({ id: x.id, name: x.name })) }
+}
+
+export interface RowTaskAnswer {
+  success: true
+  taskId: string
+  space: { id: string; name: string } | null
+  /** The task's updated_at right after it was made: undo deletes it only while it is unchanged. */
+  at: string
+  tasks: Record<string, LinkedTask>
+  /** Values that stayed on the row: the field and why (not on this type, not allowed, not understood). */
+  kept: { field: TaskField; reason: string }[]
+}
+
+/**
+ * Spec 028 (US2): one plain row becomes a task in the sheet's home Space
+ * (FR-003–FR-007). The task is made by the board's createTask (the Space's start
+ * stage, defaults, create rules); the row's other values go through the same
+ * writes as a linked cell; values a task can't take stay on the row.
+ */
+export async function createRowTask(sheetId: string, rowId: string, values: TaskFieldValues, opts: { spaceId?: string } = {}): Promise<RowTaskAnswer | Fail> {
+  const s = await sheetFor(sheetId)
+  if (!s.ok) return fail(s.error)
+  if (!isId(rowId)) return fail('gone')
+  const row = await prisma.sheetRow.findFirst({ where: { id: rowId, sheet_id: sheetId }, select: { task_id: true } })
+  if (!row) return fail('gone')
+  if (row.task_id) return fail('already_linked')
+  const v: TaskFieldValues = {}
+  for (const [k, x] of Object.entries(values ?? {})) if (typeof x === 'string' && x.trim()) v[k as TaskField] = x.slice(0, 5000)
+  const name = (v.title ?? '').trim().slice(0, 500)
+  if (!name) return fail('no_title')
+  const home = await rowTaskHome(sheetId)
+  let spaceId = home.spaceId
+  if (opts.spaceId) {
+    if (!isId(opts.spaceId)) return fail('no_space')
+    spaceId = opts.spaceId
+  }
+  if (!spaceId) return fail('no_space')
+  const [members, types, themes] = await Promise.all([
+    prisma.member.findMany({ select: { id: true, name: true } }),
+    prisma.contentType.findMany({ select: { label: true } }).then(r => r.map(x => x.label)),
+    prisma.project.findMany({ where: { is_theme: true }, select: { id: true, name: true } }),
+  ])
+  const kept: { field: TaskField; reason: string }[] = []
+  const who = (k: 'assignee' | 'owner') => {
+    const t = (v[k] ?? '').trim()
+    if (!t) return undefined
+    const hit = matchMember(t, members)
+    if (hit === 'none' || hit === 'ambiguous') { kept.push({ field: k, reason: hit === 'none' ? 'unknown_member' : 'ambiguous_member' }); return undefined }
+    return hit.id
+  }
+  const assignee = who('assignee'), owner = who('owner')
+  const typeWord = v.type ? wordValue(v.type, s.map?.words?.type) ?? v.type : ''
+  const type = typeWord ? types.find(x => x.toLowerCase() === typeWord.trim().toLowerCase()) : undefined
+  if (v.type && !type) kept.push({ field: 'type', reason: 'bad_value' })
+  const due = v.due ? readDay(v.due) : null
+  if (v.due && !due) kept.push({ field: 'due', reason: 'bad_date' })
+  const priority = v.priority ? matchPriority(v.priority, s.map?.words?.priority) ?? undefined : undefined
+  if (v.priority && !priority) kept.push({ field: 'priority', reason: 'bad_value' })
+  const res = await createTask({
+    name, brand_id: home.brandId ?? '', content_type_label: type ?? '', task_owner_id: owner ?? s.m.id,
+    ...(assignee ? { assignee_id: assignee } : {}),
+    ...(due ? { due_date: due } : {}), platform: v.platform?.trim() || undefined, project_id: null, space_id: spaceId, priority,
+  })
+  if (!res.success || !res.id) return fail(res.error ?? 'generic')
+  const taskId = res.id
+  await markOrigin(taskId, sheetId, rowId)
+  await prisma.sheetRow.update({ where: { id: rowId }, data: { task_id: taskId } })
+
+  // The rest, as a linked cell would write them: theme before pillar, the stage last (its move may need the others).
+  const later: TaskField[] = ['theme', 'pillar', 'link:doc', 'link:design', 'link:post', 'link:published']
+  const rest = (Object.keys(v) as TaskField[]).filter(f => f.startsWith('col:') || f.startsWith('f:'))
+  const libIds = rest.map(f => libFieldId(f)).filter((x): x is string => !!x)
+  const lib = new Map((libIds.length ? await prisma.taskField.findMany({ where: { id: { in: libIds } }, select: { id: true, kind: true } }) : []).map(f => [f.id, f.kind]))
+  const after = await linkedTasks([taskId], { taskCol: null, fields: Object.fromEntries([...later, ...rest, 'stage'].map(f => [f, f as TaskField])) }, s.m)
+  const applies = new Set(after[taskId]?.applies ?? [])
+  for (const f of [...later, ...rest, 'stage' as TaskField]) {
+    const x = v[f]
+    if (!x) continue
+    // A theme makes the task a piece (then a pillar fits); the writes themselves refuse what doesn't.
+    if (!applies.has(f) && f !== 'theme' && f !== 'pillar') { kept.push({ field: f, reason: 'not_applicable' }); continue }
+    if (f === 'stage') {
+      const id = matchStage(x, stageList(), s.map?.words?.stage)
+      if (!id) { kept.push({ field: f, reason: 'bad_stage' }); continue }
+      const now = await prisma.task.findUnique({ where: { id: taskId }, select: { status: true } })
+      if (now?.status === id) continue
+    }
+    const out = await writeOne(taskId, f, x, { members, themes, types, words: s.map?.words, lib })
+    if (out.error) kept.push({ field: f, reason: out.error })
+  }
+  const [space, stamp] = await Promise.all([
+    prisma.teamSpace.findUnique({ where: { id: spaceId }, select: { id: true, name: true } }),
+    prisma.task.findUnique({ where: { id: taskId }, select: { updated_at: true } }),
+  ])
+  revalidatePath('/board')
+  return { success: true, taskId, space, at: stamp?.updated_at.toISOString() ?? '', tasks: await linkedTasks([taskId], s.map, s.m), kept }
+}
+
+/**
+ * Undo of Create task (research R7): the row is unlinked by the undo step
+ * itself; the task is deleted only if it is still as it was made (same
+ * updated_at, no comments or files) and was made by this member from this row.
+ */
+export async function undoRowTask(sheetId: string, rowId: string, taskId: string, at: string): Promise<{ success: true; deleted: boolean } | Fail> {
+  const s = await sheetFor(sheetId)
+  if (!s.ok) return fail(s.error)
+  if (!isId(rowId) || !isId(taskId)) return fail('gone')
+  const t = await prisma.task.findUnique({
+    where: { id: taskId },
+    select: { created_by: true, from_row_id: true, from_sheet_id: true, updated_at: true, _count: { select: { comments: true, attachments: true, subtasks: true } } },
+  })
+  if (!t) return { success: true, deleted: false }
+  const same = t.created_by === s.m.id && t.from_sheet_id === sheetId && t.from_row_id === rowId && t.updated_at.toISOString() === at
+  if (!same || t._count.comments || t._count.attachments || t._count.subtasks) return { success: true, deleted: false }
+  await prisma.sheetRow.updateMany({ where: { id: rowId, task_id: taskId }, data: { task_id: null } })
+  await prisma.task.delete({ where: { id: taskId } })
+  revalidatePath('/board')
+  return { success: true, deleted: true }
+}
+
+/**
+ * Spec 028: where a task's "From sheet" label leads — the workbook at the sheet and row — or
+ * `gone` when the sheet or the row was deleted (the label then reads "From sheet (deleted)").
+ */
+export async function sheetOrigin(sheetId: string, rowId: string | null): Promise<{ success: true; gone: boolean; href?: string; row?: number } | Fail> {
+  const m = await getSessionMember()
+  if (!m) return fail('not_authenticated')
+  if (!isId(sheetId)) return { success: true, gone: true }
+  const sheet = await prisma.sheet.findUnique({ where: { id: sheetId }, select: { folder_id: true, kind: true } })
+  if (!sheet || sheet.kind !== 'blank') return { success: true, gone: true }
+  const row = rowId && isId(rowId) ? await prisma.sheetRow.findFirst({ where: { id: rowId, sheet_id: sheetId }, select: { id: true, position: true } }) : null
+  if (rowId && !row) return { success: true, gone: true }
+  const [before, firstCol] = await Promise.all([
+    row ? prisma.sheetRow.count({ where: { sheet_id: sheetId, position: { lt: row.position } } }) : Promise.resolve(0),
+    prisma.sheetCol.findFirst({ where: { sheet_id: sheetId }, orderBy: { position: 'asc' }, select: { id: true } }),
+  ])
+  const q = new URLSearchParams({ sheet: sheetId, ...(row && firstCol ? { cell: `${row.id}:${firstCol.id}` } : {}) })
+  return { success: true, gone: false, href: `/sheets/${sheet.folder_id}?${q.toString()}`, row: row ? before + 1 : undefined }
 }
 
 // ─── The Video sheet's board-linked columns (design/video-sheet-v5.html) ─────
