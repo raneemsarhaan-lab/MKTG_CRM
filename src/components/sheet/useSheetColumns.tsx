@@ -56,6 +56,8 @@ export interface UseSheetColumns {
   defaultName(key: string): string
   canEdit(task: Task): boolean
   say(text: string, undo?: () => void): void
+  /** Spec 032 (B5): a column moved (was/now: the column it stood in front of, null = last), for the sheet's undo. */
+  onMoved?(key: string, was: string | null, now: string | null): void
   onNote(cellKey: string, note: string | null): void
   /** More items for a column's menu (the Video sheet's "Link to a board field…"). */
   extraMenu?(key: string, anchor: HTMLElement): MenuItem[]
@@ -161,6 +163,17 @@ export function useSheetColumns(given: UseSheetColumns) {
     const cols = on ? (cur.cols.includes(key) ? cur.cols : [...cur.cols, key]) : cur.cols.filter(k => k !== key)
     return saveMine({ ...cur, cols })
   }
+  /** Who hears a move: the grid that holds the sheet's undo (it lives below the hook's owner). */
+  const movedRef = useRef<((key: string, was: string | null, now: string | null) => void) | null>(null)
+  /** A move that the sheet's undo remembers (spec 032, B5); replaying an undo passes record = false. */
+  function moveRec(key: string, before: string | null, ok?: string, record = true) {
+    const i = laid.findIndex(c => c.key === key)
+    const was = i >= 0 ? laid[i + 1]?.key ?? null : null
+    return run(doMove(key, before), ok).then(done => {
+      if (done && record && was !== before) (o.onMoved ?? movedRef.current)?.(key, was, before)
+      return done
+    })
+  }
   function doMove(key: string, before: string | null) {
     if (!personalMode) return api.move(sheet, key, before)
     const cur = current()
@@ -181,7 +194,7 @@ export function useSheetColumns(given: UseSheetColumns) {
     if (!target || target === 'title') return
     // Before the one to the left; or before the one after the next to the right.
     const before = d < 0 ? target : vis[i + 2] ?? null
-    void run(doMove(key, before), t('movedCol', { name: nameOf(key) }))
+    void moveRec(key, before, t('movedCol', { name: nameOf(key) }))
   }
 
   function columnMenu(key: string, anchor: HTMLElement) {
@@ -434,7 +447,7 @@ export function useSheetColumns(given: UseSheetColumns) {
   // ── grid hooks ──────────────────────────────────────────────────────────
   const grid = {
     headerMenu: (col: string, anchor: HTMLElement) => columnMenu(col, anchor),
-    onReorder: (col: string, before: string | null) => { void run(doMove(col, before), t('movedCol', { name: nameOf(col) })) },
+    onReorder: (col: string, before: string | null) => { void moveRec(col, before, t('movedCol', { name: nameOf(col) })) },
     onResize: (col: string, width: number) => { void run(doResize(col, width)) },
     headerName: (col: string) => t('menuButton', { name: nameOf(col) || o.defaultName(col) }),
     // Spec 013 (FR-042): the grid's own menus reach spec 010's add and delete flows.
@@ -546,9 +559,9 @@ export function useSheetColumns(given: UseSheetColumns) {
                   <span className="fx-col-who" id={`fx-colwho-${c.key}`}>{changedBy(c)}</span>
                 </label>
                 <button type="button" className="fx-col-ib" aria-label={t('moveUp', { name: label })} disabled={i <= 1}
-                        onClick={() => void run(doMove(c.key, laid[i - 1].key), t('movedCol', { name: label }))}>↑</button>
+                        onClick={() => void moveRec(c.key, laid[i - 1].key, t('movedCol', { name: label }))}>↑</button>
                 <button type="button" className="fx-col-ib" aria-label={t('moveDown', { name: label })} disabled={c.key === 'title' || i === laid.length - 1}
-                        onClick={() => void run(doMove(c.key, laid[i + 2]?.key ?? null), t('movedCol', { name: label }))}>↓</button>
+                        onClick={() => void moveRec(c.key, laid[i + 2]?.key ?? null, t('movedCol', { name: label }))}>↓</button>
                 <button type="button" className="fx-col-ib" aria-label={t('more', { name: label })} aria-haspopup="menu"
                         onClick={e => columnMenu(c.key, e.currentTarget)}>⋯</button>
               </div>
@@ -623,7 +636,16 @@ export function useSheetColumns(given: UseSheetColumns) {
     /** The rename box for a column, opened from outside the grid (the Fields drawer). */
     openRename: (key: string, anchor: HTMLElement) => { const c = byKey.get(key); if (c) setPopup({ kind: 'rename', anchor, col: c }) },
     setShown: (key: string, on: boolean) => run(doShown(key, on), t(on ? 'shownCol' : 'hidden', { name: nameOf(key) || o.defaultName(key) })),
-    move: (key: string, before: string | null) => run(doMove(key, before), t('movedCol', { name: nameOf(key) || o.defaultName(key) })),
+    move: (key: string, before: string | null, opts?: { record?: boolean }) => {
+      // Spec 032 (B5): an undo puts the column back in front of the one it stood beside; if that one is gone, at the end.
+      const gone = !!before && !byKey.has(before)
+      if (gone) o.say(t('movedToEnd', { name: nameOf(key) || o.defaultName(key) }))
+      return moveRec(key, gone ? null : before, opts?.record === false ? undefined : t('movedCol', { name: nameOf(key) || o.defaultName(key) }), opts?.record !== false)
+    },
+    /** Spec 032 (B5): the grid holding the sheet's undo hears each move here. */
+    onMovedTo: (fn: ((key: string, was: string | null, now: string | null) => void) | null) => { movedRef.current = fn },
+    /** Spec 032 (B5): whether a column is still on the sheet (an undo puts a move back next to it). */
+    has: (key: string) => byKey.has(key),
     /** Fields (25 Nov 2026): whether this person sees their own view, and putting the Space's default back. */
     personalMode,
     hasOwnView: personalMode && !!myLayout,

@@ -121,7 +121,7 @@ const closeMenu = async page => { await page.keyboard.press('Escape'); await pag
     await closeMenu(page)
 
     // Filter by cell value on a cell that has one.
-    const typeCell = page.locator(`[data-row^="k:"] [data-col]`).filter({ hasText: /\S/ }).nth(2)
+    const typeCell = page.locator(`[data-row^="k:"] [data-col="type"]`).filter({ hasText: /\S/ }).first()
     const colId = await typeCell.getAttribute('data-col')
     const before = await page.locator('[data-sheet-grid] [data-row^="k:"]').count()
     await typeCell.click()

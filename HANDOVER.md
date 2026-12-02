@@ -1088,6 +1088,21 @@ The owner asked for the sheet to feel like Google Sheets (2 Dec 2026). Spec and 
 
 Tests: `scripts/spreadsheet-lab/realapp/context-menu.cjs` (the menus on the running app, linked and blank); `npm run lab:sheet` scenarios `cus1-1`, `cus1-5` follow the new look.
 
+### 7.zf Formatting fixes on board sheets (spec 032)
+
+The 2 Dec 2026 formatting audit found four gaps against spec 015. Spec, plan and tasks: `specs/032-sheet-format-fixes/`.
+
+| Rule | Where it lives |
+|---|---|
+| Each board sheet (Content, Design, Video, Planning, a brand board) keeps its own formatting, view (sort, filter, rules) and comments. The workbook passes the board tab's key (`linked_content`, `linked_video`, or its `tasks:…` linked key) through `LinkedFormatsContext.sheetKey`; the comments panel uses the same key. Formatting saved before the fix by the Design or Planning sheets stays on the Content sheet | `Workbook.tsx` (`linkedSheetKey`), `format/context.ts`, `ContentGrid.tsx` (`sheetKey`) |
+| A wrapped or turned cell grows its row: hand-set height ?? the tallest `fitHeight` of the row's wrapped or turned cells (max 400 px) ?? the grid's row height. A Title's indents and 🗑 count as room taken (`lead`) | `useLinkedFormats.autoHeight`, `useLinkedMenu.rowHeight`, `format/fit.ts` (`fitHeight`, pure `fitHeightWith`) |
+| Turned text sits in a clipping box (`.fx-rot-box`); tilted up it turns from its top-start corner at the bottom of the cell, tilted down from its bottom-start corner at the top, so it starts from its first word and never draws over other rows. Chips stay on one line in a grown row | `GridCore.tsx`, `globals.css` |
+| Moving a column (drag, heading menu, Fields) on a board sheet or My tasks is one undo step (`colMove`). Replay goes through the same layout (shared or the person's own); if the column it stood beside is gone it goes to the end, with a note | `sheet-undo.ts`, `useSheetColumns` (`moveRec`, `onMovedTo`, `move(…, { record: false })`), `useLinkedEditing` (replay), `ContentGrid.tsx`, `TaskSheet.tsx` |
+
+Tests:
+- `scripts/spreadsheet-lab/realapp/format-audit.cjs`: 116 checks, covering 13 toolbar features × blank, Content, Design and My tasks (each also after a reload), per-sheet isolation, and column-move undo and redo;
+- the `fit-rotation` pure check in `npm run lab:sheet`.
+
 ---
 
 ## 8. The Islam Check toggle (9-stage vs 8-stage)

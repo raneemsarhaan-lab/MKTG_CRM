@@ -45,6 +45,8 @@ export interface LinkedEditingInput<R extends { key: string }> {
   sheetKey?: string
   /** Spec 015 stage 3: put the sheet's rules, or its sort and filter, back (undo and redo). */
   applyExtra?(change: RulesChange | ViewChange): Promise<boolean>
+  /** Spec 032 (B5): move a column back (or again) in front of `before` (null = last), without recording it; false when not saved. */
+  moveCol?(key: string, before: string | null): Promise<boolean>
 }
 
 /**
@@ -166,6 +168,9 @@ export function useLinkedEditing<R extends { key: string }>(p: LinkedEditingInpu
         const r = await applyCommentOps(change.ops).catch(() => ({ success: false as const }))
         if (!r.success) skipped.invalid = (skipped.invalid ?? 0) + 1
         reloadComments('linked')
+      } else if (change.kind === 'colMove') {
+        // Replayed forwards: the step's `after` is where the column goes (undo's step is already inverted).
+        if (ref.current.moveCol && !(await ref.current.moveCol(change.key, change.after))) skipped.invalid = (skipped.invalid ?? 0) + 1
       } else if (change.kind === 'dropRows' || change.kind === 'restoreRows') {
         const fn = change.kind === 'dropRows' ? ref.current.drop : ref.current.restore
         if (!fn) continue

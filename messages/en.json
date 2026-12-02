@@ -620,7 +620,8 @@
         "dialog": "Link a task to {name}",
         "noBrand": "No brand",
         "hint": "Type to search, ↑↓ to choose, Enter to link, Esc to close"
-      }
+      },
+      "movedToEnd": "{name} went back to the end: the column it stood beside is gone"
     },
     "more": "More sheet controls",
     "newClipButton": "+ New clip",

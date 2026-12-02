@@ -16,3 +16,4 @@ export { summariseContent, cadence, periodStart } from '@/components/content/sum
 export { referenceText, makeContent, CONTENT_MEMBERS, LINKED } from './content-fixtures'
 export * as cols from '@/lib/sheet-columns'
 export { columnFixtures, customPlanText, customClipText } from './column-fixtures'
+export { fitHeightWith } from '@/components/sheets/format/fit'
