@@ -15,6 +15,8 @@ import { noteOpener } from './a11y'
 
 export type PopItem =
   | { kind?: 'item'; key: string; label: string; kbd?: string; disabled?: boolean; why?: string; danger?: boolean; checked?: boolean; onSelect(): void
+      /** Spec 029: the line's icon, as in Google Sheets (src/components/sheet/menuIcons.tsx). */
+      icon?: ReactNode
       /** Spec 020: Excel's access key (press it to choose the item); an "&" in the label underlines its letter. */
       ak?: string
       /** Spec 018: opens a submenu (shows ▸). */
@@ -43,6 +45,8 @@ export function PopMenu({ at, label, items, onClose, returnTo, attr }: {
   attr?: string
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  // Spec 029: a menu with icons (the sheet's right-click menus) keeps a column for them on every line.
+  const iconed = items.some(it => (it.kind === undefined || it.kind === 'item') && !!it.icon)
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
   const typed = useRef({ text: '', at: 0 })
   const closeRef = useRef(onClose)
@@ -118,7 +122,7 @@ export function PopMenu({ at, label, items, onClose, returnTo, attr }: {
       ref={ref}
       role="menu"
       aria-label={label}
-      className="fx-sh-menu"
+      className={`fx-sh-menu${iconed ? ' is-iconed' : ''}`}
       {...(attr ? { [attr]: '' } : {})}
       style={pos ? { left: pos.left, top: pos.top } : { left: -9999, top: -9999 }}
       onKeyDown={onKeyDown}
@@ -139,15 +143,18 @@ export function PopMenu({ at, label, items, onClose, returnTo, attr }: {
               aria-disabled={it.disabled || undefined}
               aria-describedby={whyId}
               aria-haspopup={it.sub ? 'menu' : undefined}
-              className={`${it.danger ? 'is-danger' : ''}${it.disabled ? ' is-disabled' : ''}`}
+              className={`${it.danger ? 'is-danger' : ''}${it.disabled ? ' is-disabled' : ''}${iconed ? ' has-ic' : ''}`}
+              // Spec 029 (FR-004): a greyed line says why on hover, not in a line of its own.
+              title={it.disabled && it.why ? it.why : undefined}
               onClick={() => { if (it.disabled) return; choose(it) }}
               onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && !it.disabled) { e.preventDefault(); choose(it) } }}
             >
-              <span>{it.checked && <span aria-hidden="true">✓ </span>}{akLabel(it.label)}</span>
+              {iconed && <span className="fx-sh-mi-ic" aria-hidden="true">{it.icon ?? null}</span>}
+              <span className="fx-sh-mi-lb">{it.checked && <span aria-hidden="true">✓ </span>}{akLabel(it.label)}</span>
               {it.kbd && <kbd>{it.kbd}</kbd>}
               {it.sub && <span className="fx-sh-subarrow" aria-hidden="true" />}
             </button>
-            {whyId && <span className="fx-sh-why" id={whyId}>{it.why}</span>}
+            {whyId && <span className={`fx-sh-why${iconed ? ' is-tip' : ''}`} id={whyId}>{it.why}</span>}
           </div>
         )
       })}

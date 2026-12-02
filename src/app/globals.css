@@ -3839,3 +3839,115 @@ body:has(.fx-pc-scrim) .fx-sheet-toast { z-index: 95; }
 /* Owner, 1 Dec 2026: a Google Drive link's tile shows Drive's mark. */
 .fx-att-file.is-drive { display: grid; place-items: center; }
 .fx-att-drive { display: block; }
+
+/* ── The Google Sheets look (design/linked-sheet-google.html, approved 2 Dec 2026) ─────────────────
+   The linked sheet of every Space (ContentGrid, `look: 'google'`): column letters, 25 px rows (GridCore's
+   G_ROW_H), thin grey lines, small dropdown, person and link chips, Google's row-group gutter. */
+.fx-sheet-grid.is-google { --sheet-grid: #E2E3E3; --gs-chip: #F1F3F4; --gs-chip-ink: #3C4043; --gs-band: #F1F3F4; --gs-muted: #5F6368; --gs-fold: #9AA0A6; }
+.fx-sheet-grid.is-google .fx-sheet-th, .fx-sheet-grid.is-google .fx-sheet-td { height: 25px; padding: 0 6px; gap: 4px; font-size: 13px; }
+.fx-sheet-grid.is-google .fx-sheet-tr.is-tall > .fx-sheet-td { height: var(--row-h); }
+.fx-sheet-grid.is-google > .fx-sheet-tr.is-head.is-lettered > .fx-sheet-th { height: 46px; padding-top: 20px; border-bottom: 2px solid #C9CBC9; }
+.fx-sheet-grid.is-google .is-lettered > .fx-sheet-th[data-letter]::after { height: 20px; font-size: 11px; font-weight: 500; background: #F8F9FA; border-bottom: 1px solid var(--sheet-grid); }
+.fx-sheet-grid.is-google .is-lettered > .fx-sheet-th.is-sel-head[data-letter]::after { background: #D3E3FD; color: #0B57D0; font-weight: 700; }
+.fx-sheet-grid.is-google .is-lettered > .fx-sheet-th > .fx-sheet-th-name { font-size: 13px; font-weight: 700; color: var(--sheet-ink); }
+.fx-sheet-grid.is-google .fx-sheet-th.is-sel-head { background: #FFFFFF !important; }
+/* Row numbers, with the group gutter before them. */
+.fx-sheet-grid.is-google .fx-sheet-td.is-frozen-no { padding: 0; gap: 0; font-size: 11px; color: #5F6368; background: #F8F9FA; }
+.fx-sheet-grid.is-google .fx-sheet-td.is-frozen-no.is-sel-head { background: #D3E3FD !important; color: #0B57D0; font-weight: 700; }
+.fx-gs-gut { flex: none; width: 22px; align-self: stretch; display: grid; place-items: center; border-inline-end: 1px solid var(--sheet-grid); }
+.fx-gs-no { flex: 1; min-width: 0; text-align: center; }
+.fx-gs-fold { width: 13px; height: 13px; padding: 0; display: grid; place-items: center; border: 1px solid var(--gs-fold); border-radius: 2px; background: #FFFFFF; color: #3C4043; font: 700 10px/1 Arial, sans-serif; cursor: pointer; }
+.fx-gs-fold:hover { background: #E8EAED; }
+.fx-gs-line { width: 1px; align-self: stretch; background: var(--gs-fold); }
+/* Theme rows: a light grey band, bold; pillar rows: bold text. */
+.fx-sheet-grid.is-google .fx-sheet-tr.fx-content-theme-row > .fx-sheet-td:not(.is-frozen-no) { background: var(--gs-band); font-weight: 700; }
+.fx-sheet-grid.is-google .fx-sheet-tr.fx-content-pillar-row > .fx-sheet-td:not(.is-frozen-no) { background: #FFFFFF; font-weight: 700; font-size: 13px; color: #3C4043; }
+.fx-sheet-grid.is-google .fx-content-theme-row .fx-sheet-muted, .fx-sheet-grid.is-google .fx-content-pillar-row .fx-sheet-muted { font-weight: 400; }
+/* "+ Add post": a quiet line, not data. */
+.fx-sheet-grid.is-google .fx-sheet-tr.is-add > .fx-sheet-td { color: var(--gs-muted); font-size: 12px; }
+.fx-sheet-grid.is-google .fx-sheet-tr.is-add .fx-sheet-plus { color: var(--gs-muted); font-weight: 400; }
+/* Google's selection: a 2 px blue border (the fill handle is GridCore's). */
+.fx-sheet-grid.is-google .fx-sheet-td.is-active { box-shadow: inset 0 0 0 2px #1A73E8; }
+/* Dropdown chips: Stage and Type, small pills with ▾. */
+.fx-sheet-grid.is-google .fx-sheet-status { height: 18px; padding: 0 6px 0 8px; gap: 4px; border: 0; border-radius: 9px; font-size: 12px; font-weight: 500; }
+.fx-sheet-grid.is-google .fx-sheet-status .fx-sheet-dot { display: none; }
+.fx-sheet-grid.is-google .fx-sheet-status:not(:has(.fx-sheet-chev))::after,
+.fx-sheet-grid.is-google .fx-content-type[data-type-pill]::after { content: '▾'; font-size: 9px; opacity: .7; flex: none; }
+.fx-sheet-grid.is-google .fx-content-type { height: 18px; padding: 0 6px 0 8px; gap: 4px; border-radius: 9px; font-size: 12px; font-weight: 500; }
+.fx-sheet-grid.is-google .fx-content-type[data-type-pill] > svg { display: none; }
+/* The person chip: photo and name on a grey pill. */
+.fx-sheet-grid.is-google .fx-person { height: 18px; padding: 0 8px 0 2px; gap: 5px; border-radius: 9px; background: var(--gs-chip); font-size: 12px; }
+.fx-sheet-grid.is-google .fx-person-av { width: 14px; height: 14px; }
+.fx-sheet-grid.is-google .fx-person-av::before { font-size: 6.5px; }
+.fx-sheet-grid.is-google .fx-person:has(.fx-person-av.is-empty) { background: none; padding-inline-start: 0; }
+.fx-sheet-grid.is-google .fx-person-av.is-empty { display: none; }
+/* Link chips: the site's mark and name. */
+.fx-gs-chip { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; height: 18px; padding: 0 7px 0 5px; border-radius: 9px; background: var(--gs-chip, #F1F3F4); color: var(--gs-chip-ink, #3C4043); font-size: 12px; text-decoration: none; }
+.fx-gs-chip:hover { background: #E8EAED; text-decoration: underline; }
+.fx-gs-site { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #8C8C8C; }
+.fx-gs-site[data-site="google"] { border-radius: 2px; background: #4285F4; }
+.fx-gs-site[data-site="canva"] { background: #00C4CC; }
+.fx-gs-site[data-site="figma"] { background: #A259FF; }
+.fx-gs-site[data-site="linkedin"] { border-radius: 2px; background: #0A66C2; }
+/* Empty cells are empty: "+ link" only on the selected cell. */
+.fx-sheet-grid.is-google .fx-sheet-td:not(.is-active) .fx-gs-hint { visibility: hidden; }
+/* The row-number column is 62 px here (gutter + number), not 40. */
+.fx-sheet-grid.is-google .is-frozen-title { inset-inline-start: 62px; }
+.fx-sheet-grid.is-google .fx-sheet-td.is-span.is-frozen-title > :first-child { inset-inline-start: 68px; }
+.fx-sheet-grid.is-google .fx-sheet-td.is-span.is-frozen-title { inset-inline-start: 0; }
+
+/* ── The page header in one row (design/one-row-header.html, approved 2 Dec 2026) ───────────────
+   Where you are · the views · (gap) · Saved · the page's or the sheet's tools · settings. */
+.fx-sh1 { min-height: 48px; align-items: stretch; flex-wrap: nowrap; }
+.fx-sh1 > * { align-self: center; }
+.fx-sh1-crumbs { flex-wrap: nowrap; flex: none; }
+.fx-sh1-div { flex: none; width: 1px; height: 22px; margin: 0 4px; background: #E3E5EA; }
+.fx-sh1 > .fx-sh2 { align-self: stretch; align-items: stretch !important; flex: 0 1 auto; min-width: 0; }
+.fx-sh1 > .fx-sh2 > [role="toolbar"] { align-items: stretch; }
+.fx-sh1 .fx-view-tab-btn, .fx-sh1 .fx-view-tab-more, .fx-sh1 .fx-view-add { padding-top: 0; padding-bottom: 0; }
+.fx-sh1 .fx-view-add { display: inline-flex; align-items: center; }
+.fx-sh1 .fx-sh2-sep { align-self: center; }
+.fx-sh1 .fx-view-tools { padding: 0; align-self: center; }
+.fx-sh1-saved { flex: none; white-space: nowrap; }
+.fx-sh1-bar { display: flex; align-items: center; flex: none; }
+.fx-sh1-bar:empty { display: none; }
+.fx-sheetbar.is-in-head { min-height: 0; padding: 0; background: none; border-bottom: 0; flex-wrap: nowrap; gap: 4px; }
+.fx-sheetbar.is-in-head > .fx-sheetbar-gap { display: none; }
+/* When it gets tight: first "Spaces /" goes, then the other views show their icon only. Saved always stays (a long offline note is cut short, its full text on hover). */
+@media (max-width: 1500px) {
+  .fx-sh1-crumbs .fx-sh1-crumb:not(.is-here), .fx-sh1-crumbs .fx-sh1-sep { display: none; }
+  .fx-sh1 > .fx-sh1-saved { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 1400px) {
+  .fx-sh1 .fx-view-tab:not(.is-on) .fx-view-tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .fx-sh1 .fx-view-tab:not(.is-on) .fx-view-tab-btn { padding-inline-end: 4px; }
+}
+/* Phones keep two rows: the views and the sheet's bar wrap under where you are. */
+@media (max-width: 767px) {
+  .fx-sh1 { flex-wrap: wrap; align-items: center; }
+  .fx-sh1 > .fx-sh1-div { display: none; }
+  .fx-sh1 > .fx-sh2 { order: 10; flex-basis: 100%; min-height: 40px; }
+  .fx-sh1 > .fx-sh1-bar { order: 11; flex-basis: 100%; overflow-x: auto; }
+}
+@media (max-width: 1300px) {
+  .fx-sh1 .fx-sheetbar-chip { font-size: 0; gap: 0; padding: 0 8px; }
+  .fx-sh1 .fx-sheetbar-filters button { font-size: 0; gap: 0; }
+  .fx-sh1 .fx-sheetbar-filters button svg { width: 16px; height: 16px; }
+  .fx-sh1 .fx-view-add { font-size: 0; padding-inline: 10px; }
+  .fx-sh1 .fx-view-add::before { content: '+'; font-size: 16px; }
+}
+
+/* ── Spec 029: the sheet's right-click menus in the Google Sheets look (design/sheet-context-menu.html) ── */
+.fx-sh-menu.is-iconed { width: 300px; border-radius: 8px; padding: 6px 0; box-shadow: 0 2px 6px rgba(60,64,67,.15), 0 1px 2px rgba(60,64,67,.3); border-color: transparent; font-size: 14px; color: #1F1F1F; }
+.fx-sh-menu.is-iconed [role="menuitem"] { min-height: 32px; padding: 0 16px 0 14px; gap: 14px; border-radius: 0; justify-content: flex-start; }
+.fx-sh-menu.is-iconed [role="menuitem"]:hover:not(.is-disabled), .fx-sh-menu.is-iconed [role="menuitem"]:focus-visible { background: #ECECEC; box-shadow: none; }
+.fx-sh-menu.is-iconed [role="menuitem"]:focus-visible { outline: 2px solid #1A73E8; outline-offset: -2px; }
+.fx-sh-menu.is-iconed .fx-sh-mi-ic { flex: none; width: 18px; height: 18px; display: grid; place-items: center; color: #444746; }
+.fx-sh-menu.is-iconed .is-disabled .fx-sh-mi-ic { color: inherit; }
+.fx-sh-menu.is-iconed .fx-sh-mi-lb { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fx-sh-menu.is-iconed kbd { font: 400 13px var(--font-body); color: #5F6368; }
+.fx-sh-menu.is-iconed [role="menuitem"].is-danger:not(.is-disabled) { color: #1F1F1F; }
+.fx-sh-menu.is-iconed [role="menuitem"].is-disabled { color: #8E9195; }
+.fx-sh-menu.is-iconed hr { margin: 6px 0; background: #E3E3E3; }
+/* The reason of a greyed line: read by screen readers, shown as the line's tooltip. */
+.fx-sh-why.is-tip { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; padding: 0; }

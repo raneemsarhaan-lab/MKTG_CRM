@@ -992,8 +992,9 @@ export function Workbook(p: WorkbookProps) {
           <button type="button" className="fx-sh-ib is-text" data-format-open="" aria-expanded={phoneFormat} onClick={() => setPhoneFormat(v => !v)}>{t('format.phone.open')}</button>
         )}
       </div>}
-      {simple && (
-        <div className="fx-sheetbar" role="toolbar" aria-label={t('bar.label')} data-sheet-bar="" ref={barRef}>
+      {simple && (() => {
+        const bar = (
+        <div className={`fx-sheetbar${chrome?.bar ? ' is-in-head' : ''}`} role="toolbar" aria-label={t('bar.label')} data-sheet-bar="" ref={barRef}>
           {/* The sheet groups by theme only. */}
           {!openBlank && <span className="fx-sheetbar-chip" data-group-chip="">
             <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 3 8l9 5 9-5-9-5z" /><path d="m3 13 9 5 9-5" /></svg>
@@ -1019,7 +1020,10 @@ export function Workbook(p: WorkbookProps) {
           <span aria-hidden="true" className="fx-sheetbar-sep" />
           <span ref={setBarAdd} className="fx-sheetbar-add" data-sheet-bar-add="" />
         </div>
-      )}
+        )
+        // Design/one-row-header.html: up into the page header's one row when there is one.
+        return chrome?.bar ? createPortal(bar, chrome.bar) : bar
+      })()}
       {!phone && open && (!openBlank || doc) && (!simple || aa) && (
         <FormatToolbar state={fmtState} target={fmtTarget} onFormatCells={() => setFormatCells(true)}
           painter={!!painter}

@@ -43,6 +43,8 @@ import { fitHeight } from './format/fit'
 import { areaCols, areaRows, cellName, colLetters, unionCells, unionSize, wholeCols, wholeRows } from '@/lib/sheet-selection'
 import { parseClipboard, pastePlan, toGrid } from '@/lib/sheet-clipboard'
 import { PopMenu, type PopItem } from './PopMenu'
+import { MI } from '@/components/sheet/menuIcons'
+import { readClipboard } from './format/EditTools'
 import { SheetPopover } from '@/components/sheet/SheetMenu'
 import { NamePrompt } from '@/components/content/ThemeEditor'
 import { openLinks } from './links/useTaskLinks'
@@ -666,63 +668,98 @@ export function BlankSheet(p: BlankSheetProps) {
     const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
     const k = (key: string) => `${mac ? '⌘' : 'Ctrl+'}${key}`
     const clip: PopItem[] = [
-      { key: 'cut', label: t('menu.cut'), kbd: k('X'), ...lock, ...(ro ? {} : one), onSelect: () => clipboardCommand('cut', anchor) },
-      { key: 'copy', label: t('menu.copy'), kbd: k('C'), onSelect: () => clipboardCommand('copy', anchor) },
-      { key: 'paste', label: t('menu.paste'), kbd: k('V'), ...lock, onSelect: () => void menuPaste(q, sel) },
+      { key: 'cut', icon: MI.cut, label: t('menu.cut'), kbd: k('X'), ...lock, ...(ro ? {} : one), onSelect: () => clipboardCommand('cut', anchor) },
+      { key: 'copy', icon: MI.copy, label: t('menu.copy'), kbd: k('C'), onSelect: () => clipboardCommand('copy', anchor) },
+      { key: 'paste', icon: MI.paste, label: t('menu.paste'), kbd: k('V'), ...lock, onSelect: () => void menuPaste(q, sel) },
     ]
     const rowItems: PopItem[] = [
-      { key: 'insertRowAbove', label: t('menu.insertRowAbove'), ...lock, ...(ro ? {} : several ? one : tooManyRows), onSelect: () => { lastCmd.current = { kind: 'insert', what: 'rowAbove' }; insertRows(q.r0, target.kind === 'row' ? nr : 1) } },
-      { key: 'insertRowBelow', label: t('menu.insertRowBelow'), ...lock, ...(ro ? {} : several ? one : tooManyRows), onSelect: () => { lastCmd.current = { kind: 'insert', what: 'rowBelow' }; insertRows(q.r1 + 1, target.kind === 'row' ? nr : 1) } },
+      { key: 'insertRowAbove', icon: MI.plus, label: t('menu.insertRowAbove'), ...lock, ...(ro ? {} : several ? one : tooManyRows), onSelect: () => { lastCmd.current = { kind: 'insert', what: 'rowAbove' }; insertRows(q.r0, target.kind === 'row' ? nr : 1) } },
+      { key: 'insertRowBelow', icon: MI.plus, label: t('menu.insertRowBelow'), ...lock, ...(ro ? {} : several ? one : tooManyRows), onSelect: () => { lastCmd.current = { kind: 'insert', what: 'rowBelow' }; insertRows(q.r1 + 1, target.kind === 'row' ? nr : 1) } },
     ]
     const colItems: PopItem[] = [
-      { key: 'insertColLeft', label: t('menu.insertColLeft'), ...lock, ...(ro ? {} : several ? one : tooManyCols), onSelect: () => { lastCmd.current = { kind: 'insert', what: 'colLeft' }; insertCols(q.c0, target.kind === 'col' ? nc : 1) } },
-      { key: 'insertColRight', label: t('menu.insertColRight'), ...lock, ...(ro ? {} : several ? one : tooManyCols), onSelect: () => { lastCmd.current = { kind: 'insert', what: 'colRight' }; insertCols(q.c1 + 1, target.kind === 'col' ? nc : 1) } },
+      { key: 'insertColLeft', icon: MI.plus, label: t('menu.insertColLeft'), ...lock, ...(ro ? {} : several ? one : tooManyCols), onSelect: () => { lastCmd.current = { kind: 'insert', what: 'colLeft' }; insertCols(q.c0, target.kind === 'col' ? nc : 1) } },
+      { key: 'insertColRight', icon: MI.plus, label: t('menu.insertColRight'), ...lock, ...(ro ? {} : several ? one : tooManyCols), onSelect: () => { lastCmd.current = { kind: 'insert', what: 'colRight' }; insertCols(q.c1 + 1, target.kind === 'col' ? nc : 1) } },
     ]
-    const delRow: PopItem = { key: 'deleteRow', label: t('menu.deleteRow', { n: nr }), danger: true, ...lock, ...(ro ? {} : allRows), onSelect: () => { lastCmd.current = { kind: 'deleteRows' }; deleteRowsAt(several ? selRows : range(q.r0, q.r1)) } }
-    const delCol: PopItem = { key: 'deleteCol', label: t('menu.deleteCol', { n: nc }), danger: true, ...lock, ...(ro ? {} : allCols), onSelect: () => { lastCmd.current = { kind: 'deleteCols' }; deleteColsAt(several ? selCols : range(q.c0, q.c1)) } }
-    const clearItem: PopItem = { key: 'clear', label: t('menu.clear'), kbd: 'Delete', ...lock, onSelect: () => clear(sel) }
-    const commentItem: PopItem = { key: 'comment', label: t('comments.new'), kbd: mac ? '⌘⌥M' : 'Ctrl+Alt+M', onSelect: () => askComment() }
+    const delRow: PopItem = { key: 'deleteRow', icon: MI.bin, label: t('menu.deleteRow', { n: nr }), danger: true, ...lock, ...(ro ? {} : allRows), onSelect: () => { lastCmd.current = { kind: 'deleteRows' }; deleteRowsAt(several ? selRows : range(q.r0, q.r1)) } }
+    const delCol: PopItem = { key: 'deleteCol', icon: MI.bin, label: t('menu.deleteCol', { n: nc }), danger: true, ...lock, ...(ro ? {} : allCols), onSelect: () => { lastCmd.current = { kind: 'deleteCols' }; deleteColsAt(several ? selCols : range(q.c0, q.c1)) } }
+    const clearItem: PopItem = { key: 'clear', icon: MI.clear, label: t('menu.clear'), kbd: 'Delete', ...lock, onSelect: () => clear(sel) }
+    const commentItem: PopItem = { key: 'comment', icon: MI.comment, label: t('menu.comment'), kbd: mac ? '⌘⌥M' : 'Ctrl+Alt+M', onSelect: () => askComment() }
     const e = (k: string) => t(`format.edit.${k}`)
+    // Spec 029 (design/sheet-context-menu.html): Google Sheets' order, words and icons.
+    const sep = (key: string): PopItem => ({ kind: 'sep', key })
+    const sub = (list: PopItem[]) => () => requestAnimationFrame(() => requestAnimationFrame(() => setMenu({ at, anchor, items: list })))
+    const pasteMode = (mode: 'values' | 'formats') => async () => {
+      const got = await readClipboard()
+      if (!got || !got.grid.length) { p.onNotice(e('noClip')); return }
+      await pasteSpecial({ kind: 'pasteSpecial', mode, transpose: false, grid: got.grid, styles: got.styles, keys: got.keys })
+    }
+    const pasteSpecialItem: PopItem = { key: 'pasteSpecial', icon: MI.paste, label: t('menu.pasteSpecial'), sub: true, ...lock, ...(ro ? {} : one),
+      onSelect: sub([
+        { key: 'pasteValues', label: t('menu.pasteValues'), kbd: mac ? '⌘⇧V' : 'Ctrl+Shift+V', onSelect: () => void pasteMode('values')() },
+        { key: 'pasteFormats', label: t('menu.pasteFormats'), kbd: mac ? '⌘⌥V' : 'Ctrl+Alt+V', onSelect: () => void pasteMode('formats')() },
+      ]) }
+    const createFilter: PopItem = { key: 'createFilter', icon: MI.filter, label: fArea ? t('menu.removeFilter') : t('menu.createFilter'), ...lock, onSelect: () => filterCmd('toggle') }
+    /** Filter by cell value: this column keeps only rows with the cell's value; a filter is created around the cell when there is none. */
+    function filterByValue(r: number, c: number) {
+      const row = vRows[r], col = vCols[c]
+      if (!row || !col) return
+      const f: ColFilter = { values: [value(row.id, col.id)] }
+      if (fArea && fArea.cols.includes(col.id)) { filterCol(col.id, f); return }
+      const g = region(r, c)
+      const head = g.r0 < r ? g.r0 : Math.max(0, r - 1)
+      setView('filterOn', { filterArea: { header: vRows[head].id, cols: vCols.slice(g.c0, g.c1 + 1).map(x => x.id), last: null }, filter: { [col.id]: f } })
+    }
+    const sortCol = (c: number, dir: 'asc' | 'desc') => { const col = vCols[c]; if (col) sortBy([{ col: col.id, dir }], null) }
     let items: PopItem[]
     // Spec 028: one row's task — Create task in <Space>, Link to an existing task…, or Unlink.
     const oneRow = !several && q.r0 === q.r1 ? vRows[q.r0]?.id : undefined
-    const taskItems: PopItem[] = oneRow ? lk.rowActions(oneRow).map(a => ({ key: a.key, label: a.label, ...lock, onSelect: a.onSelect })) : []
+    const taskItems: PopItem[] = oneRow ? lk.rowActions(oneRow).map(a => ({ key: a.key, icon: a.key === 'linkRow' || a.key === 'unlinkRow' ? MI.link : MI.task, label: a.label.replace(/^\+\s*/, ''), ...lock, onSelect: a.onSelect })) : []
     const taskPart: PopItem[] = taskItems.length ? [...taskItems, { kind: 'sep', key: 'sT' }] : []
     if (target.kind === 'row') {
       const ids = (several ? selRows : range(q.r0, q.r1)).map(r => vRows[r]?.id).filter((x): x is string => !!x)
-      items = [...taskPart, ...clip, { kind: 'sep', key: 's1' }, ...rowItems, delRow, clearItem, { kind: 'sep', key: 's2' },
-        { key: 'resizeRow', label: t('menu.resizeRow'), ...lock, onSelect: () => setResize({ kind: 'row', ids, value: vRows[q.r0]?.height ?? BLANK_ROW_H }) },
-        { key: 'hideRows', label: e('hideRows'), ...lock, ...(ro ? {} : allRows), onSelect: () => viewOp('hideRows') },
+      items = [...taskPart, ...clip, pasteSpecialItem, sep('s1'), ...rowItems, sep('s2'), delRow, { ...clearItem, label: t('menu.clearRow') },
+        { key: 'resizeRow', icon: MI.rowH, label: t('menu.resizeRow'), ...lock, onSelect: () => setResize({ kind: 'row', ids, value: vRows[q.r0]?.height ?? BLANK_ROW_H }) },
+        { key: 'hideRows', icon: MI.hide, label: e('hideRows'), ...lock, ...(ro ? {} : allRows), onSelect: () => viewOp('hideRows') },
         ...(hiddenNear('rows', q).length ? [{ key: 'unhideRows', label: e('unhideRows'), ...lock, onSelect: () => viewOp('unhideRows') }] : [])]
     } else if (target.kind === 'col') {
       const ids = (several ? selCols : range(q.c0, q.c1)).map(c => vCols[c]?.id).filter((x): x is string => !!x)
       // Spec 019: a field column can be hidden or turned back into a regular one; a regular column can become a field.
       const fieldItems: PopItem[] = []
       const colId = !several && q.c0 === q.c1 ? vCols[q.c0]?.id : undefined
-      if (colId && content && headRow) fieldItems.push({ key: 'renameCol', label: tf('rename'), ...lock, onSelect: () => setRename({ col: colId, anchor }) })
+      if (colId && content && headRow) fieldItems.push({ key: 'renameCol', icon: MI.rename, label: tf('rename'), ...lock, onSelect: () => setRename({ col: colId, anchor }) })
       if (colId) {
         const f = lk.map?.fields[colId]
         if (f) {
           fieldItems.push(
-            { key: 'hideField', label: tf('menuHide'), ...lock, ...(ro ? {} : allCols), onSelect: () => hideField(f) },
-            { key: 'toRegular', label: tf('menuToRegular'), ...lock, onSelect: () => lk.removeField(colId) },
+            { key: 'hideField', icon: MI.hide, label: tf('menuHide'), ...lock, ...(ro ? {} : allCols), onSelect: () => hideField(f) },
+            { key: 'toRegular', icon: MI.field, label: tf('menuToRegular'), ...lock, onSelect: () => lk.removeField(colId) },
           )
-          if (isWord(f)) fieldItems.push({ key: 'values', label: tf('menuValues'), onSelect: () => setValuesFor(f) })
+          if (isWord(f)) fieldItems.push({ key: 'values', icon: MI.validation, label: tf('menuValues'), onSelect: () => setValuesFor(f) })
         } else if (colId !== lk.map?.taskCol) {
           // Spec 028: any blank sheet may turn a column into a field, linked or not.
-          fieldItems.push({ key: 'useFor', label: tf('menuUseFor'), sub: true, ...lock,
+          fieldItems.push({ key: 'useFor', icon: MI.field, label: tf('menuUseFor'), sub: true, ...lock,
             onSelect: () => requestAnimationFrame(() => requestAnimationFrame(() => setMenu({ at, anchor, items: useForItems(colId) }))) })
         }
       }
-      items = [...clip, { kind: 'sep', key: 's1' }, ...colItems, delCol, clearItem, { kind: 'sep', key: 's2' },
-        ...(fieldItems.length ? [...fieldItems, { kind: 'sep' as const, key: 's3' }] : []),
-        { key: 'resizeCol', label: t('menu.resizeCol'), ...lock, onSelect: () => setResize({ kind: 'col', ids, value: vCols[q.c0]?.width ?? DEFAULT_COL_W }) },
-        { key: 'hideCols', label: e('hideCols'), ...lock, ...(ro ? {} : allCols), onSelect: () => viewOp('hideCols') },
-        ...(hiddenNear('cols', q).length ? [{ key: 'unhideCols', label: e('unhideCols'), ...lock, onSelect: () => viewOp('unhideCols') }] : [])]
+      items = [...clip, sep('s1'), ...colItems, sep('s2'), delCol, { ...clearItem, label: t('menu.clearCol') },
+        { key: 'hideCols', icon: MI.hide, label: e('hideCols'), ...lock, ...(ro ? {} : allCols), onSelect: () => viewOp('hideCols') },
+        ...(hiddenNear('cols', q).length ? [{ key: 'unhideCols', label: e('unhideCols'), ...lock, onSelect: () => viewOp('unhideCols') }] : []),
+        { key: 'resizeCol', icon: MI.colW, label: t('menu.resizeCol'), ...lock, onSelect: () => setResize({ kind: 'col', ids, value: vCols[q.c0]?.width ?? DEFAULT_COL_W }) },
+        sep('s3'), createFilter,
+        { key: 'sortAsc', icon: MI.sortAsc, label: t('menu.sortAsc'), ...lock, ...(ro ? {} : one), onSelect: () => sortCol(q.c0, 'asc') },
+        { key: 'sortDesc', icon: MI.sortDesc, label: t('menu.sortDesc'), ...lock, ...(ro ? {} : one), onSelect: () => sortCol(q.c0, 'desc') },
+        ...(fieldItems.length ? [sep('s4'), ...fieldItems] : [])]
     } else {
-      const pickItem: PopItem = { key: 'pickList', label: `${tt('pickFrom')}…`, kbd: 'Alt+↓', ...lock,
+      const pickItem: PopItem = { key: 'pickList', icon: MI.validation, label: `${tt('pickFrom')}…`, kbd: 'Alt+↓', ...lock,
         onSelect: () => { const row = vRows[target.r], col = vCols[target.c]; if (row && col) requestAnimationFrame(() => pickList({ key: row.id, ...row }, col.id, anchor, 'menu')) } }
-      items = [...clip, { kind: 'sep', key: 's1' }, commentItem, clearItem, pickItem, { kind: 'sep', key: 's2' }, ...taskPart, ...rowItems, ...colItems, { kind: 'sep', key: 's3' }, delRow, delCol]
+      const cellV = vRows[target.r] && vCols[target.c] ? value(vRows[target.r].id, vCols[target.c].id) : ''
+      const filterBy: PopItem[] = cellV ? [{ key: 'filterByValue', icon: MI.filter, label: t('menu.filterByValue'), ...lock, ...(ro ? {} : one), onSelect: () => filterByValue(target.r, target.c) }] : []
+      const more: PopItem = { key: 'moreCell', icon: MI.more, label: t('menu.moreCell'), sub: true, onSelect: sub([clearItem, pickItem,
+        { key: 'resizeRow', icon: MI.rowH, label: t('menu.resizeRow'), ...lock, onSelect: () => setResize({ kind: 'row', ids: [vRows[q.r0]?.id].filter((x): x is string => !!x), value: vRows[q.r0]?.height ?? BLANK_ROW_H }) },
+        { key: 'resizeCol', icon: MI.colW, label: t('menu.resizeCol'), ...lock, onSelect: () => setResize({ kind: 'col', ids: [vCols[q.c0]?.id].filter((x): x is string => !!x), value: vCols[q.c0]?.width ?? DEFAULT_COL_W }) },
+      ]) }
+      items = [...taskPart, ...clip, pasteSpecialItem, sep('s1'), rowItems[0], ...colItems, sep('s2'), delRow, delCol,
+        sep('s3'), createFilter, ...filterBy, sep('s4'), commentItem, sep('s5'), more]
     }
     setMenu({ at, items, anchor })
   }

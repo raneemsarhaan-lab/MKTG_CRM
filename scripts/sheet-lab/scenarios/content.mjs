@@ -88,7 +88,9 @@ export const content = [
       const rows = await t.rows()
       t.eq(rows.slice(0, 2), ['t:th-strategy', 'p:pl-ai'], 'theme, then its pillar')
       const line = (await t.text('t:th-strategy', 'title')).replace(/\s+/g, ' ').trim()
-      t.eq(line, '▾ Strategy · 2', 'the theme row is simple: name and pieces')
+      // Google look (2 Dec 2026): the fold is the − / + box in the row-number gutter, not a ▾ in the cell.
+      t.eq(line, 'Strategy · 2', 'the theme row is simple: name and pieces')
+      t.eq((await t.page.locator('[data-cell="t:th-strategy|rowNo"] [data-theme-fold]').innerText()).trim(), '−', 'its − box folds it')
       const tip = await themeTip(t)
       for (const s of ['Samaa', '2 per week', 'this week 1 of 2', 'C-Level of large companies', 'Strategy Heads', 'Top Management']) t.assert(tip.includes(s), `its tooltip has ${s}: ${tip}`)
       t.assert((await t.text('p:pl-ai', 'title')).includes('AI'), 'pillar row')
@@ -124,7 +126,7 @@ export const content = [
   {
     id: 'cus1-5', hash: C,
     async run(t) {
-      await t.page.locator('[data-cell="t:th-strategy|title"] .fx-sheet-caret').click()
+      await t.page.locator('[data-cell="t:th-strategy|rowNo"] [data-theme-fold]').click()
       t.eq(await t.rows(), ['t:th-strategy'], 'collapsed')
       t.assert((await t.text('t:th-strategy', 'title')).replace(/\s+/g, ' ').includes('Strategy · 2'), 'says how many')
       await t.focusCell('t:th-strategy', 'rowNo')

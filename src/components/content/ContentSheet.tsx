@@ -986,8 +986,21 @@ export function ContentSheet(p: ContentSheetProps) {
               linked={{
                 drop: id => p.api.drop(id).then(r => { if (!r.success) say(t('notSaved', { reason: why(r.error) })); return r.success }),
                 restore: id => p.api.restore(id).then(r => { if (!r.success) say(t('notSaved', { reason: why(r.error) })); return r.success }),
-                insertRow: row => {
-                  if (rowsOn && (row.kind === 'piece' || row.kind === 'line') && insertBeside(row, 'below')) return true
+                openTask: (id, history) => {
+                  p.onOpenTask(id)
+                  // Spec 029: Show edit history opens the panel at its Activity half.
+                  if (history) {
+                    let tries = 0
+                    const go = () => {
+                      const el = document.querySelector<HTMLElement>('.fx-task-activity')
+                      if (el) { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); return }
+                      if (++tries < 40) setTimeout(go, 50)
+                    }
+                    setTimeout(go, 50)
+                  }
+                },
+                insertRow: (row, where = 'below') => {
+                  if (rowsOn && (row.kind === 'piece' || row.kind === 'line') && insertBeside(row, where)) return true
                   if (row.kind === 'pillar') addPiece(row.theme, row.pillar.id)
                   else if (row.kind === 'piece') addPiece(row.theme, row.task.pillar_id ?? null)
                   else if (row.kind === 'draft') addPiece(row.theme, row.pillarId, row.parentId)

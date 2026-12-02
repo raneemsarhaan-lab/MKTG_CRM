@@ -137,6 +137,12 @@ export interface GridModel<R extends { key: string }> {
   spreadsheet?: boolean
   /** Each heading shows its column letter (A, B, C…) above its name, like a spreadsheet. */
   letters?: boolean
+  /**
+   * The Google Sheets look (design/linked-sheet-google.html): 25 px rows and headings, a
+   * letters row, thin lines and small chips. Sets the grid's row heights; the rest is CSS
+   * under `.fx-sheet-grid.is-google`.
+   */
+  look?: 'google'
   /** The text a copy takes from a cell (default: `textValue`, or the cell's shown text). */
   copyText?(row: R, col: GridCol): string
   /** Write many cells at once: paste, clear, cut. Indexes may run past the end on sheets that grow. */
@@ -273,6 +279,10 @@ export const ROW_H = 34
 export const HEAD_H = 38
 /** The letters row above lettered headings. */
 export const LETTERS_H = 20
+/** The Google Sheets look's rows, headings and letters row. */
+export const G_ROW_H = 25
+export const G_HEAD_H = 26
+export const G_LETTERS_H = 20
 /** Rows beyond which only the visible part is rendered (R7). */
 const WINDOW_AT = 150
 /** Spec 019: a group heading's height. */
@@ -296,6 +306,9 @@ function caretAt(cell: HTMLElement, x: number, y: number): number | undefined {
 
 export function GridCore<R extends { key: string }>({ model: m, active: activeIn, setActive, editDraft, notes, onNote, selectRect, selectAreas, editAgain, optionsAt }: GridCoreProps<R>) {
   const gridRef = useRef<HTMLDivElement>(null)
+  // The Google Sheets look has its own row, heading and letters heights (the scrolling maths uses them).
+  const google = m.look === 'google'
+  const RH = google ? G_ROW_H : ROW_H, HH = google ? G_HEAD_H : HEAD_H, LH = google ? G_LETTERS_H : LETTERS_H
   const cells = useRef(new Map<string, HTMLElement>())
   const wantFocus = useRef(false)
   const [editing, setEditingState] = useState<Editing | null>(null)
@@ -353,7 +366,7 @@ export function GridCore<R extends { key: string }>({ model: m, active: activeIn
   /** A row number's bottom edge (FR-044): drag to resize, double-click to reset. */
   function startRowResize(row: R, e: React.PointerEvent<HTMLElement>) {
     e.preventDefault(); e.stopPropagation()
-    const startY = e.clientY, startH = heightOf(row) ?? ROW_H
+    const startY = e.clientY, startH = heightOf(row) ?? RH
     const el = e.currentTarget
     el.setPointerCapture(e.pointerId)
     let last = startH
@@ -424,6 +437,8 @@ export function GridCore<R extends { key: string }>({ model: m, active: activeIn
   const areas = [...extraRects, rect]
   const many = areas.length > 1
   const showSel = multi || many
+  // Google look: the active cell's row number and column letter light up even for one cell, as in Google Sheets.
+  const showHeads = showSel || google
   const areasRef = useRef(areas)
   areasRef.current = areas
   const inAreas = (r: number, c: number) => { for (const q of areas) if (r >= q.r0 && r <= q.r1 && c >= q.c0 && c <= q.c1) return true; return false }
@@ -485,7 +500,7 @@ export function GridCore<R extends { key: string }>({ model: m, active: activeIn
     if (!windowed) return null
     const t = new Array<number>(m.rows.length + 1)
     t[0] = 0
-    for (let i = 0; i < m.rows.length; i++) t[i + 1] = t[i] + (heightOf(m.rows[i]) ?? ROW_H) + (m.rowBand?.(m.rows[i], i) ? (m.rowBandHeight?.(m.rows[i], i) ?? BAND_H) : 0)
+    for (let i = 0; i < m.rows.length; i++) t[i + 1] = t[i] + (heightOf(m.rows[i]) ?? RH) + (m.rowBand?.(m.rows[i], i) ? (m.rowBandHeight?.(m.rows[i], i) ?? BAND_H) : 0)
     return t
   }, [windowed, m.rows, liveHeight]) // eslint-disable-line react-hooks/exhaustive-deps
   const [view, setView] = useState({ top: 0, height: 800 })
@@ -510,8 +525,8 @@ export function GridCore<R extends { key: string }>({ model: m, active: activeIn
   const z = m.zoom && m.zoom > 0 ? m.zoom : 1
   /** The sticky heading row; its height (26px, 46px with column letters) is measured, not assumed. */
   const headRef = useRef<HTMLDivElement>(null)
-  const headH = () => headRef.current?.getBoundingClientRect().height ?? (m.letters ? HEAD_H + LETTERS_H : HEAD_H) * z
-  const first = windowed ? Math.max(0, find(view.top / z - (m.letters ? HEAD_H + LETTERS_H : HEAD_H)) - OVERSCAN) : 0
+  const headH = () => headRef.current?.getBoundingClientRect().height ?? (m.letters ? HH + LH : HH) * z
+  const first = windowed ? Math.max(0, find(view.top / z - (m.letters ? HH + LH : HH)) - OVERSCAN) : 0
   const last = windowed ? Math.min(m.rows.length, find((view.top + view.height) / z) + OVERSCAN + 1) : m.rows.length
 
   useLayoutEffect(() => {
@@ -992,11 +1007,11 @@ export function GridCore<R extends { key: string }>({ model: m, active: activeIn
       case 'Home':       return ctrl ? go(0, m.spreadsheet ? 1 : 0) : go(ri, m.spreadsheet ? 1 : 0)
       case 'End':        return ctrl ? go(m.rows.length - 1, allCols.length - 1) : go(ri, allCols.length - 1)
       case 'PageDown': {
-        const page = Math.max(1, Math.floor((scroller()?.clientHeight ?? 400) / (ROW_H * z)) - 1)
+        const page = Math.max(1, Math.floor((scroller()?.clientHeight ?? 400) / (RH * z)) - 1)
         return go(ri + (m.selection ? page : 15), ci)
       }
       case 'PageUp': {
-        const page = Math.max(1, Math.floor((scroller()?.clientHeight ?? 400) / (ROW_H * z)) - 1)
+        const page = Math.max(1, Math.floor((scroller()?.clientHeight ?? 400) / (RH * z)) - 1)
         return go(ri - (m.selection ? page : 15), ci)
       }
     }
@@ -1402,7 +1417,7 @@ export function GridCore<R extends { key: string }>({ model: m, active: activeIn
   const F = Math.min(m.frozenRows ?? 0, m.rows.length)
   const FC = Math.min(m.frozenCols ?? 0, m.cols.length)
   const frozenTop: number[] = []
-  for (let i = 0, y = m.letters ? HEAD_H + LETTERS_H : HEAD_H; i < F; i++) { frozenTop.push(y); y += heightOf(m.rows[i]) ?? ROW_H }
+  for (let i = 0, y = m.letters ? HH + LH : HH; i < F; i++) { frozenTop.push(y); y += heightOf(m.rows[i]) ?? RH }
   const frozenStart: number[] = []
   for (let c = 0, x = m.rowNoWidth; c < FC; c++) { frozenStart.push(x); x += widthOf(m.cols[c]) }
   const firstW = Math.max(first, F)
@@ -1424,7 +1439,7 @@ export function GridCore<R extends { key: string }>({ model: m, active: activeIn
       // The ＋ heading after the last column is a column too.
       aria-colcount={allCols.length + (m.tailHeader ? 1 : 0)}
       aria-multiselectable={m.selection || undefined}
-      className={`fx-sheet-grid${m.selection ? ' is-selectable' : ''}${fillDrag ? ' is-filling' : ''}${moving ? ` is-moving${moving.kind === 'copy' ? ' is-copying' : ''}` : ''}`}
+      className={`fx-sheet-grid${google ? ' is-google' : ''}${m.selection ? ' is-selectable' : ''}${fillDrag ? ' is-filling' : ''}${moving ? ` is-moving${moving.kind === 'copy' ? ' is-copying' : ''}` : ''}`}
       onPointerMove={canMove && !moveDrag && !fillDrag ? e => {
         // The pointer turns into the move arrows over the selection's outline.
         const el = (e.target as HTMLElement).closest<HTMLElement>('[data-cell]')
@@ -1443,7 +1458,7 @@ export function GridCore<R extends { key: string }>({ model: m, active: activeIn
         {m.cols.map((col, c) => {
           const h = m.header(col)
           const movable = !!m.onReorder && col !== 'title'
-          const on = m.selection && showSel && areas.some(q => c >= q.c0 && c <= q.c1)
+          const on = m.selection && showHeads && areas.some(q => c >= q.c0 && c <= q.c1)
           return (
             <div key={col} role="columnheader" aria-sort={h.sort} aria-label={h.label}
                  data-col-head={col}
@@ -1496,7 +1511,7 @@ export function GridCore<R extends { key: string }>({ model: m, active: activeIn
         const own = colsFor(row)
         const spans = own !== allCols && own.length < allCols.length
         const h = heightOf(row)
-        const rowOn = m.selection && showSel && areas.some(q => i >= q.r0 && i <= q.r1)
+        const rowOn = m.selection && showHeads && areas.some(q => i >= q.r0 && i <= q.r1)
         // A group heading drawn above the row isn't a cell, so screen readers would skip it:
         // it is hidden from them and read as the description of the row's cells instead.
         const band = m.rowBand?.(row, i)

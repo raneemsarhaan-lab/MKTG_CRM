@@ -20,6 +20,8 @@ export interface PageAdd { label: string; onClick?: () => void; node?: ReactNode
 export interface ViewChrome {
   status: HTMLElement | null
   tools: HTMLElement | null
+  /** Design/one-row-header.html: the header row's place for the open sheet's own bar (Theme, comments, Filters, Aa, + New). */
+  bar?: HTMLElement | null
   /** The simple sheet header is on: the workbook draws the one toolbar row. */
   simple?: boolean
   add?: PageAdd | null

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sheet right-click menu</title>
+<style>
+  :root { --ink:#1F1F1F; --muted:#5F6368; --line:#E3E3E3; --hover:#ECECEC; --page:#F5F6F4; --dis:#A8ABB0; }
+  * { box-sizing: border-box }
+  body { margin: 0; font: 14px/1.45 Inter, system-ui, sans-serif; color: var(--ink); background: var(--page) }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 28px 24px 60px }
+  h1 { font-size: 22px; margin: 0 0 4px } h2 { font-size: 15px; margin: 0 0 10px; color: var(--muted); font-weight: 600 }
+  p.lead { color: var(--muted); margin: 0 0 22px; max-width: 900px }
+  .cols { display: flex; flex-wrap: wrap; gap: 36px 250px; align-items: flex-start }
+  .menu { width: 330px; background: #fff; border-radius: 8px; box-shadow: 0 2px 6px rgba(60,64,67,.15), 0 1px 2px rgba(60,64,67,.3); padding: 6px 0; font: 14px/1 'Google Sans', Inter, system-ui, sans-serif }
+  .it { display: flex; align-items: center; gap: 14px; height: 32px; padding: 0 16px 0 14px; color: var(--ink); position: relative }
+  .it:hover, .it.hov { background: var(--hover) }
+  .it svg { width: 18px; height: 18px; flex: none; color: #444746 }
+  .it .lb { flex: 1; white-space: nowrap }
+  .it .kb { color: var(--muted); font-size: 13px }
+  .it .ar { color: var(--muted); font-size: 11px }
+  .it.dis { color: var(--dis) } .it.dis svg { color: var(--dis) }
+  .it.dis::after { content: attr(data-tip); position: absolute; left: 100%; top: 2px; margin-left: 8px; background: #3C4043; color: #fff; font: 12px/1.3 Inter, sans-serif; padding: 5px 8px; border-radius: 4px; white-space: nowrap; opacity: 0 }
+  .it.dis.tip::after { opacity: 1 }
+  .it.red { color: #B3261E } .it.red svg { color: #B3261E }
+  .sep { height: 1px; background: var(--line); margin: 6px 0 }
+  .sub { position: absolute; left: 318px; top: -6px; width: 230px; background: #fff; border-radius: 8px; box-shadow: 0 2px 6px rgba(60,64,67,.15), 0 1px 2px rgba(60,64,67,.3); padding: 6px 0 }
+  .rel { position: relative }
+  .notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 12px; margin-top: 30px }
+  .note { background: #fff; border: 1px solid #DADCE0; border-radius: 10px; padding: 12px 14px }
+  .note b { display: block; margin-bottom: 4px }
+  .was { color: var(--muted); font-size: 13px }
+  .label { display: inline-block; font: 600 11px/1 Inter, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px }
+  .keep { color: var(--muted); font-size: 13px; margin-top: 18px }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>The sheet's right-click menu, as in Google Sheets</h1>
+  <p class="lead">For the linked sheet (every Space's Sheet) and the blank tabs. Same order and wording as Google Sheets: an icon on every line, the shortcut in grey on the right, submenus with ▸, groups split by thin lines. A line that can't be used here is greyed out and says why when you point at it, instead of a second line of text under it. Our own lines (Open task, Archive row) sit in the group they belong to.</p>
+
+  <div class="cols">
+    <div>
+      <span class="label">Right-click a cell</span>
+      <div class="menu" role="img" aria-label="Cell menu">
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.5 16 20 4M15.5 16 4 4"/></svg><span class="lb">Cut</span><span class="kb">⌘X</span></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 0 1 2-2h10"/></svg><span class="lb">Copy</span><span class="kb">⌘C</span></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/></svg><span class="lb">Paste</span><span class="kb">⌘V</span></div>
+        <div class="it hov rel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/></svg><span class="lb">Paste special</span><span class="ar">▶</span>
+          <div class="sub">
+            <div class="it"><span class="lb">Values only</span><span class="kb">⌘⇧V</span></div>
+            <div class="it"><span class="lb">Format only</span><span class="kb">⌘⌥V</span></div>
+          </div>
+        </div>
+        <div class="sep"></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg><span class="lb">Insert 1 row above</span></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg><span class="lb">Insert 1 column to the left</span></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg><span class="lb">Insert 1 column to the right</span></div>
+        <div class="sep"></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg><span class="lb">Delete row</span></div>
+        <div class="it dis tip" data-tip="Title can't be deleted"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg><span class="lb">Delete column</span></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/></svg><span class="lb">Archive row</span></div>
+        <div class="sep"></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16l-6 8v6l-4-2v-4z"/></svg><span class="lb">Create a filter</span></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16l-6 8v6l-4-2v-4z"/></svg><span class="lb">Filter by cell value</span></div>
+        <div class="sep"></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span class="lb">Open task</span></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg><span class="lb">Show edit history</span></div>
+        <div class="sep"></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span class="lb">Insert link</span><span class="kb">⌘K</span></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 8v8M8 12h8"/></svg><span class="lb">Comment</span><span class="kb">⌘⌥M</span></div>
+        <div class="sep"></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span class="lb">View more cell actions</span><span class="ar">▶</span></div>
+      </div>
+    </div>
+
+    <div>
+      <span class="label">Right-click a row number</span>
+      <div class="menu" role="img" aria-label="Row menu">
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.5 16 20 4M15.5 16 4 4"/></svg><span class="lb">Cut</span><span class="kb">⌘X</span></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 0 1 2-2h10"/></svg><span class="lb">Copy</span><span class="kb">⌘C</span></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/></svg><span class="lb">Paste</span><span class="kb">⌘V</span></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/></svg><span class="lb">Paste special</span><span class="ar">▶</span></div>
+        <div class="sep"></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg><span class="lb">Insert 1 row above</span></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg><span class="lb">Insert 1 row below</span></div>
+        <div class="sep"></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg><span class="lb">Delete row</span></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 5h12M8 12h12M8 19h12M4 5h.01M4 12h.01M4 19h.01"/></svg><span class="lb">Clear row</span></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/></svg><span class="lb">Archive row</span></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 21 12a14 14 0 0 1-2.5 3.4M6.6 6.6A14 14 0 0 0 3 12a10 10 0 0 0 13.4 5.4"/></svg><span class="lb">Hide row</span></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"/></svg><span class="lb">Resize row</span></div>
+        <div class="sep"></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span class="lb">Open task</span></div>
+      </div>
+    </div>
+
+    <div>
+      <span class="label">Right-click a column letter or heading</span>
+      <div class="menu" role="img" aria-label="Column menu">
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.5 16 20 4M15.5 16 4 4"/></svg><span class="lb">Cut</span><span class="kb">⌘X</span></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 0 1 2-2h10"/></svg><span class="lb">Copy</span><span class="kb">⌘C</span></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/></svg><span class="lb">Paste</span><span class="kb">⌘V</span></div>
+        <div class="sep"></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg><span class="lb">Insert 1 column to the left</span></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg><span class="lb">Insert 1 column to the right</span></div>
+        <div class="sep"></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg><span class="lb">Delete column</span></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 5h12M8 12h12M8 19h12M4 5h.01M4 12h.01M4 19h.01"/></svg><span class="lb">Clear column</span></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 21 12a14 14 0 0 1-2.5 3.4M6.6 6.6A14 14 0 0 0 3 12a10 10 0 0 0 13.4 5.4"/></svg><span class="lb">Hide column</span></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/></svg><span class="lb">Resize column</span></div>
+        <div class="sep"></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16l-6 8v6l-4-2v-4z"/></svg><span class="lb">Create a filter</span></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 4v16M4 17l3 3 3-3M14 6h6M14 12h4M14 18h2"/></svg><span class="lb">Sort sheet A to Z</span></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 20V4M4 7l3-3 3 3M14 6h2M14 12h4M14 18h6"/></svg><span class="lb">Sort sheet Z to A</span></div>
+        <div class="sep"></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><span class="lb">Rename column</span></div>
+        <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 9 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3.3 14H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 9 4.6V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg><span class="lb">Edit field…</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div class="note"><b>Google's order and words</b>Clipboard → Insert → Delete → Filter → history → Link and Comment → more. "Insert 1 row above", "Insert 1 column to the left", "Delete row", "Delete column", "Create a filter", "Filter by cell value", "Show edit history".<div class="was">Today: Cut, Copy, Paste, Clear, New comment, then "New piece in this theme", inserts, Archive, Delete.</div></div>
+    <div class="note"><b>An icon on every line</b>As in Google: scissors, copy, clipboard, +, bin, filter, link, comment. The shortcut sits right-aligned in grey (⌘ on a Mac, Ctrl on Windows).</div>
+    <div class="note"><b>Greyed lines explain on hover</b>"Delete column" on Title is greyed; pointing at it says "Title can't be deleted". No extra line of small text inside the menu.<div class="was">Today: "The title stays the first column." printed under the item.</div></div>
+    <div class="note"><b>What our lines do</b>Insert 1 row above = a new post in the same pillar, just above. Delete row deletes a plain row (a planning line); for a task row it asks first, as today. Archive row stays its own line. Open task and Show edit history open the task panel (its Activity). Filter by cell value filters the column to this value.</div>
+    <div class="note"><b>Paste special and more</b>Paste special ▸ Values only, Format only. View more cell actions ▸ Clear (Delete), Resize row, Resize column, Data validation.</div>
+  </div>
+  <p class="keep"><b>Stays as is:</b> what each action does and its undo; keyboard use (arrows, Enter, Esc); the phone's long-press menu, which gets the same lines.</p>
+</div>
+</body>
+</html>
