@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linked sheet — Google Sheets look</title>
+<style>
+  :root {
+    --ink:#1B1A13; --muted:#5E6166; --grid:#E2E3E3; --head:#F8F9FA; --gutter:#F8F9FA;
+    --freeze:#C9CBC9; --focus:#1A73E8; --sel-head:#D3E3FD; --sel-fill:#E8F0FE; --link:#1F5FD1;
+    --chip:#F1F3F4; --page:#F5F6F4;
+  }
+  * { box-sizing: border-box }
+  body { margin: 0; font: 14px/1.45 Inter, system-ui, sans-serif; color: var(--ink); background: var(--page) }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 28px 24px 60px }
+  h1 { font-size: 22px; margin: 0 0 4px } h2 { font-size: 16px; margin: 32px 0 10px }
+  p.lead { color: var(--muted); margin: 0 0 18px; max-width: 820px }
+  .frame { background: #fff; border: 1px solid #DADCE0; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.05) }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-bottom: 1px solid var(--grid); font-size: 13px }
+  .namebox { width: 90px; border: 1px solid #DADCE0; border-radius: 4px; padding: 2px 8px; font-size: 12px }
+  .fx { color: var(--muted); font-style: italic }
+  .formula { flex: 1; border-inline-start: 1px solid var(--grid); padding-inline-start: 10px }
+
+  /* the grid */
+  .grid { overflow-x: auto }
+  table { border-collapse: separate; border-spacing: 0; font: 13px/1 Arial, Inter, sans-serif; width: 100%; min-width: 1040px; table-layout: fixed }
+  th, td { height: 25px; padding: 0 6px; border-right: 1px solid var(--grid); border-bottom: 1px solid var(--grid); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle }
+  /* column letters, like Google */
+  thead tr.letters th { background: var(--head); color: var(--muted); font: 500 11px/1 Arial, sans-serif; text-align: center; height: 21px }
+  thead tr.letters th.on { background: var(--sel-head); color: #0B57D0; font-weight: 700 }
+  /* the names row: row 1, frozen, bold */
+  tr.names td { font-weight: 700; background: #fff; position: relative }
+  tr.names td .flt { position: absolute; inset-inline-end: 4px; top: 5px; width: 15px; height: 15px; border-radius: 3px; color: var(--muted); font-size: 10px; text-align: center; line-height: 15px }
+  tr.names { box-shadow: inset 0 -3px 0 var(--freeze) }
+  tr.names td { border-bottom: 3px solid var(--freeze) }
+  /* row numbers and the group gutter */
+  .g { width: 22px; background: var(--gutter); border-right: 1px solid var(--grid); padding: 0; text-align: center; color: var(--muted); font-size: 11px }
+  .g b { display: inline-grid; place-items: center; width: 13px; height: 13px; border: 1px solid #9AA0A6; border-radius: 2px; font: 700 10px/1 Arial; color: #444 }
+  .g i { display: block; margin: 0 auto; width: 1px; height: 25px; background: #9AA0A6 }
+  .n { width: 40px; background: var(--gutter); color: var(--muted); text-align: center; font-size: 11px; padding: 0 }
+  .n.on { background: var(--sel-head); color: #0B57D0; font-weight: 700 }
+  .frozen { border-right: 3px solid var(--freeze) }
+  /* group rows (theme, pillar) */
+  tr.theme td:not(.g):not(.n) { font-weight: 700; background: #F1F3F4 }
+  tr.pillar td:not(.g):not(.n) { font-weight: 700; color: #3C4043 }
+  tr.theme .count, tr.pillar .count { color: var(--muted); font-weight: 400 }
+  tr.pillar td.t { padding-inline-start: 18px }
+  tr.add td { height: 22px; color: #80868B; font-size: 12px }
+  tr.add td.t { padding-inline-start: 18px }
+  td.t.piece { padding-inline-start: 18px }
+  /* the selected cell, as Google draws it */
+  td.cur { box-shadow: inset 0 0 0 2px var(--focus); position: relative; overflow: visible }
+  td.cur::after { content: ''; position: absolute; right: -4px; bottom: -4px; width: 6px; height: 6px; background: var(--focus); border: 1px solid #fff; z-index: 2 }
+  /* chips, like Google's dropdown and smart chips */
+  .dd { display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 6px 0 8px; border-radius: 9px; font: 500 12px/1 Arial, sans-serif; max-width: 100% }
+  .dd::after { content: '▾'; font-size: 9px; opacity: .7 }
+  .person { display: inline-flex; align-items: center; gap: 5px; height: 18px; padding: 0 8px 0 2px; border-radius: 9px; background: var(--chip); font: 12px/1 Arial, sans-serif; max-width: 100% }
+  .person i { width: 14px; height: 14px; border-radius: 50%; background: #3C4043; color: #fff; font: 700 7px/14px Arial; font-style: normal; text-align: center; flex: none }
+  .person.none { background: none; color: #80868B; padding-inline-start: 0 }
+  .lk { display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 7px 0 5px; border-radius: 9px; background: var(--chip); font: 12px/1 Arial, sans-serif; color: #3C4043; max-width: 100% }
+  .lk svg { flex: none }
+  .s-cprog { background: #E3ECFD; color: #1A47B8 } .s-review { background: #FCEFD9; color: #8A5300 } .s-pub { background: #DDF3E4; color: #19713D } .s-todo { background: #ECEDEF; color: #3C4043 }
+  .t-post { background: #E6F0FE; color: #1A56C4 } .t-article { background: #EDEEF0; color: #3C4043 } .t-report { background: #FDE7EA; color: #B0182F } .t-reel { background: #F1E8FD; color: #6B2BBF }
+  .tabs { display: flex; align-items: stretch; gap: 0; border-top: 1px solid var(--grid); background: var(--head); height: 36px; font-size: 13px }
+  .tabs span { display: flex; align-items: center; padding: 0 14px; color: var(--muted) }
+  .tabs .on { background: #fff; color: #0B57D0; font-weight: 600; box-shadow: inset 0 -3px 0 #0B57D0 }
+
+  .notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px }
+  .note { background: #fff; border: 1px solid #DADCE0; border-radius: 10px; padding: 12px 14px }
+  .note b { display: block; margin-bottom: 4px }
+  .note .was { color: var(--muted); font-size: 13px }
+  .keep { color: var(--muted); font-size: 13px }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>The linked sheet, in the Google Sheets look</h1>
+  <p class="lead">The Board tab of a Space's Sheet (Content shown; Video, Design and Planning get the same). Only the grid changes: the menus, toolbar, formula bar and tabs are already Google-like and stay. Everything a cell does today (stage moves, people, types, links, Make task, groups, filters) works the same.</p>
+
+  <div class="frame" role="img" aria-label="Proposed linked sheet">
+    <div class="bar"><span class="namebox">A5</span><span class="fx">fx</span><span class="formula">AI Pillar SM Campaign - Post 3</span></div>
+    <div class="grid">
+      <table>
+        <colgroup><col style="width:22px"><col style="width:40px"><col style="width:300px"><col style="width:150px"><col style="width:120px"><col style="width:110px"><col style="width:130px"><col style="width:130px"><col style="width:120px"></colgroup>
+        <thead>
+          <tr class="letters"><th class="g"></th><th class="n"></th><th class="on">A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th></tr>
+        </thead>
+        <tbody>
+          <tr class="names"><td class="g"></td><td class="n">1</td><td class="frozen">Title<span class="flt">▾</span></td><td>Assignee<span class="flt">▾</span></td><td>Stage<span class="flt">▾</span></td><td>Type<span class="flt">▾</span></td><td>Working doc<span class="flt">▾</span></td><td>Design<span class="flt">▾</span></td><td>Published<span class="flt">▾</span></td></tr>
+          <tr class="theme"><td class="g"><b>−</b></td><td class="n">2</td><td class="frozen t">Strategy <span class="count">· 9</span></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr class="pillar"><td class="g"><i></i></td><td class="n">3</td><td class="frozen t">AI <span class="count">· 6</span></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td class="g"><i></i></td><td class="n">4</td><td class="frozen t piece">AI Pillar SM Campaign - Post 2</td><td><span class="person"><i>GD</i>Graphic Designer</span></td><td><span class="dd s-cprog">C-In Progress</span></td><td><span class="dd t-post">Post</span></td><td><span class="lk"><svg width="11" height="11" viewBox="0 0 12 12"><rect x="2" y="1" width="8" height="10" rx="1" fill="#4285F4"/><path d="M4 4h4M4 6h4M4 8h3" stroke="#fff"/></svg>Google Docs</span></td><td></td><td></td></tr>
+          <tr><td class="g"><i></i></td><td class="n on">5</td><td class="frozen t piece cur">AI Pillar SM Campaign - Post 3</td><td><span class="person"><i>GD</i>Graphic Designer</span></td><td><span class="dd s-review">C-Review</span></td><td><span class="dd t-post">Post</span></td><td></td><td><span class="lk"><svg width="11" height="11" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="#00C4CC"/></svg>Canva</span></td><td></td></tr>
+          <tr><td class="g"><i></i></td><td class="n">6</td><td class="frozen t piece">AI Pillar SM Campaign - Post 4</td><td><span class="person"><i>GD</i>Graphic Designer</span></td><td><span class="dd s-todo">To Do</span></td><td><span class="dd t-post">Post</span></td><td></td><td></td><td></td></tr>
+          <tr class="add"><td class="g"><i></i></td><td class="n"></td><td class="frozen t">＋ Add post</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr class="pillar"><td class="g"><i></i></td><td class="n">7</td><td class="frozen t">Decision Making <span class="count">· 2</span></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td class="g"><i></i></td><td class="n">8</td><td class="frozen t piece">A CEO Guide to a Missed Opportunity</td><td><span class="person none">Unassigned</span></td><td><span class="dd s-todo">To Do</span></td><td><span class="dd t-article">Article</span></td><td></td><td></td><td></td></tr>
+          <tr><td class="g"><i></i></td><td class="n">9</td><td class="frozen t piece">A CEO Guide to Say No</td><td><span class="person none">Unassigned</span></td><td><span class="dd s-todo">To Do</span></td><td><span class="dd t-article">Article</span></td><td></td><td></td><td></td></tr>
+          <tr class="theme"><td class="g"><b>−</b></td><td class="n">10</td><td class="frozen t">Newsjacking <span class="count">· 9</span></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          <tr><td class="g"><i></i></td><td class="n">11</td><td class="frozen t">Suez Canal Report</td><td><span class="person"><i>GD</i>Graphic Designer</span></td><td><span class="dd s-pub">Published</span></td><td><span class="dd t-report">Report</span></td><td></td><td><span class="lk"><svg width="11" height="11" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="#8C8C8C"/></svg>claude.ai</span></td><td><span class="lk"><svg width="11" height="11" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="#0A66C2"/></svg>forefront.consulting</span></td></tr>
+          <tr><td class="g"><i></i></td><td class="n">12</td><td class="frozen t">Egypt, Saudi, Iran War Report</td><td><span class="person"><i>GD</i>Graphic Designer</span></td><td><span class="dd s-cprog">C-In Progress</span></td><td><span class="dd t-reel">Reel</span></td><td></td><td></td><td></td></tr>
+          <tr><td class="g"></td><td class="n">13</td><td class="frozen"></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="tabs"><span>＋</span><span>☰</span><span class="on">Board ▾</span><span>Plan ideas</span></div>
+  </div>
+
+  <h2>What changes</h2>
+  <div class="notes">
+    <div class="note"><b>Column letters A B C…</b>A grey letters row above the headings, like Google; the selected column's letter turns blue. Headings become row 1: bold, frozen, with a thick grey freeze line under them and the filter ▾ on the right.<div class="was">Today: no letters; headings are a separate bar with field icons (Aa, @, ▣, ↗).</div></div>
+    <div class="note"><b>Google row height and font</b>Rows 25 px (from 47), 13 px text, thin grey gridlines on every cell. About twice as many rows fit on screen.<div class="was">Today: tall rows, 15 px text.</div></div>
+    <div class="note"><b>Google selection</b>The selected cell has the 2 px blue border with the small square fill handle in its corner; its row number and column letter turn blue.<div class="was">Today: a blue outline only.</div></div>
+    <div class="note"><b>Dropdown chips</b>Stage and Type as Google's dropdown chips: small coloured pills with ▾. Assignee as a person chip (photo + name). Links as link chips (site icon + "Google Docs", "Canva").<div class="was">Today: larger pills, and "+ link" in every empty link cell.</div></div>
+    <div class="note"><b>Empty cells are empty</b>An empty link cell shows nothing, as in Google; the "+ link" hint appears only on the selected cell.<div class="was">Today: "+ link" fills the sheet.</div></div>
+    <div class="note"><b>Groups like Google's row groups</b>Themes and pillars fold with a − / + box in a thin gutter left of the row numbers, with a line along the rows they hold. A theme row is a light grey band; a pillar is bold text.<div class="was">Today: ▾ inside the cell, and a yellow-green band.</div></div>
+    <div class="note"><b>Add post stays, smaller</b>"＋ Add post" under each pillar is a short, grey row with no row number, so it doesn't read as data.<div class="was">Today: a full-height "+ New post" row.</div></div>
+  </div>
+  <p class="keep"><b>Stays as is:</b> the menus, toolbar, formula bar, bottom tabs and zoom; every cell's control and rule; filters, sort, group, comments; Arabic (the gutter moves to the right); the phone keeps its cards, and its Grid switch gets this look.</p>
+</div>
+</body>
+</html>
