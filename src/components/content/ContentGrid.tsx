@@ -158,7 +158,9 @@ export interface ContentGridProps {
   linked?: {
     drop(taskId: string): Promise<boolean>
     restore(taskId: string): Promise<boolean>
-    insertRow(row: ContentRow): boolean
+    insertRow(row: ContentRow, where?: 'above' | 'below'): boolean
+    /** Spec 029: Open task and Show edit history in the right-click menu. */
+    openTask?(taskId: string, history?: boolean): void
     heights?: Record<string, number>
     saveHeights?(entries: { taskId: string; height: number | null }[]): Promise<{ success: boolean }>
     say(text: string): void
@@ -699,7 +701,16 @@ export function ContentGrid(p: ContentGridProps) {
     rows, cols: model.cols, widths: model.widths, columns: cl, removal: 'archive',
     taskOf,
     canRemove: row => row.kind === 'piece' && !row.task.dropped_at && p.canEdit(row.task),
-    insertRow: row => p.linked?.insertRow(row) ?? false,
+    insertRow: (row, where) => p.linked?.insertRow(row, where) ?? false,
+    // Spec 029: the right-click menu's task, filter and link lines.
+    ...(p.linked?.openTask ? { openTask: (id: string, history?: boolean) => p.linked!.openTask!(id, history) } : {}),
+    shownText: (row, col) => shownText(row, col),
+    filtered: !!lv.store.view.filterArea,
+    renameCol: (col, anchor) => cl.openRename(String(col), anchor),
+    editField: () => setDrawer(true),
+    hideCol: col => { if (col !== 'title') void cl.setShown(String(col), false) },
+    isLinkCol: col => (LINK_COLS as readonly string[]).includes(String(col)),
+    openCell: (row, col, anchor) => p.onOpen(row, col, anchor),
     writeCells: le.writeCells, dropRows: le.dropRows, onSkipped: p.onSkipped,
     say: text => p.linked?.say(text),
     heights: p.linked?.heights, saveHeights: p.linked?.saveHeights,

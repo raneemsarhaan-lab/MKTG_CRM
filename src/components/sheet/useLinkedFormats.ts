@@ -301,7 +301,9 @@ export function useLinkedFormats<R extends { key: string }>(p: LinkedFormatsInpu
   function setFilter(col: GridCol, f: ColFilter | null) {
     const next = { ...(p.store.view.filter ?? {}) }
     if (f && filterOn(f)) next[col] = f; else delete next[col]
-    setLinkedView('filter', { ...p.store.view, filter: next })
+    // Spec 029: Filter by cell value with no filter yet creates one, so the heading buttons show and Remove filter clears it.
+    const v = p.store.view
+    setLinkedView('filter', { ...v, filter: next, ...(!v.filterArea && Object.keys(next).length ? { filterArea: { header: null, cols: [] } } : {}) })
   }
   /** "Status, Due" or "Status": where a rule applies on this sheet (whole columns). */
   const whereOf = (r: ConditionalRule) => r.range.cols.map(c => p.colName(c)).join(', ')

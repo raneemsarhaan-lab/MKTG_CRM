@@ -12,7 +12,7 @@
 
 ## R3. The one-row header (US2, built)
 - **Decision**: `ViewHost` draws crumbs, tabs, Saved, tools and settings in one row; the workbook's sheet bar is portalled into a slot in that row (`ViewChrome.bar`).
-- **Rationale**: The sheet bar's state (comments, Aa, search) stays in the workbook; only its place moves. Narrow screens drop labels progressively (CSS breakpoints at 1500 / 1300 px); phones wrap to two rows.
+- **Rationale**: The sheet bar's state (comments, Aa, search) stays in the workbook; only its place moves. Narrow screens drop labels progressively (CSS breakpoints at 1500 / 1400 px; Saved always stays visible); phones wrap to two rows.
 - **Alternatives**: Moving the sheet bar's controls into `ViewHost`. Rejected: duplicates state and wiring.
 
 ## R4. Menu look

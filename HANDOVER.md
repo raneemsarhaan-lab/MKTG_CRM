@@ -1074,6 +1074,20 @@ A blank tab (a ＋ tab in a Space, brand or My tasks workbook) follows the Space
 
 Tests: `scripts/spreadsheet-lab/realapp/blank-fields.cjs` (37 checks on the running app: fields on plain rows, Create task, label, filter, undo, Unlink, rename, phone).
 
+### 7.ze The sheet looks like a spreadsheet (spec 029)
+
+The owner asked for the sheet to feel like Google Sheets (2 Dec 2026). Spec and decisions: `specs/029-sheet-excel-look/`; designs `design/linked-sheet-google.html`, `design/one-row-header.html`, `design/sheet-context-menu.html`.
+
+| Rule | Where it lives |
+|---|---|
+| The Content sheet uses `look: 'google'`: column letters, 25 px rows, 26 px headings, 62 px row numbers, a −/+ box on theme rows. All the look is CSS under `.fx-sheet-grid.is-google`; other grids are unchanged | `GridModel.look` in `src/components/sheet/GridCore.tsx`; `ContentGrid.tsx`; `globals.css` |
+| The Space header is one row: crumbs, view tabs, Saved, tools, the workbook's sheet bar (portalled into `chrome.bar`), settings. Below 1500 px "Spaces /" goes; below 1400 px the other views show icons only; Saved always stays; a phone wraps to two rows | `ViewHost.tsx`; `view-chrome.tsx`; `Workbook.tsx` (`createPortal`, `.fx-sheetbar.is-in-head`); `.fx-sh1*` CSS |
+| Right-click menus follow Google's order, with an icon on every line and grey shortcuts; a greyed line gives its reason on hover (and to screen readers), not as a line of its own | `PopItem.icon` and `is-iconed` in `src/components/sheets/PopMenu.tsx`; `src/components/sheet/menuIcons.tsx` |
+| Linked sheet menus: cell (clipboard + Paste special ▸, Insert 1 row above / columns, deletes, Create/Remove filter, Filter by cell value, Open task, Show edit history, Insert link, Comment, View more cell actions ▸), row number, column letter (… Hide, Resize, Create a filter, Sort A→Z / Z→A, Rename column, Edit field…). Every line calls an existing path; Filter by cell value with no filter yet creates one | `useLinkedMenu.tsx`; `setFilter` in `useLinkedFormats.ts`; wiring in `ContentGrid.tsx`, `ContentSheet.tsx` (`openTask` with history scrolls to `.fx-task-activity`) |
+| Blank tabs: the same look and order; spec 028's Create task / Link / Unlink stay at the top | `contextMenu` in `BlankSheet.tsx` |
+
+Tests: `scripts/spreadsheet-lab/realapp/context-menu.cjs` (the menus on the running app, linked and blank); `npm run lab:sheet` scenarios `cus1-1`, `cus1-5` follow the new look.
+
 ---
 
 ## 8. The Islam Check toggle (9-stage vs 8-stage)
