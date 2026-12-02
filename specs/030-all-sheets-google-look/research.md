@@ -46,3 +46,13 @@ Inventory of every grid drawn by `GridCore` (2 Dec 2026, running app, 1440 × 90
 
 ## R8. Testing
 - **Decision**: Extend `scripts/sheet-lab` checks that assert 34 px rows or icons in headings on the task sheet and blank tabs, add a running-app check `scripts/spreadsheet-lab/realapp/all-sheets-look.cjs` (each sheet: `.is-google`, letters, row height, frozen column offset = row-number width, fold a group, a resized blank row keeps its height), and re-run spec 028 and 029 checks.
+
+## R9. What spec 032 changed underneath (2 Dec 2026, merged in PR #143)
+Spec 032 touched the same grids, so this plan builds on it:
+- **Wrap and rotation are generic in `GridCore`.** A wrapped cell gets `is-wrap`; turned text sits in `.fx-rot-box`. The task sheet and blank tabs inherit both; nothing to add.
+- **Task sheet auto row height.** `TaskSheet` passes `lf.autoHeight(row, …, ROW_H)`.
+  - **Decision**: When `TaskSheet` turns on `look: 'google'`, the base becomes `G_ROW_H` (25), so a wrapped task row grows from 25 px, not 34.
+- **Blank tab auto row height.** `BlankSheet.autoH` gives any styled cell `fitHeight(...)`, at least 29 px (one line + padding), whenever that is above `BLANK_ROW_H` (24). Under the Google look, a row with only a bold cell would grow from 25 to 29 px.
+  - **Decision**: Under the Google look, `autoH` counts only cells that wrap, turn, or have a font size above the default (the rule board sheets follow), and grows a row only above `G_ROW_H`. Saved heights still win (FR-004).
+- **Chips in grown rows** stay on one line (`globals.css`, spec 032). This applies to the task sheet's stage and people chips too.
+- **The bin** sits at the far end of the Title cell (PR #142). The task sheet has none; blank tabs have none.

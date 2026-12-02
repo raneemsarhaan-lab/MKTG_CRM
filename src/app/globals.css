@@ -3892,8 +3892,8 @@ body:has(.fx-pc-scrim) .fx-sheet-toast { z-index: 95; }
 /* Empty cells are empty: "+ link" only on the selected cell. */
 .fx-sheet-grid.is-google .fx-sheet-td:not(.is-active) .fx-gs-hint { visibility: hidden; }
 /* The row-number column is 62 px here (gutter + number), not 40. */
-.fx-sheet-grid.is-google .is-frozen-title { inset-inline-start: 62px; }
-.fx-sheet-grid.is-google .fx-sheet-td.is-span.is-frozen-title > :first-child { inset-inline-start: 68px; }
+.fx-sheet-grid.is-google .is-frozen-title { inset-inline-start: var(--gs-no, 62px); }
+.fx-sheet-grid.is-google .fx-sheet-td.is-span.is-frozen-title > :first-child { inset-inline-start: calc(var(--gs-no, 62px) + 6px); }
 .fx-sheet-grid.is-google .fx-sheet-td.is-span.is-frozen-title { inset-inline-start: 0; }
 
 /* ── The page header in one row (design/one-row-header.html, approved 2 Dec 2026) ───────────────
@@ -3968,3 +3968,18 @@ body:has(.fx-pc-scrim) .fx-sheet-toast { z-index: 95; }
 /* Spec 032: a row grown for a wrapped or turned cell keeps its chips (people, stage, type) on one line. */
 .fx-sheet-tr.is-tall .fx-person, .fx-sheet-tr.is-tall .fx-person .fx-sheet-ellipsis,
 .fx-sheet-tr.is-tall .fx-sheet-status, .fx-sheet-tr.is-tall .fx-content-type { white-space: nowrap; text-overflow: ellipsis; }
+
+/* Spec 030 (design/all-sheets-google.html): a brand's Brand · Assets · Settings, a segmented switch in the one-row header. */
+.fx-sh1-switch { flex: none; display: flex; align-items: center; }
+.fx-brand-sections { display: inline-flex; gap: 2px; padding: 2px; border-radius: 16px; background: var(--gs-chip, #F1F3F4); }
+.fx-brand-sections > a { padding: 4px 11px; border-radius: 14px; font: 600 12.5px var(--font-body); color: #5F6368; text-decoration: none; white-space: nowrap; }
+.fx-brand-sections > a:hover { color: #14131A; }
+.fx-brand-sections > a[aria-current="page"] { background: #14131A; color: #FFFFFF; }
+@media (max-width: 767px) {
+  .fx-sh1 > .fx-sh1-switch { order: 9; }
+}
+
+/* Spec 030: a blank tab's letters (its headings in the grid look) as Google Sheets draws them: centred, grey, on a light band. */
+.fx-sheet-grid.is-google .fx-sheet-th.is-letter { justify-content: center; text-align: center; background: #F8F9FA; color: var(--gs-muted); font-size: 11px; font-weight: 500; }
+.fx-sheet-grid.is-google .fx-sheet-th.is-letter.is-sel-head { background: #D3E3FD !important; color: #0B57D0; font-weight: 700; }
+.fx-sheet-grid.is-google .fx-sheet-th.is-letter > .fx-sheet-th-name { flex: 1; display: block; width: 100%; text-align: center; }

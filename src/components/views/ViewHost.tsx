@@ -356,6 +356,8 @@ export function ViewHost({ crumbs, title, tag, color, mark, sub, actions, tabs, 
                 </button>
               )}
             </nav>
+            {/* Spec 030 (design/all-sheets-google.html): a page's sections (a brand's Brand · Assets · Settings) join the row. */}
+            {sections && <span className="fx-sh1-switch" data-head-sections="">{sections}</span>}
             {/* Design/one-row-header.html (user, 2 Dec 2026): where you are, the views, then the page's tools — one row. */}
             {!noViews && <span aria-hidden="true" className="fx-sh1-div" />}
             {tabsRow}
@@ -371,7 +373,6 @@ export function ViewHost({ crumbs, title, tag, color, mark, sub, actions, tabs, 
               <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
             </button>}
           </div>
-          {sections}
         </header>
       ) : (
       <header className="fx-view-head" style={{ padding: '22px 26px 0 38px', display: 'flex', flexDirection: 'column', gap: 10, borderBottom: `1px solid ${PIPE.border}` }}>

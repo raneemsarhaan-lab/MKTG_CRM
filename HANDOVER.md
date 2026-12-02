@@ -1103,6 +1103,19 @@ Tests:
 - `scripts/spreadsheet-lab/realapp/format-audit.cjs`: 116 checks, covering 13 toolbar features × blank, Content, Design and My tasks (each also after a reload), per-sheet isolation, and column-move undo and redo;
 - the `fit-rotation` pure check in `npm run lab:sheet`.
 
+### 7.zg The Google Sheets look on every sheet (spec 030)
+
+The owner asked for the same Google Sheets look on every sheet (2 Dec 2026). Design `design/all-sheets-google.html` (approved). Spec, plan and tasks: `specs/030-all-sheets-google-look/`.
+
+| Rule | Where it lives |
+|---|---|
+| Every sheet drawn by `GridCore` uses `look: 'google'`: Content and Space sheets (`ContentGrid`), My tasks and brand views (`TaskSheet`), blank tabs (`BlankSheet`). The grid writes its row-number width as `--gs-no`, and the frozen first column starts there | `GridCore.tsx`; `.fx-sheet-grid.is-google .is-frozen-title` in `globals.css` |
+| Task sheet: letters above plain names (the kind icons stay in ⚙ Fields), 62 px gutter, groups as grey bands with a − / + fold (kept while the page is open) and a line beside their rows; wrapped rows grow from 25 px | `TaskSheet.tsx` (`folded`, `rowLabel`, `groupOf`) |
+| Blank tabs: Google look in both looks. Grid look: centred grey letters (`.is-letter`). Content look: letters above the names row, names only. Only wrapped, turned or larger text grows a row (above 25 px); a height set by hand wins | `BlankSheet.tsx` (`autoH`, `heightOf`, `header`); `globals.css` |
+| Brand pages: Brand · Assets · Settings is a segmented switch in the one-row header, after the brand's name; on a phone it wraps with the view tabs | `ViewHost.tsx` (`.fx-sh1-switch`); `BrandPage.tsx` (`.fx-brand-sections`) |
+
+Tests: `scripts/spreadsheet-lab/realapp/all-sheets-look.cjs` (32 checks: look, 25 px rows, first column at the gutter and at 125 % zoom, no sideways scroll; My tasks icons, rows and fold; blank tab heights and the Content look; brand header at 1440, 1180 and 390 px).
+
 ---
 
 ## 8. The Islam Check toggle (9-stage vs 8-stage)

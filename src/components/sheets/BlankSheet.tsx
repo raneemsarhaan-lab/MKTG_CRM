@@ -19,7 +19,7 @@
 import { pasteComments as pasteCommentsTo } from '@/components/sheets/format/bus'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
-import { GridCore, type ActiveCell, type AreasNotice, type CellWrite, type FillInfo, type FillRequest, type GridModel, type GridRect, type MenuTarget, type MoveRequest, type WriteWhy } from '@/components/sheet/GridCore'
+import { GridCore, G_ROW_H, type ActiveCell, type AreasNotice, type CellWrite, type FillInfo, type FillRequest, type GridModel, type GridRect, type MenuTarget, type MoveRequest, type WriteWhy } from '@/components/sheet/GridCore'
 import type { CellStyle, ColFilter, ConditionalRule, GroupBy, OutlineGroupRecord, SheetDoc, SheetMergeRecord, SheetTableRecord, SheetView, SortKey, StageId, TaskField, TotalFn, ValidationRecord, ValidationRule, WordField } from '@/types/index'
 import { defaultMode, fillModesFor, learnFlash, planSeries, planSeriesDialog, previewValue, sourceKind, type FillCtx, type FillMode, type SeriesSpec } from '@/lib/sheet-fill'
 import { allowed, listSpelling, overlaps } from '@/lib/sheet-validate'
@@ -238,13 +238,15 @@ export function BlankSheet(p: BlankSheetProps) {
         if (!st) continue
         const v = rowCells?.[c.id] ?? ''
         if (!v && !st.size) continue
+        // Spec 030 (research R9): as the board sheets, only wrapped, turned or larger text grows a row.
+        if (!st.wrap && !st.rot && !st.size) continue
         h = Math.max(h, fitHeight(v, st, (c.width ?? DEFAULT_COL_W)))
       }
-      if (h > BLANK_ROW_H) out.set(r.id, Math.min(400, h))
+      if (h > G_ROW_H) out.set(r.id, Math.min(400, h))
     }
     return out
   }, [doc.rows, doc.cols, doc.cells, index])
-  const heightOf = (r: { id: string; height: number | null }) => r.height ?? autoH.get(r.id) ?? BLANK_ROW_H
+  const heightOf = (r: { id: string; height: number | null }) => r.height ?? autoH.get(r.id) ?? G_ROW_H
   /** Every row's place in the sheet, hidden ones included: its number. */
   const rowIndex = useMemo(() => new Map(doc.rows.map((r, i) => [r.id, i])), [doc.rows])
   const vRowIndex = useMemo(() => new Map(vRows.map((r, i) => [r.id, i])), [vRows])
@@ -769,15 +771,18 @@ export function BlankSheet(p: BlankSheetProps) {
     cols: colIds,
     widths,
     rowNoWidth: 46 + (olDepth.rows ? 4 + 12 * olDepth.rows : 0),
+    // Spec 030 (design/all-sheets-google.html): the Google Sheets look; in the Content look the letters sit above the names row.
+    look: 'google',
+    letters: content,
     label: t('grid.label', { name: p.name, rows: doc.rows.length, cols: doc.cols.length }),
     header: col => {
       const i = colIndex.get(col) ?? 0
       if (content) {
-        // The Content look: the column's name with its field icon, as on the Content sheet; the letter when it has no name.
+        // The Content look: the column's name, under its letter (spec 030: names only, as the Content sheet; the
+        // field icons stay in ⚙ Fields and ＋); the letter alone when it has no name.
         const name = colName(col)
         const f = lk.map?.fields[col]
-        const icon = <FieldIcon field={lk.map?.taskCol === col ? 'taskcol' : f ?? 'regular'} />
-        return { text: <>{icon}{name || <span className="fx-sheet-muted">{colLetters(i)}</span>}</>, label: name || colLetters(i), className: `is-named${f ? ' is-field' : ''}` }
+        return { text: name || <span className="fx-sheet-muted">{colLetters(i)}</span>, label: name || colLetters(i), className: `is-named${f ? ' is-field' : ''}${lk.map?.taskCol === col ? ' is-task-col' : ''}` }
       }
       const before = i > 0 && hiddenC.has(doc.cols[i - 1].id)
       // Spec 020 tip 80: a column group draws a line above its letters, and − or + on the column after it.

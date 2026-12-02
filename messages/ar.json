@@ -3797,7 +3797,11 @@
     "unknownTag": "لا يوجد وسم باسم «{text}».",
     "unknownTheme": "لا يوجد محور باسم «{text}».",
     "unknownPillar": "«{text}» ليست ركيزة في {theme}.",
-    "pickBrand": "اختر العلامة من القائمة."
+    "pickBrand": "اختر العلامة من القائمة.",
+    "group": {
+      "collapse": "طي {name}",
+      "expand": "فتح {name}"
+    }
   },
   "dates": {
     "publish": "تاريخ النشر",

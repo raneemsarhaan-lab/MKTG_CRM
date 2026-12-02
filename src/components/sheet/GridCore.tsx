@@ -1449,7 +1449,8 @@ export function GridCore<R extends { key: string }>({ model: m, active: activeIn
       } : undefined}
       data-sheet-grid=""
       data-zoom={z !== 1 ? Math.round(z * 100) : undefined}
-      style={{ ['--sheet-cols' as string]: template, ...(z !== 1 ? { zoom: z } : {}) }}
+      // Spec 030: the row-number gutter's width, for the Google look's frozen first column.
+      style={{ ['--sheet-cols' as string]: template, ['--gs-no' as string]: `${m.rowNoWidth}px`, ...(z !== 1 ? { zoom: z } : {}) }}
       onKeyDown={onGridKeyDown}
     >
       <div ref={headRef} role="row" aria-rowindex={1} className={`fx-sheet-tr is-head${m.letters ? ' is-lettered' : ''}`}>
