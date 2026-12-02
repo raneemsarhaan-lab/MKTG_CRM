@@ -399,5 +399,54 @@ export async function runPure(bundle, root) {
     const wrapped = f('one two three four five six seven', { wrap: true })
     eq(f('one two three four five six seven', { wrap: true, rot: 45 }) > wrapped, true, 'wrapped + 45° is taller than the wrapped block')
   })
+  // Spec 031: where each task property shows in the panel, and when.
+  check('task-props', () => {
+    const P = h.tp.TASK_PROPS, all = new Set()
+    for (const p of P) { if (all.has(p.key)) throw new Error(`key twice: ${p.key}`); all.add(p.key) }
+    const ctx = { canEdit: true }
+    const empty = {}
+    const full = { brand_id: 'b', priority: 'High', due_date: '2026-12-01', content_type_label: 'Post', project_id: 'th', pillar_id: 'pl',
+      plan_step: { name: 'Design' }, cover_image_url: 'https://x', publish_date: '2026-12-05', start_date: '2026-11-30', repeat_rule_id: 'r',
+      tag_ids: ['t'], hours_estimate: 3, platform: 'IG' }
+    eq(h.tp.listRows(P, empty, ctx), ['people'], 'an empty task lists People only')
+    eq(h.tp.listRows(P, full, { ...ctx, hasPillars: true }), ['people', 'type', 'project', 'pillar', 'planstep', 'cover', 'publish', 'start', 'repeat', 'tags'], 'a full task, in order')
+    for (const t of [empty, full]) {
+      for (const k of ['hours', 'platform', 'brand', 'priority', 'due', 'stage', 'spaces']) {
+        if (h.tp.listRows(P, t, ctx).includes(k) || h.tp.addable(P, t, ctx).includes(k)) throw new Error(`${k} must not be a list row or addable`)
+      }
+    }
+    const add = h.tp.addable(P, empty, ctx)
+    eq(add.includes('publish') && add.includes('type') && !add.includes('planstep') && !add.includes('pillar'), true, 'empty fields are addable; plan step and a pillar without a theme are not')
+    eq(h.tp.addable(P, { project_id: 'th' }, { ...ctx, hasPillars: true }).includes('pillar'), true, 'a theme with pillars offers Pillar')
+    eq(h.tp.addable(P, full, ctx).filter(k => k !== 'pillar'), [], 'nothing to add on a full task')
+    const just = new Set(['publish'])
+    eq(h.tp.listRows(P, empty, ctx, just), ['people', 'publish'], 'a just-added row shows while empty')
+    eq(h.tp.addable(P, empty, ctx, just).includes('publish'), false, 'and leaves the menu')
+    eq(h.tp.addable(P, empty, { canEdit: false }), [], 'a viewer adds nothing')
+    const off = { canEdit: true, on: { priorities: false, tags: false, start: false, covers: false, type: false } }
+    eq(h.tp.shows('priority', full, off), false, 'priorities off hides the flag')
+    for (const k of ['tags', 'start', 'cover', 'type']) {
+      if (h.tp.listRows(P, full, off).includes(k) || h.tp.addable(P, empty, off).includes(k)) throw new Error(`${k} switched off must not show`)
+    }
+    const cf = h.tp.spaceFieldProps([{ id: 'ch', filled: true }, { id: 'x', filled: false }])
+    eq(h.tp.listRows([...P, ...cf], { type: null }, ctx), ['people', 'cf:ch'], 'a filled Space field joins after the built-ins')
+    eq(h.tp.addable([...P, ...cf], empty, ctx, new Set(), new Set(['cf:x']))[0], 'cf:x', 'a needed field comes first in the menu')
+  })
+  // Spec 031 (R4): the needed-next note names required fields only.
+  check('task-needed-next', () => {
+    const e = [
+      { id: 'cap', name: 'Caption', requiredFrom: 'c-final', empty: true },
+      { id: 'tov', name: 'TOV', requiredFrom: 'c-final', empty: true },
+      { id: 'cover', name: 'Cover image', requiredFrom: null, empty: true },
+      { id: 'late', name: 'Link', requiredFrom: 'publish', empty: true },
+    ]
+    eq(h.tp.neededFor(e, 'c-prog', false).fields.map(x => x.id), ['cap', 'tov'], 'Writing → Content Review needs Caption and TOV')
+    eq(h.tp.neededFor(e, 'c-prog', false).next, 'c-final', 'the next stage')
+    eq(h.tp.neededFor(e, 'todo', false).fields.map(x => x.id), [], 'two stages early: nothing yet')
+    eq(h.tp.neededFor(e.map(x => ({ ...x, empty: false })), 'c-prog', false).fields, [], 'filled: no note')
+    eq(h.tp.neededFor(e, 'scheduled', false).fields.map(x => x.id), ['cap', 'tov', 'late'], 'still empty later: still needed')
+    eq(h.tp.neededFor(e, 'publish', false).fields, [], 'the last stage has no next')
+    eq(h.tp.neededFor(e, 'c-prog', false).fields.some(x => x.id === 'cover'), false, 'Cover image is optional, never needed')
+  })
   return results
 }

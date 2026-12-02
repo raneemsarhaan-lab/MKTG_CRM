@@ -10,10 +10,10 @@ import type { Brand, TeamSpace, TaskSpace, BrandFeatureKey } from '@/types/index
 import { featureOn } from '@/lib/brand-features'
 import { ShowsIn } from './ShowsIn'
 import { handoffRequest } from '@/components/handoff/request'
-import { STAGE_META, nextStageId, EIGHT_STAGE, NINE_STAGE } from '@/lib/stage-meta'
+import { STAGE_META, EIGHT_STAGE, NINE_STAGE } from '@/lib/stage-meta'
 import { initials, avatarColor, calDaysBetween } from '@/lib/utils'
 import {
-  moveTask, setTaskStage, addComment, updateTask, createSubtask,
+  setTaskStage, addComment, updateTask, createSubtask,
   addAttachments, renameAttachment, loadAttachments, setCoverThumb,
   type TaskPatch,
 } from '@/actions/tasks'
@@ -47,13 +47,14 @@ import { useMoveError } from '@/components/fields/moveErrors'
 import { RepeatEditor } from '@/components/templates/RepeatEditor'
 import { templateFromTask } from '@/actions/templates'
 import { TypePicker } from '@/components/types/TypePicker'
-import { DescriptionLabel, PanelFieldSections, PanelTopFields, REQUIRED_EVENT, hasSections } from '@/components/fields/PanelFields'
+import { DescriptionLabel, PanelFieldSections, PanelTopFields, REQUIRED_EVENT, hasSections, openSectionField, usePanelFieldInfo } from '@/components/fields/PanelFields'
+import { TASK_PROPS, addable, listRows, neededFor, spaceFieldProps, type PropCtx } from './taskProps'
+import { TaskPeople } from './TaskPeople'
 import { useCardFields } from '@/components/fields/CardFields'
 import { TypeIcon } from '@/components/types/TypeIcon'
 import { typeName } from '@/lib/task-types'
 import { PRIORITIES, asPriority, priorityColor } from '@/lib/priorities'
 import type { Priority } from '@/types/index'
-import { AssigneesPicker } from '@/components/people/AssigneesPicker'
 import { TagPicker } from '@/components/tags/TagPicker'
 import { useDialogFocus } from './useDialogFocus'
 import { FromSheetLink } from './FromSheetChip'
@@ -83,7 +84,6 @@ type FullTask = Task & {
   attachments?: TaskAttachment[]
 }
 
-const PLATFORMS  = ['LinkedIn', 'Instagram', 'TikTok', 'Facebook', 'Twitter', 'YouTube', 'Email']
 
 /** The brand palette — blue primary, lime-green secondary accent. */
 const CU = {
@@ -424,41 +424,15 @@ function IconButton({ name, label, onClick, size = 17, color = CU.label }: {
  * ClickUp gives the label a fixed column so the values line up down both
  * halves of the grid regardless of how long the labels are.
  */
-/** Fields (25 Nov 2026): one icon per field kind, the same in every place. */
-const KIND_ICON: Partial<Record<string, IconName>> = {
-  text: 'pencil', number: 'target', money: 'target', date: 'calendar', link: 'link', person: 'at',
-  choice: 'type', multi: 'tag', checkbox: 'status', rating: 'star', task: 'subtask',
-}
 
-function Prop({ icon, label, children }: {
-  icon: IconName; label: string; children: React.ReactNode
+/** Spec 031: a row of the details list — a label and a value; no icon, no card. */
+function Field({ label, children }: {
+  icon?: IconName; label: string; children: React.ReactNode
 }) {
   return (
-    <div className="fx-prop" style={{ display: 'grid', gridTemplateColumns: '158px minmax(0, 1fr)', alignItems: 'center', minHeight: 38 }}>
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, fontSize: 15, color: CU.label }}>
-        <Icon name={icon} size={16} />
-        {label}
-      </span>
-      <div style={{ minWidth: 0, fontSize: 15, color: CU.text }}>{children}</div>
-    </div>
-  )
-}
-
-/** A row in the Fields block — its own white, borderless, shadowed card. */
-function Field({ icon, label, children }: {
-  icon: IconName; label: string; children: React.ReactNode
-}) {
-  return (
-    <div className="fx-field" style={{
-      display: 'grid', gridTemplateColumns: '200px minmax(0, 1fr)', alignItems: 'center',
-      minHeight: 46, padding: '0 12px', marginBottom: 6, borderRadius: 13,
-      background: '#FFFFFF', boxShadow: '0 1px 2px rgba(24,35,63,0.03)',
-    }}>
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, fontSize: 14, fontWeight: 500, color: CU.label }}>
-        <Icon name={icon} size={16} color={CU.faint} />
-        {label}
-      </span>
-      <div style={{ minWidth: 0, fontSize: 14.5, fontWeight: 600, color: CU.text }}>{children}</div>
+    <div className="fx-tp-row">
+      <span className="fx-tp-lbl">{label}</span>
+      <div className="fx-tp-val">{children}</div>
     </div>
   )
 }
@@ -488,21 +462,8 @@ function ActionRow({ label, onClick }: { label: string; onClick: () => void }) {
 }
 
 /** The small brand motif beside the "Fields" heading — blue, navy, lime. */
-function BrandMotif() {
-  return (
-    <span style={{ display: 'inline-flex', flexDirection: 'column', gap: 2, marginInlineStart: 2 }} aria-hidden="true">
-      <span style={{ width: 12, height: 2, borderRadius: 1, background: CU.blue }} />
-      <span style={{ width: 12, height: 2, borderRadius: 1, background: CU.ink }} />
-      <span style={{ width: 12, height: 2, borderRadius: 1, background: CU.green }} />
-    </span>
-  )
-}
-
 /* Dates and counts in the reader's language — `loc` is intlLocale() of the
    active locale, the same en-GB / ar-EG pair the sheets format with. */
-const fmtDate = (d: string | Date, loc: string) =>
-  dtf(loc, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(d))
-
 const fmtShort = (d: string | Date, loc: string) =>
   dtf(loc, { day: 'numeric', month: 'short' }).format(new Date(d))
 
@@ -510,10 +471,6 @@ const fmtTime = (d: string | Date, loc: string) =>
   dtf(loc, {
     day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true,
   }).format(new Date(d))
-
-/** "3d", "1.5h": the narrow unit, in the locale's own digits. */
-const fmtUnit = (n: number, unit: 'day' | 'hour', loc: string) =>
-  new Intl.NumberFormat(loc, { style: 'unit', unit, unitDisplay: 'narrow', maximumFractionDigits: 2 }).format(n)
 
 /**
  * What to tell someone when an action fails: what happened, and what to do.
@@ -604,8 +561,13 @@ export function TaskModal({
   }
   const [editingName, setEditingName]     = useState(false)
   const [nameText, setNameText]           = useState('')
-  const [showEmpty, setShowEmpty]         = useState(false)
-  const [fieldsOpen, setFieldsOpen]       = useState(true)
+  // Spec 031: rows picked from "＋ Add a field" (shown while empty until the panel closes),
+  // the row to open once drawn, and which small menu is open (brand, priority, add, shows in).
+  const [justAdded, setJustAdded]         = useState<Set<string>>(() => new Set())
+  const [openKey, setOpenKey]             = useState<string | null>(null)
+  const [tpPop, setTpPop]                 = useState<null | 'brand' | 'priority' | 'add' | 'shows'>(null)
+  const [tpQuery, setTpQuery]             = useState('')
+  const tpPopRef = useRef<HTMLDivElement>(null)
   const [briefOpen, setBriefOpen]         = useState(false)
   const [menuOpen, setMenuOpen]           = useState(false)
   const [addingSubtask, setAddingSubtask] = useState(false)
@@ -656,7 +618,6 @@ export function TaskModal({
   // Their own, so each button can say it's busy without the others claiming to.
   const [addingSub, startAddSub]          = useTransition()
   const [posting, startPost]              = useTransition()
-  const [advancing, startAdvance]         = useTransition()
 
   const router = useRouter()
   const menuRef = useRef<HTMLDivElement>(null)
@@ -781,8 +742,6 @@ export function TaskModal({
   }
 
   const stageMeta = STAGE_META[task.status]
-  const nextStage = nextStageId(task.status, task.nine_stage)
-  const nextMeta  = nextStage ? STAGE_META[nextStage] : null
   const pipeline  = task.nine_stage ? NINE_STAGE : EIGHT_STAGE
   // The board's query includes the relation; a panel opened from elsewhere may
   // only have the id, so fall back to the member list.
@@ -816,22 +775,39 @@ export function TaskModal({
 
   const isAdmin     = currentUser.access === 'admin'
   const tPri        = useTranslations('priority')
-  const tAs         = useTranslations('assignees')
   const tTags       = useTranslations('tags')
   const typeOf      = contentTypes.find(c => c.label === task.content_type_label)
   const cardFields  = useCardFields()
   const withSections = hasSections(task, cardFields?.fields, cardFields?.links)
-  const isSuperuser = currentUser.access === 'superuser'
+  const tTp         = useTranslations('taskPanel')
+  // Spec 031: the task's Space fields, for the list, the Add menu and the needed-next note.
+  const fieldInfo   = usePanelFieldInfo(task)
+  useEffect(() => { setJustAdded(new Set()); setOpenKey(null); setTpPop(null) }, [task.id])
+  // A small menu closes on a click outside it.
+  useEffect(() => {
+    if (!tpPop) return
+    const close = (e: MouseEvent) => { if (!tpPopRef.current?.contains(e.target as Node)) setTpPop(null) }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [tpPop])
+  // A row just picked from "＋ Add a field" opens its editor once drawn: its first control is clicked (a value
+  // button opens its input) or focused.
+  useEffect(() => {
+    if (!openKey) return
+    const id = window.setTimeout(() => {
+      const row = document.querySelector<HTMLElement>(`[data-tp-row="${openKey}"]`)
+      const el = row?.querySelector<HTMLElement>('input, select, textarea, button')
+      if (el instanceof HTMLButtonElement) el.click(); else el?.focus()
+      row?.scrollIntoView({ block: 'nearest' })
+      setOpenKey(null)
+    }, 30)
+    return () => window.clearTimeout(id)
+  }, [openKey])
   const isPublished = task.status === 'publish'
 
-  const isOwnStage = stageMeta.owner_role === null
-    ? task.assignee_id === currentUser.id || task.task_owner_id === currentUser.id || !!task.assignee_ids?.includes(currentUser.id)
-    : stageMeta.owner_role === currentUser.role
 
-  const canAdvance = !isPublished && nextStage !== null && (isOwnStage || isAdmin || isSuperuser)
   // QA 26 Nov 2026 (F06): the same rule the server applies (src/lib/stage-moves.ts).
   const movable = new Set(allowedStages({ ...task, assignee_ids: task.assignee_ids ?? null } as never, currentUser))
-  const isOverride = canAdvance && !isOwnStage && (isAdmin || isSuperuser)
 
   // Escape closes the panel — unless something smaller is open, which takes it
   // first: the menu, then whatever field is being edited. The attachment preview
@@ -841,6 +817,7 @@ export function TaskModal({
       if (e.key !== 'Escape') return
       if (menuOpen) { setMenuOpen(false); return }
       if (stageOpen) { setStageOpen(false); return }
+      if (tpPop) { setTpPop(null); return }
       // With focus on one of their options rather than the comment box, the
       // emoji and mention pickers still close before the panel does.
       if (emojiOpen) { setEmojiOpen(false); return }
@@ -958,34 +935,6 @@ export function TaskModal({
       setSubtaskName('')
       setAddingSubtask(false)
       say(`Subtask added: ${made.name}`)
-    })
-  }
-
-  function handleAdvance() {
-    if (!canAdvance) return
-    setError('')
-    startAdvance(async () => {
-      const fallback = 'Could not move the task — check your connection and try again.'
-      const result = await moveTask(task.id).catch(() => null)
-      // Spec 021 (FR-030): into the design half with no production Space → the hand-off box.
-      const handoff = result ? handoffRequest(result, task, spaces, taskSpaces, members, tSpaces) : null
-      if (handoff) { openHandoff(handoff); return }
-      if (!result?.success) {
-        if (result?.error === 'needs_handoff') return
-        if (result) flagRequired(result)
-        setError(
-          (result ? moveErr(result) : null)
-          ?? (result?.error === 'not_authorized' ? 'That stage belongs to someone else — ask an admin to move it.'
-            : result?.error === 'terminal'     ? 'This task is already at its last stage.'
-            : result?.error === 'dropped'      ? 'This clip was dropped, so it can’t move on — restore it on its sheet first.'
-            : errorText(result?.error, fallback)))
-        return
-      }
-      router.refresh()
-      if (result.shouldCelebrate && nextMeta) {
-        setCelebration({ taskName: task.name, stageLabel: nextMeta.label_en })
-      }
-      onClose()
     })
   }
 
@@ -1323,28 +1272,7 @@ export function TaskModal({
   const fieldSpace = cardFields ? cardFields.spaces.find(s => s.id === (cardFields.viewSpaceId ?? (task as { home_space_id?: string | null }).home_space_id)) : undefined
   const onHere = (key: string) => !fieldSpace || fieldOnIn(key, fieldSpace.settings.fields, cardFields?.promoted ?? [])
   const on = (k: BrandFeatureKey) => featureOn(taskBrand, k) && (k === 'priorities' ? onHere('priority') : k === 'tags' ? onHere('tags') : true)
-  const FIELD_FEATURE: Record<string, BrandFeatureKey> = { type: 'type', platform: 'platform', cover: 'covers' }
   const allFields: { key: string; filled: boolean; node: React.ReactNode }[] = [
-    {
-      key: 'brand', filled: Boolean(task.brand?.name),
-      node: (
-        <Field key="brand" icon="brand" label={tPanel('brand')}>
-          <InlineValue
-            canEdit={canEdit} type="select" value={task.brand_id ?? ''}
-            display={task.brand?.name ? (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
-                <BrandMark brand={task.brand} size={20} />
-                {task.brand.name}
-              </span>
-            ) : ''}
-            options={brands.map(b => ({ value: b.id, label: b.name }))}
-            emptyLabel="–"
-            ariaLabel={tPanel('brand')}
-            onCommit={v => saveField(tPanel('brand'), { brand_id: v })}
-          />
-        </Field>
-      ),
-    },
     {
       key: 'type', filled: Boolean(task.content_type_label),
       node: (
@@ -1352,48 +1280,6 @@ export function TaskModal({
           {/* Spec 023: the type's icon and colour; admins add a type from the menu ("+ Type"). */}
           <TypePicker value={task.content_type_label} types={contentTypes} canEdit={canEdit} canAdd={isAdmin}
             onPick={v => saveField(tPanel('type'), { content_type_label: v })} />
-        </Field>
-      ),
-    },
-    {
-      key: 'platform', filled: Boolean(task.platform),
-      node: (
-        <Field key="platform" icon="platform" label={tPanel('platform')}>
-          <InlineValue
-            canEdit={canEdit} type="select" value={task.platform ?? ''} display={task.platform}
-            options={PLATFORMS.map(p => ({ value: p, label: p }))}
-            emptyLabel="–"
-            ariaLabel={tPanel('platform')}
-            onCommit={v => saveField(tPanel('platform'), { platform: v })}
-          />
-        </Field>
-      ),
-    },
-    {
-      key: 'owner', filled: true,
-      node: (
-        <Field key="owner" icon="user" label={tPanel('owner')}>
-          <InlineValue
-            canEdit={canEdit} type="select" value={task.task_owner_id}
-            display={
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
-                <Avatar name={task.task_owner.name} size={26} color="#8AA50D" />
-                {task.task_owner.name}
-              </span>
-            }
-            options={members.map(m => ({ value: m.id, label: m.name }))}
-            ariaLabel={tPanel('owner')}
-            onCommit={v => saveField(tPanel('owner'), { task_owner_id: v })}
-          />
-        </Field>
-      ),
-    },
-    {
-      // Spec 021: the team Spaces this task shows in.
-      key: 'spaces', filled: true,
-      node: (
-        <Field key="spaces" icon="folder" label={tSpaces('showsIn')}>
-          <ShowsIn taskId={task.id} spaces={spaces} rows={taskSpaces} canEdit={canEdit} />
         </Field>
       ),
     },
@@ -1538,18 +1424,46 @@ export function TaskModal({
         </Field>
       ),
     },
-    {
-      key: 'stage-since', filled: true,
-      node: (
-        <Field key="stage-since" icon="clock" label={tPanel('inStageSince')}>
-          <span style={{ color: CU.text }}>{fmtDate(task.stage_date, loc)}</span>
-        </Field>
-      ),
-    },
   ]
-  // QA 26 Nov 2026 (QF-07): Platform is hidden; Channels is the field. Old values stay in the database.
-  const fields = allFields.filter(f => f.key !== 'platform' && (!FIELD_FEATURE[f.key] || on(FIELD_FEATURE[f.key])))
-  const emptyCount = fields.filter(f => !f.filled).length
+  // Spec 031: what the panel shows where (src/components/kanban/taskProps.ts).
+  // QA 26 Nov 2026 (QF-07): Platform stays hidden; Channels is the field. Time estimate stays on the sheets.
+  const nodeOf = (k: string) => allFields.find(f => f.key === k)?.node ?? null
+  const themePillars = themes.find(th => th.id === task.project_id)?.pillars ?? []
+  const propCtx: PropCtx = {
+    canEdit,
+    on: { priorities: on('priorities'), tags: on('tags'), start: onHere('start'), type: on('type'), covers: on('covers'), hours: on('hours') },
+    hasPillars: themePillars.length > 0,
+  }
+  const topInfo  = fieldInfo.filter(f => f.place === 'top')
+  const tpProps  = [...TASK_PROPS, ...spaceFieldProps(topInfo.map(f => ({ id: f.id, filled: !f.empty })))]
+  const need     = neededFor(fieldInfo, task.status, task.nine_stage)
+  const needKeys = new Set(need.fields.filter(f => f.place === 'top').map(f => `cf:${f.id}`))
+  const tpRows   = listRows(tpProps, task, propCtx, justAdded)
+  const tpAdd    = addable(tpProps, task, propCtx, justAdded, needKeys)
+  const propLabel = (k: string): string => {
+    if (k.startsWith('cf:')) return topInfo.find(f => `cf:${f.id}` === k)?.name ?? k
+    switch (k) {
+      case 'type': return tPanel('type')
+      case 'project': return tPanel('project')
+      case 'pillar': return tPanel('pillar')
+      case 'planstep': return tPanel('planStep')
+      case 'cover': return tPanel('coverImage')
+      case 'publish': return tDates('publish')
+      case 'start': return tDates('start')
+      case 'repeat': return tRepeat('title')
+      case 'tags': return tTags('title')
+      default: return k
+    }
+  }
+  /** Picks a property from "＋ Add a field" (or the needed-next note): its row shows, then opens. */
+  function addProp(k: string) {
+    setTpPop(null); setTpQuery('')
+    setJustAdded(prev => new Set(prev).add(k))
+    setOpenKey(k)
+  }
+  const homeSpaceId = (task as { home_space_id?: string | null }).home_space_id ?? null
+  const alsoIn = taskSpaces.filter(r => r.task_id === task.id && r.space_id !== homeSpaceId)
+    .map(r => spaces.find(sp => sp.id === r.space_id)).filter((sp): sp is TeamSpace => !!sp)
 
   /**
    * The activity rail.
@@ -1965,7 +1879,43 @@ export function TaskModal({
               {/* Spec 028: made from a blank sheet's row — the label opens the sheet at that row. */}
               {task.from_sheet && <div style={{ marginBottom: 8, display: 'flex', minWidth: 0 }}><FromSheetLink origin={task.from_sheet} /></div>}
 
-              {/* Title */}
+              {/* ── Spec 031: the title row — the brand icon, the title, the priority flag ── */}
+              <div className="fx-tp-title" data-tp-title="">
+                {(() => {
+                  const b = task.brand ?? taskBrand
+                  const name = b?.name ?? ''
+                  if (!b && !canEdit) return null
+                  return (
+                    <div ref={tpPop === 'brand' ? tpPopRef : undefined} style={{ position: 'relative', flex: 'none' }}>
+                      {canEdit ? (
+                        <button type="button" data-tp-brand={name} className={`fx-tp-ic${b ? '' : ' is-none'}`}
+                          aria-haspopup="listbox" aria-expanded={tpPop === 'brand'}
+                          aria-label={b ? tTp('brandChange', { name }) : tTp('brandNone')} title={b ? tTp('brand', { name }) : tTp('brandNone')}
+                          onClick={() => { setTpQuery(''); setTpPop(v => (v === 'brand' ? null : 'brand')) }}>
+                          {b ? <BrandMark brand={b} size={26} /> : <Icon name="plus" size={14} color={CU.faint} />}
+                        </button>
+                      ) : (
+                        <span data-tp-brand={name} className="fx-tp-ic is-static" title={tTp('brand', { name })} aria-label={tTp('brand', { name })} role="img">
+                          {b && <BrandMark brand={b} size={26} />}
+                        </span>
+                      )}
+                      {tpPop === 'brand' && (
+                        <div className="fx-tp-pop" role="listbox" aria-label={tPanel('brand')} data-tp-brand-menu="">
+                          <input type="search" autoFocus value={tpQuery} onChange={e => setTpQuery(e.target.value)} placeholder={tTp('brandSearch')} aria-label={tTp('brandSearch')} />
+                          {brands.filter(br => !tpQuery.trim() || br.name.toLowerCase().includes(tpQuery.trim().toLowerCase())).map(br => (
+                            <button key={br.id} type="button" role="option" aria-selected={br.id === task.brand_id} className="fx-tp-opt" data-tp-brand-option={br.name}
+                              onClick={() => { setTpPop(null); if (br.id !== task.brand_id) saveField(tPanel('brand'), { brand_id: br.id }) }}>
+                              <BrandMark brand={br} size={20} />{br.name}
+                              {br.id === task.brand_id && <span className="fx-tp-check" aria-hidden="true">✓</span>}
+                            </button>
+                          ))}
+                          {!brands.some(br => !tpQuery.trim() || br.name.toLowerCase().includes(tpQuery.trim().toLowerCase())) && <div className="fx-tp-none">{tTp('brandEmpty')}</div>}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })()}
+
               {editingName ? (
                 <input
                   value={nameText}
@@ -1986,7 +1936,7 @@ export function TaskModal({
                     width: '100%', boxSizing: 'border-box', fontFamily: 'inherit',
                     fontSize: 32, fontWeight: 700, letterSpacing: '-.02em', color: CU.ink,
                     border: `1px solid ${CU.line}`, borderRadius: 8, padding: '4px 8px',
-                    margin: '0 -8px 20px',
+                    margin: '0 -8px',
                   }}
                   className="fx-focus"
                 />
@@ -1994,7 +1944,7 @@ export function TaskModal({
                 <h1
                   style={{
                     fontSize: 32, fontWeight: 700, letterSpacing: '-.02em', lineHeight: 1.25,
-                    color: CU.ink, margin: '0 0 22px', overflowWrap: 'anywhere',
+                    color: CU.ink, margin: 0, overflowWrap: 'anywhere', minWidth: 0,
                   }}
                 >
                   {/* Still the heading; the button inside is what makes the
@@ -2019,38 +1969,83 @@ export function TaskModal({
                 </h1>
               )}
 
-              {/* Property grid — two up, as ClickUp */}
-              <div style={{
-                display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-                columnGap: 28, rowGap: 2,
-              }}>
-                <Prop icon="status" label={tPanel('status')}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, flexWrap: 'wrap', position: 'relative' }}>
-                    {/* The pill is the picker. The arrow button beside it still
-                        does the common thing in one click — this is for the
-                        other case, where the work went back or skipped ahead. */}
-                    <button
-                      type="button"
-                      ref={stageBtnRef}
-                      onClick={() => setStageOpen(v => !v)}
-                      disabled={isPending || advancing}
-                      aria-haspopup="listbox"
-                      aria-expanded={stageOpen}
-                      aria-label={`Stage: ${nameOf(task.status as StageId)}. Change it`}
-                      title={tPanel('changeStage')}
-                      className="fx-hov"
-                      style={{
-                        display: 'inline-flex', alignItems: 'center', gap: 6, border: 'none',
-                        background: stageMeta.color, color: '#fff', borderRadius: 5,
-                        padding: '4px 8px 4px 10px', fontSize: 12.5, fontWeight: 800,
-                        letterSpacing: '.04em', textTransform: 'uppercase', whiteSpace: 'nowrap',
-                        cursor: 'pointer', fontFamily: 'inherit', opacity: isPending || advancing ? 0.6 : 1,
-                      }}
-                    >
-                      {nameOf(task.status as StageId)}
-                      <Icon name="chevron" size={13} color="#fff" width={2.6} />
-                    </button>
+                {on('priorities') && (() => {
+                  const level = asPriority(task.priority) ?? 'None'
+                  const tip = tTp('priorityIs', { level: tPri(level) })
+                  return (
+                    <div ref={tpPop === 'priority' ? tpPopRef : undefined} style={{ position: 'relative', flex: 'none' }}>
+                      {canEdit ? (
+                        <button type="button" className="fx-tp-ic is-flag" data-tp-flag="" data-priority={level}
+                          aria-haspopup="listbox" aria-expanded={tpPop === 'priority'} aria-label={tip} title={tip}
+                          onClick={() => setTpPop(v => (v === 'priority' ? null : 'priority'))}>
+                          <Icon name="flag" size={17} color={priorityColor(task.priority)} />
+                        </button>
+                      ) : (
+                        <span className="fx-tp-ic is-flag is-static" data-tp-flag="" data-priority={level} role="img" aria-label={tip} title={tip}>
+                          <Icon name="flag" size={17} color={priorityColor(task.priority)} />
+                        </span>
+                      )}
+                      {tpPop === 'priority' && (
+                        <div className="fx-tp-pop" role="listbox" aria-label={tPanel('priority')} style={{ minWidth: 180 }}>
+                          {PRIORITIES.map(pr => (
+                            <button key={pr} type="button" role="option" aria-selected={pr === level} className="fx-tp-opt" data-tp-priority-option={pr}
+                              onClick={() => { setTpPop(null); if (pr !== level) saveField(tPanel('priority'), { priority: pr as Priority }) }}>
+                              <Icon name="flag" size={15} color={priorityColor(pr)} />{tPri(pr)}
+                              {pr === level && <span className="fx-tp-check" aria-hidden="true">✓</span>}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })()}
+              </div>
 
+              {/* ── Spec 031: the quiet line — the due date, then the stage ── */}
+              <div className="fx-tp-quiet" data-tp-quiet="">
+                <span className="fx-tp-due" data-tp-due="">
+                  <Icon name="calendar" size={15} color={CU.faint} />
+                  <span className="fx-tp-due-v" data-due-date={task.due_date ?? ''} data-due-manual={task.due_manual ? 'true' : 'false'}
+                        title={task.due_date ? (task.due_manual ? tDates('manualHint') : task.publish_date ? tDates('autoHint', { days: dueDaysBefore }) : undefined) : undefined}>
+                    <InlineValue
+                      canEdit={canEdit} type="date" value={task.due_date ?? ''}
+                      display={task.due_date ? <span style={{ color: CU.label, fontWeight: 500 }}>{tTp('due', { date: formatDay(task.due_date, locale) })}{task.due_manual && <ManualMark label={tDates('manual')} />}</span> : ''}
+                      emptyLabel={tTp('noDue')}
+                      ariaLabel={tPanel('dueDate')}
+                      onCommit={v => saveField(tPanel('dueDate'), { due_date: v || null })}
+                    />
+                  </span>
+                  {daysLeft !== null && task.status !== 'publish' && (overdue || daysLeft === 0) && (
+                    <span data-due-count="" className={overdue ? 'is-late' : 'is-soon'}>
+                      {overdue ? tTp('lateDays', { n: Math.abs(daysLeft) }) : tTp('dueToday')}
+                    </span>
+                  )}
+                  {canEdit && task.due_manual && (
+                    <button type="button" data-due-reset="" onClick={() => void applyPatch({ due_reset: true })}
+                            style={{ border: 'none', background: 'none', padding: '0 2px', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, color: CU.label, textDecoration: 'underline', cursor: 'pointer' }}>
+                      {tDates('reset')}
+                    </button>
+                  )}
+                </span>
+
+                <span className="fx-tp-stage-wrap" data-tp-stage-wrap="">
+                  <button
+                    type="button"
+                    ref={stageBtnRef}
+                    className="fx-tp-stage"
+                    data-tp-stage={task.status}
+                    onClick={() => setStageOpen(v => !v)}
+                    disabled={isPending}
+                    aria-haspopup="listbox"
+                    aria-expanded={stageOpen}
+                    aria-label={tTp('stage', { name: nameOf(task.status as StageId) })}
+                    title={tPanel('changeStage')}
+                    style={{ opacity: isPending ? 0.6 : 1 }}
+                  >
+                    <span className="fx-tp-dot" style={{ background: stageMeta.color }} aria-hidden="true" />
+                    {nameOf(task.status as StageId)}
+                    <Icon name="chevron" size={12} color={CU.faint} width={2.4} />
+                  </button>
                     {stageOpen && (
                       <div role="listbox" aria-label={tPanel('moveToStage')} ref={stageMenuRef} style={{
                         position: 'absolute', top: 'calc(100% + 6px)', insetInlineStart: 0, zIndex: 5,
@@ -2094,142 +2089,133 @@ export function TaskModal({
                         })}
                       </div>
                     )}
-
-                    {canAdvance && nextMeta && (
-                      <button
-                        type="button"
-                        onClick={handleAdvance}
-                        disabled={isPending || advancing}
-                        title={`Move to ${nameOf(nextMeta.id)}`}
-                        aria-label={advancing ? `Moving to ${nameOf(nextMeta.id)}…`
-                          : `Move to ${nameOf(nextMeta.id)}${isOverride ? ' (admin override)' : ''}`}
-                        className="fx-hov"
-                        style={{
-                          border: 'none', background: isOverride ? CU.ink : CU.blueLight,
-                          color: isOverride ? CU.green : CU.blue,
-                          borderRadius: 8, cursor: 'pointer', padding: '5px 10px',
-                          fontFamily: 'inherit', fontSize: 13, fontWeight: 600,
-                          opacity: isPending || advancing ? 0.6 : 1, whiteSpace: 'nowrap',
-                          boxShadow: isOverride ? 'none' : '0 1px 2px rgba(24,35,63,0.03)',
-                        }}
-                      >
-                        {advancing ? 'Moving…' : (
-                          <>
-                            {isOverride && <span aria-hidden="true">⚡ </span>}
-                            <span aria-hidden="true">→ </span>
-                            {nameOf(nextMeta.id)}
-                          </>
-                        )}
-                      </button>
-                    )}
-                  </span>
-                </Prop>
-
-                {/* Assignee is who is doing it; Owner sits in Fields below and
-                    is who is answerable for it. Everything personal — My Day,
-                    the attention card, the bell — follows this one. */}
-                <Prop icon="user" label={tAs('label')}>
-                  {/* Spec 023 (US5): several assignees, the first is the lead. */}
-                  <AssigneesPicker taskId={task.id} ids={task.assignee_ids?.length ? task.assignee_ids : task.assignee_id ? [task.assignee_id] : []}
-                    hours={task.assignee_hours ?? {}} estimate={Number(task.hours_estimate ?? 0)} members={members} canEdit={canEdit} />
-                </Prop>
-
-                {/* Spec 023: fields placed in the top rows (Channels), after Assignee. */}
-                <PanelTopFields task={task} canEdit={canEdit} Row={({ label, kind, children }) => <Prop icon={KIND_ICON[kind] ?? 'type'} label={label}>{children}</Prop>} />
-
-                {/* Spec 023 (US4): tags, unless the brand has them switched off. */}
-                {on('tags') && <Prop icon="tag" label={tTags('title')}>
-                  <TagPicker taskId={task.id} value={task.tag_ids ?? []} tags={cardFields?.tags ?? []} canEdit={canEdit} />
-                </Prop>}
-
-                {/* Publishing date: set by people. It moves an automatic due date. */}
-                <Prop icon="calendar" label={tDates('publish')}>
-                  <span data-publish-date={task.publish_date ?? ''} style={{ flex: '0 1 auto', minWidth: 0 }}>
-                    <InlineValue
-                      canEdit={canEdit} type="date" value={task.publish_date ?? ''}
-                      display={task.publish_date ? formatDay(task.publish_date, locale) : ''}
-                      onCommit={v => applyPatch({ publish_date: v || null })}
-                    />
-                  </span>
-                </Prop>
-
-                {/* Spec 023 (US6): optional start date; never after the due date. A custom field (25 Nov 2026). */}
-                {onHere('start') && <Prop icon="calendar" label={tDates('start')}>
-                  <span data-start-date={task.start_date ?? ''} style={{ flex: '0 1 auto', minWidth: 0 }}>
-                    <InlineValue
-                      canEdit={canEdit} type="date" value={task.start_date ?? ''}
-                      display={task.start_date ? formatDay(task.start_date, locale) : ''}
-                      onCommit={v => applyPatch({ start_date: v || null })}
-                    />
-                  </span>
-                </Prop>}
-
-                <Prop icon="calendar" label={tDates('due')}>
-                  {/* The InlineValue button fills its parent, so it gets a
-                      shrink-to-fit box of its own — otherwise it claims the
-                      whole row and knocks the overdue count onto a line by
-                      itself, which then drags the label out of alignment. */}
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flexWrap: 'wrap' }}>
-                    <span data-due-date={task.due_date ?? ''} data-due-manual={task.due_manual ? 'true' : 'false'} style={{ flex: '0 1 auto', minWidth: 0 }}
-                          title={task.due_date ? (task.due_manual ? tDates('manualHint') : task.publish_date ? tDates('autoHint', { days: dueDaysBefore }) : undefined) : undefined}>
-                      <InlineValue
-                        canEdit={canEdit} type="date" value={task.due_date ?? ''}
-                        display={task.due_date ? <>{formatDay(task.due_date, locale)}{task.due_manual && <ManualMark label={tDates('manual')} />}</> : ''}
-                        ariaLabel={tPanel('dueDate')}
-                        onCommit={v => saveField(tPanel('dueDate'), { due_date: v || null })}
-                      />
-                    </span>
-                    {daysLeft !== null && (task.status !== 'publish') && (
-                      <span data-due-count="" style={{
-                        flexShrink: 0, fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap',
-                        color: overdue ? '#D22040' : CU.faint,
-                      }}>
-                        {overdue ? tDates('overdue', { n: Math.abs(daysLeft) }) : daysLeft === 0 ? tDates('today') : tDates('left', { n: daysLeft })}
-                      </span>
-                    )}
-                    {canEdit && task.due_manual && (
-                      <button type="button" data-due-reset="" onClick={() => void applyPatch({ due_reset: true })}
-                              style={{ border: 'none', background: 'none', padding: '0 2px', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, color: CU.label, textDecoration: 'underline', cursor: 'pointer' }}>
-                        {tDates('reset')}
-                      </button>
-                    )}
-                  </span>
-                </Prop>
-
-                {/* Spec 023 (US8): repeat this task on publishing dates. */}
-                {!task.parent_task_id && <Prop icon="calendar" label={tRepeat('title')}>
-                  <RepeatEditor taskId={task.id} repeating={!!task.repeat_rule_id} canEdit={canEdit} />
-                </Prop>}
-
-                {on('priorities') && <Prop icon="flag" label={tPanel('priority')}>
-                  <InlineValue
-                    canEdit={canEdit} type="select" value={task.priority}
-                    display={
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                        <Icon name="flag" size={15} color={priorityColor(task.priority)} />
-                        <span data-priority={asPriority(task.priority) ?? 'None'}>{tPri(asPriority(task.priority) ?? 'None')}</span>
-                      </span>
-                    }
-                    options={PRIORITIES.map(p => ({ value: p, label: tPri(p) }))}
-                    ariaLabel={tPanel('priority')}
-                    onCommit={v => saveField(tPanel('priority'), { priority: v as Priority })}
-                  />
-                </Prop>}
-
-                {on('hours') && <Prop icon="clock" label={tPanel('timeEstimate')}>
-                  <InlineValue
-                    canEdit={canEdit} type="number" min={0} step={0.5}
-                    value={task.hours_estimate}
-                    display={(task.hours_estimate ?? 0) > 0 ? fmtUnit(task.hours_estimate, 'hour', loc) : ''}
-                    ariaLabel={tPanel('timeEstimate')}
-                    onCommit={v => saveField(tPanel('timeEstimate'), { hours_estimate: parseFloat(v) })}
-                  />
-                </Prop>}
-
-                <Prop icon="folder" label={tPanel('pipeline')}>
-                  <span style={{ color: CU.label }}>{tPanel('stageCount', { n: (task.nine_stage ? NINE_STAGE : EIGHT_STAGE).length })}</span>
-                </Prop>
+                </span>
               </div>
+
+              <div style={{ height: 1, background: CU.line, margin: '0 0 10px' }} />
+
+              {/* ── Spec 031: the details list — People, then only what is filled in ── */}
+              <div className={`fx-tp-list${canEdit ? ' is-editable' : ''}`} data-tp-list="">
+                {tpRows.filter(k => !k.startsWith('cf:')).map(k => (
+                  <div key={k} data-tp-row={k} style={{ display: 'contents' }}>
+                    {k === 'people' ? (
+                      <Field label={tTp('people')}>
+                        <TaskPeople taskId={task.id} ownerId={task.task_owner_id} ownerName={task.task_owner.name}
+                          assigneeIds={task.assignee_ids?.length ? task.assignee_ids : task.assignee_id ? [task.assignee_id] : []}
+                          hours={task.assignee_hours ?? {}} members={members} canEdit={canEdit}
+                          onOwner={id => saveField(tPanel('owner'), { task_owner_id: id })} />
+                      </Field>
+                    ) : k === 'publish' ? (
+                      <Field label={propLabel(k)}>
+                        <span data-publish-date={task.publish_date ?? ''} style={{ display: 'block', minWidth: 0 }}>
+                          <InlineValue canEdit={canEdit} type="date" value={task.publish_date ?? ''} emptyLabel="–" ariaLabel={tDates('publish')}
+                            display={task.publish_date ? formatDay(task.publish_date, locale) : ''}
+                            onCommit={v => applyPatch({ publish_date: v || null })} />
+                        </span>
+                      </Field>
+                    ) : k === 'start' ? (
+                      <Field label={propLabel(k)}>
+                        <span data-start-date={task.start_date ?? ''} style={{ display: 'block', minWidth: 0 }}>
+                          <InlineValue canEdit={canEdit} type="date" value={task.start_date ?? ''} emptyLabel="–" ariaLabel={tDates('start')}
+                            display={task.start_date ? formatDay(task.start_date, locale) : ''}
+                            onCommit={v => applyPatch({ start_date: v || null })} />
+                        </span>
+                      </Field>
+                    ) : k === 'repeat' ? (
+                      <Field label={propLabel(k)}>
+                        <RepeatEditor taskId={task.id} repeating={!!task.repeat_rule_id} canEdit={canEdit} />
+                      </Field>
+                    ) : k === 'tags' ? (
+                      <Field label={propLabel(k)}>
+                        <TagPicker taskId={task.id} value={task.tag_ids ?? []} tags={cardFields?.tags ?? []} canEdit={canEdit} />
+                      </Field>
+                    ) : nodeOf(k)}
+                  </div>
+                ))}
+                {/* Spec 023: the Space's top fields (Channels…) — filled, or just added. */}
+                <PanelTopFields task={task} canEdit={canEdit}
+                  only={id => topInfo.some(f => f.id === id && !f.empty) || justAdded.has(`cf:${id}`)}
+                  Row={({ id, label, children }) => (
+                    <div data-tp-row={`cf:${id}`} style={{ display: 'contents' }}>
+                      <Field label={label}>{children}</Field>
+                    </div>
+                  )} />
+                {linksSection}
+              </div>
+
+              {canEdit && tpAdd.length > 0 && (
+                <div ref={tpPop === 'add' ? tpPopRef : undefined} className="fx-tp-add-wrap">
+                  <button type="button" className="fx-tp-add" data-tp-add="" aria-haspopup="listbox" aria-expanded={tpPop === 'add'}
+                    onClick={() => { setTpQuery(''); setTpPop(v => (v === 'add' ? null : 'add')) }}>
+                    ＋ {tTp('add')}
+                  </button>
+                  {tpPop === 'add' && (() => {
+                    const q = tpQuery.trim().toLowerCase()
+                    const items = tpAdd.filter(k => !q || propLabel(k).toLowerCase().includes(q))
+                    return (
+                      <div className="fx-tp-pop" role="listbox" aria-label={tTp('add')} data-tp-add-menu="">
+                        <input type="search" autoFocus value={tpQuery} onChange={e => setTpQuery(e.target.value)} placeholder={tTp('addSearch')} aria-label={tTp('addSearch')} />
+                        {items.map(k => (
+                          <button key={k} type="button" role="option" aria-selected={false} className="fx-tp-opt" data-tp-add-item={k} onClick={() => addProp(k)}>
+                            {propLabel(k)}
+                            {needKeys.has(k) && <span className="fx-tp-tag">{tTp('neededTag')}</span>}
+                          </button>
+                        ))}
+                        {!items.length && <div className="fx-tp-none">{tTp('addEmpty')}</div>}
+                      </div>
+                    )
+                  })()}
+                </div>
+              )}
+
+              {/* Spec 031: the other Spaces this task shows in — one quiet line. */}
+              {(alsoIn.length > 0 || canEdit) && (
+                <div ref={tpPop === 'shows' ? tpPopRef : undefined} className="fx-tp-shows" data-tp-shows="">
+                  <button type="button" disabled={!canEdit} aria-haspopup="dialog" aria-expanded={tpPop === 'shows'}
+                    aria-label={canEdit ? tTp('alsoInEdit') : undefined} title={canEdit ? tTp('alsoInEdit') : undefined}
+                    onClick={() => setTpPop(v => (v === 'shows' ? null : 'shows'))}>
+                    <span>{tTp('alsoIn')}</span>
+                    {alsoIn.length ? alsoIn.map(sp => <i key={sp.id} style={{ ['--tp-dot' as string]: sp.color }}>{sp.name}</i>) : <span>–</span>}
+                  </button>
+                  {tpPop === 'shows' && (
+                    <div className="fx-tp-pop" role="dialog" aria-label={tSpaces('showsIn')} style={{ minWidth: 280 }}>
+                      <ShowsIn taskId={task.id} spaces={spaces} rows={taskSpaces} canEdit={canEdit} />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Spec 031 (US3): required fields still empty before the next stage. Optional ones never show here. */}
+              {need.next && need.fields.length > 0 && (() => {
+                const names = need.fields.map(f => f.name)
+                const list = names.length === 1 ? names[0] : tTp('needAnd', { a: names.slice(0, -1).join(', '), b: names[names.length - 1] })
+                const first = need.fields[0]
+                return (
+                  <div className="fx-tp-need" data-tp-need={need.next} role="status">
+                    <span aria-hidden="true">⚠</span>
+                    <span>{tTp('need', { stage: nameOf(need.next), fields: list })}</span>
+                    {canEdit && (
+                      <button type="button" data-tp-need-add={first.nameEn}
+                        onClick={() => (first.place === 'top' ? addProp(`cf:${first.id}`) : openSectionField(task.id, first.nameEn))}>
+                        {tTp('needAdd')}
+                      </button>
+                    )}
+                  </div>
+                )
+              })()}
+
+              {/* Spec 031 (US4): the read-only facts, one grey line. */}
+              <p className="fx-tp-facts" data-tp-facts="" data-task-system-info="">
+                {(() => {
+                  const by = members.find(m => m.id === task.created_by)?.name
+                  return <>
+                    {task.stage_date && <span data-info="in-stage">{tTp('factsSince', { stage: nameOf(task.status as StageId), date: formatDay(task.stage_date, locale) })}</span>}
+                    <span data-info="pipeline">{tTp('factsPipeline', { n: pipeline.length })}</span>
+                    <span data-info="created">{by ? tInfo('createdBy', { name: by, date: formatDay(task.created_at, locale) }) : tInfo('created', { date: formatDay(task.created_at, locale) })}</span>
+                    <span data-info="updated">{tInfo('updated', { date: formatDay(task.updated_at, locale) })}</span>
+                  </>
+                })()}
+              </p>
 
               {!isPhone && error && (
                 <p role="alert" style={{ color: '#D22040', fontSize: 14, margin: '12px 0 0' }}>{error}</p>
@@ -2352,48 +2338,6 @@ export function TaskModal({
               <PanelFieldSections task={task} canEdit={canEdit} place="below" />
               </div>
 
-              {/* ── Fields ───────────────────────────────────────────────── */}
-              <div data-panel-section="fields" style={{ order: orderOf('fields'), marginTop: 26, background: '#F7F9FE', borderRadius: 22, padding: '14px 14px 10px' }}>
-                <h2 style={{ margin: '0 0 10px', font: 'inherit' }}>
-                  <button type="button" onClick={() => setFieldsOpen(v => !v)}
-                          aria-expanded={fieldsOpen}
-                          className="fx-hov-tint"
-                          style={{
-                            display: 'inline-flex', alignItems: 'center', gap: 8, border: 'none',
-                            background: 'transparent', cursor: 'pointer', padding: '2px 6px', margin: '-2px -6px',
-                            borderRadius: 8, fontFamily: 'inherit', fontSize: 16.5, fontWeight: 600, color: CU.text,
-                          }}>
-                    <Icon name="chevron" size={14} color={CU.label}
-                          style={{ transform: fieldsOpen ? 'none' : 'rotate(-90deg)', transition: 'transform .15s' }} />
-                    Fields
-                    <BrandMotif />
-                  </button>
-                </h2>
-
-                {fieldsOpen && (
-                  <div>
-                    {fields.filter(f => f.filled).map(f => f.node)}
-                    {linksSection}
-                    {showEmpty && fields.filter(f => !f.filled).map(f => f.node)}
-                    {emptyCount > 0 && (
-                      <button type="button" onClick={() => setShowEmpty(v => !v)}
-                              aria-expanded={showEmpty}
-                              className="fx-hov-tint"
-                              style={{
-                                display: 'inline-flex', alignItems: 'center', gap: 8, border: 'none',
-                                background: 'transparent', cursor: 'pointer', padding: '9px 4px 4px',
-                                borderRadius: 8, fontFamily: 'inherit', fontSize: 14.5, color: CU.label,
-                              }}>
-                        <Icon name={showEmpty ? 'chevronUp' : 'chevron'} size={14} color={CU.faint} />
-                        {showEmpty
-                          ? `Hide ${emptyCount} empty field${emptyCount === 1 ? '' : 's'}`
-                          : `Show ${emptyCount} empty field${emptyCount === 1 ? '' : 's'}`}
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-
               {/* QA 26 Nov 2026 (F26): no subtasks or clips under a task — theme › pillar › task. */}
 
 
@@ -2426,20 +2370,6 @@ export function TaskModal({
                 </div>
               )}
 
-              {/* Fields (25 Nov 2026, §1): system info — read only, not fields. */}
-              <p data-task-system-info="" style={{ margin: '26px 0 0', display: 'flex', flexWrap: 'wrap', gap: '4px 16px', fontSize: 12, color: '#6B7080' }}>
-                {(() => {
-                  const names = taskSpaces.filter(r => r.task_id === task.id).map(r => spaces.find(s => s.id === r.space_id)?.name).filter(Boolean)
-                  const days = task.stage_date ? Math.max(0, Math.round((Date.parse(cairoToday()) - Date.parse(task.stage_date.slice(0, 10))) / 86_400_000)) : null
-                  const by = members.find(m => m.id === task.created_by)?.name
-                  return <>
-                    {names.length > 0 && <span data-info="space">{tInfo('space', { names: names.join(', ') })}</span>}
-                    {days !== null && <span data-info="in-stage">{tInfo('inStage', { n: days })}</span>}
-                    <span data-info="created">{by ? tInfo('createdBy', { name: by, date: formatDay(task.created_at, locale) }) : tInfo('created', { date: formatDay(task.created_at, locale) })}</span>
-                    <span data-info="updated">{tInfo('updated', { date: formatDay(task.updated_at, locale) })}</span>
-                  </>
-                })()}
-              </p>
             </div>
           </div>
 

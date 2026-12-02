@@ -19,7 +19,7 @@ import { PIPE } from '@/lib/pipeline-tokens'
 import { PRIORITIES } from '@/lib/priorities'
 import { BUILT_INS } from '@/lib/sheet-columns'
 import { originalName, stagesForSpace } from '@/lib/space-stages'
-import { PANEL_SECTIONS, fieldRule, ownsStage, rangeOf, validateFlow, type PanelSection, type SpaceSettings } from '@/lib/space-settings'
+import { fieldRule, ownsStage, rangeOf, validateFlow, type PanelSection, type SpaceSettings } from '@/lib/space-settings'
 import { setSpaceMembers, updateSpace, updateSpaceSettings } from '@/actions/spaces'
 import { Modal } from '@/components/sheets/Dialogs'
 import { SpaceStagesPanel } from './SpaceStages'
@@ -356,13 +356,15 @@ export function SpaceSettingsPanel({ space, data, onClose }: { space: TeamSpace;
             <fieldset style={{ border: 'none', padding: 0, margin: 0, display: 'grid', gap: 6 }}>
               <legend style={{ ...label, padding: 0 }}>{t('sectionOrder')}</legend>
               <ol style={{ margin: 0, paddingInlineStart: 0, listStyle: 'none', display: 'grid', gap: 3, maxWidth: 360 }}>
-                {s.section_order.map((sec, i) => {
-                  const move = (by: number) => { const next = [...s.section_order]; const j = i + by; if (j < 0 || j >= next.length) return; [next[i], next[j]] = [next[j], next[i]]; set('section_order', next as PanelSection[]) }
+                {/* Spec 031 (R10): the fields list is part of the task panel's header now, so it isn't moved here;
+                    it stays in the saved order (appended) so older settings still read. */}
+                {s.section_order.filter(x => x !== 'fields').map((sec, i, shown) => {
+                  const move = (by: number) => { const next = [...shown]; const j = i + by; if (j < 0 || j >= next.length) return; [next[i], next[j]] = [next[j], next[i]]; set('section_order', [...next, 'fields'] as PanelSection[]) }
                   return (
                     <li key={sec} data-section={sec} style={{ display: 'flex', alignItems: 'center', gap: 6, border: `1px solid ${PIPE.border}`, borderRadius: 8, padding: '4px 8px', fontSize: 13 }}>
                       <span style={{ flex: 1 }}>{t(`section.${sec}`)}</span>
                       <button type="button" aria-label={t('moveUp', { name: t(`section.${sec}`) })} disabled={i === 0} data-section-up onClick={() => move(-1)} style={{ border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'inherit' }}>↑</button>
-                      <button type="button" aria-label={t('moveDown', { name: t(`section.${sec}`) })} disabled={i === PANEL_SECTIONS.length - 1} data-section-down onClick={() => move(1)} style={{ border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'inherit' }}>↓</button>
+                      <button type="button" aria-label={t('moveDown', { name: t(`section.${sec}`) })} disabled={i === shown.length - 1} data-section-down onClick={() => move(1)} style={{ border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'inherit' }}>↓</button>
                     </li>
                   )
                 })}

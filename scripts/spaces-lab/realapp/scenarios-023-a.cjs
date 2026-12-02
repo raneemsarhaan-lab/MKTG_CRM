@@ -197,16 +197,22 @@ module.exports = (EMAIL, psql, ok) => {
         try {
           await go(`/spaces/content?view=board&task=${id}`)
           await page.waitForSelector('[data-field-section="Caption"]')
-          // Channels is a top row, before the Publishing date; Caption above the Description, TOV below.
+          // Spec 031: an empty Channels waits behind "＋ Add a field"; picked, it is a list row under the
+          // title, above Caption (above the Description) and TOV (below it).
+          await page.click('[data-tp-add]')
+          await page.click(`[data-tp-add-item="cf:${f('Channels')}"]`)
+          await page.waitForSelector('[data-panel-field="Channels"]')
           const order = await page.evaluate(() => {
-            const at = sel => { const el = document.querySelector(sel); const box = el && (el.closest('.fx-prop') ?? el); return box ? box.getBoundingClientRect().top : -1 }
-            return { channels: at('[data-panel-field="Channels"]'), publish: at('[data-publish-date]'), caption: at('[data-field-section="Caption"]'), tov: at('[data-field-section="TOV"]') }
+            const at = sel => { const el = document.querySelector(sel); const box = el && (el.closest('.fx-tp-row') ?? el); return box ? box.getBoundingClientRect().top : -1 }
+            return { channels: at('[data-panel-field="Channels"]'), caption: at('[data-field-section="Caption"]'), tov: at('[data-field-section="TOV"]') }
           })
-          ok(order.channels > 0 && order.channels <= order.publish && order.caption < order.tov, `layout: ${JSON.stringify(order)}`)
+          ok(order.channels > 0 && order.channels < order.caption && order.caption < order.tov, `layout: ${JSON.stringify(order)}`)
           ok(await page.isVisible('[data-field-section="Caption"] [data-field-missing="Caption"]'), 'Caption not added, in red')
           ok((await page.getAttribute('[data-field-section="TOV"] [data-field-required-badge]', 'title')) === 'Required before C-Review', 'badge says the stage on hover')
           // Channels: + Add only, then pick Instagram.
-          await page.click('[data-panel-field="Channels"] [data-chip-add]')
+          // The row opens its editor when picked (spec 031); click + Add only if the options aren't open yet.
+          await page.waitForTimeout(500)
+          if (!(await page.isVisible('[data-chip-option="Instagram"]'))) await page.click('[data-panel-field="Channels"] [data-chip-add]')
           await page.click('[data-chip-option="Instagram"]')
           await page.waitForTimeout(1500)
           ok(psql(`select value::text from task_field_values where task_id='${id}' and field_id='${f('Channels')}'`) === '["instagram"]', 'channel saved')
@@ -217,7 +223,8 @@ module.exports = (EMAIL, psql, ok) => {
           await page.waitForTimeout(1500)
           ok(psql(`select value #>> '{}' from task_field_values where task_id='${id}' and field_id='${f('Caption')}'`) === 'Hello Ramadan', 'caption saved')
           // Moving on is refused for TOV, and the TOV section is outlined.
-          await page.locator('button', { hasText: '→ C-Review' }).first().click()
+          // Spec 031: no next-step button; the stage dropdown moves a task on.
+          await page.click('[data-tp-stage]'); await page.locator('[role="listbox"][aria-label="Move to a stage"] [role="option"]', { hasText: 'C-Review' }).first().click()
           await page.waitForTimeout(2000)
           ok(psql(`select status from tasks where id='${id}'`) === 'c-prog', 'refused without TOV')
           ok((await page.textContent('body')).includes('TOV is required before C-Review'), 'the message names TOV')

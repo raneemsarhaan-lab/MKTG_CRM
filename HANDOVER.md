@@ -1116,6 +1116,22 @@ The owner asked for the same Google Sheets look on every sheet (2 Dec 2026). Des
 
 Tests: `scripts/spreadsheet-lab/realapp/all-sheets-look.cjs` (32 checks: look, 25 px rows, first column at the gutter and at 125 % zoom, no sideways scroll; My tasks icons, rows and fold; blank tab heights and the Content look; brand header at 1440, 1180 and 390 px).
 
+
+### 7.zh A task's fields, simple and in one place (spec 031)
+
+The owner asked to unify the task panel's two property areas and simplify them (2 Dec 2026). Design `design/031-unified-task-fields-v6.html` (approved after six previews). Spec, plan and tasks: `specs/031-unified-task-fields/`.
+
+| Rule | Where it lives |
+|---|---|
+| Which property shows where, and when: `title` (brand icon before the title, priority flag after it), `quiet` (due date, then the stage), `list` (People first, then only filled properties), `subtle` ("Also in …"), `fact` (one grey line), `hidden` (Time estimate, Platform). "＋ Add a field" offers the empty, enabled, editable ones; a picked row shows while empty until the panel closes | `src/components/kanban/taskProps.ts` (pure; `listRows`, `addable`, `neededFor`); `TaskModal.tsx` (`tpRows`, `tpAdd`, `justAdded`, `openKey`) |
+| The next-step button is gone; the stage dropdown (current stage only) moves a task on, with the same rules and required-field refusal | `TaskModal.tsx` (`[data-tp-stage]`, `handleSetStage`) |
+| Owner and assignees are one group (owner ★, lead 1) with one card to change them; per-person hours are no longer shown in the panel (Time estimate is on the sheets), and are kept as they were | `TaskPeople.tsx` (uses `setAssignees`) |
+| The amber note lists required Space/type fields still empty up to the next stage (Caption, TOV in the lab); optional fields such as Cover image never show. Add opens the field (a section field via the `REQUIRED_EVENT` path) | `taskProps.ts` `neededFor`; `PanelFields.tsx` (`usePanelFieldInfo`, `openSectionField`) |
+| The details list is part of the header, always under the title: `fields` stays in saved section orders (no migration) but is no longer drawn, and Space settings › Section order no longer lists it | `TaskModal.tsx`; `SpaceSettings.tsx` |
+| The old two-column grid, the Fields card ("Show N empty") and the system-info line at the foot are removed; the `Field` helper now draws a list row (label + value) | `TaskModal.tsx`; `.fx-tp-*` in `globals.css` |
+
+Tests: `scripts/sheet-lab/pure.mjs` (`task-props`, `task-needed-next`); `scripts/spreadsheet-lab/realapp/task-panel-fields.cjs` (29 checks: header order, flag, quiet line, no next-step button, people card, no "Empty", Add a field round trip, needed-next note, facts, viewer, Section order, phone). Spaces-lab scenarios that used the old panel now use `[data-tp-stage]`, `[data-tp-flag]`, `[data-tp-add]` and the People card.
+
 ---
 
 ## 8. The Islam Check toggle (9-stage vs 8-stage)

@@ -81,7 +81,8 @@ module.exports = (EMAIL, psql, ok) => {
           await go(`/spaces/content?view=board&task=${post}`)
           await page.waitForSelector('[data-field-section="Caption"]')
           ok(await page.isVisible('[data-field-missing="Caption"]'), 'Content: Caption not added, in red')
-          await page.locator('button', { hasText: '→ C-Review' }).first().click()
+          // Spec 031: no next-step button; the stage dropdown moves a task on.
+          await page.click('[data-tp-stage]'); await page.locator('[role="listbox"][aria-label="Move to a stage"] [role="option"]', { hasText: 'C-Review' }).first().click()
           await page.waitForTimeout(2000)
           ok(psql(`select status from tasks where id='${post}'`) === 'c-prog', 'Content: refused without Caption')
           await go(`/spaces/video?view=board&task=${reel}`)
