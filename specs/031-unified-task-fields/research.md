@@ -1,88 +1,114 @@
 # Research: A task's fields, simple and in one place
 
-## R1. Where each of today's rows goes
+These decisions support the approved design `design/031-unified-task-fields-v6.html`.
 
-**Decision**:
+## R1. Where each of today's rows goes
 
 | Today | New place |
 |---|---|
-| Status (stage) | Action line: plain dropdown, current stage only (no next-step button) |
-| Owner and assignees | First row of the details list, above Type: one people group; owner first with a ★ badge, divider, assignees with the lead's "1" badge, "+"; one card to change both |
-| Due date (auto / manual, overdue) | Action line: date chip, red with "N days late" when overdue |
-| Priority | Action line: flag chip |
-| Brand | Icon before the title (click to change) |
-| Priority | Flag icon only after the title |
-| Type, Theme, Pillar, Plan step / linked task, Cover image | Details list, only when filled |
-| Shows in (spaces) | A quiet grey line under the list |
-| Publishing date, Start date, Repeat, Tags | Details list, only when filled |
-| Time estimate | Not shown in the panel (owner's call); still on the sheets |
-| The Space's own fields (`PanelTopFields`) | Details list, only when filled, in the Space's order, after the built-ins |
-| In this stage since, Pipeline (N stages), Created by / at | Grey facts line |
-| Caption, TOV and other fields above or below the description (`PanelFieldSections`) | Unchanged |
+| Brand (Fields card) | Icon before the title (`BrandMark`); click to change |
+| Priority (grid) | Flag icon only, after the title; colour from `priorityColor` |
+| Due date (grid, with auto/manual and "Reset to auto") | Quiet line under the title: grey text; "· N days late" in red only when late |
+| Status (grid pill and menu) | Quiet line, after the date: a plain dropdown showing only the current stage |
+| Next-step arrow button (grid) | Removed. Moving on is done from the stage dropdown. |
+| Assignees (grid) and Owner (Fields card) | One People group, the first row of the list (R5) |
+| Type, Theme, Pillar, Plan step / linked task (`linksSection`), Cover image | List rows, only when filled |
+| Publishing date, Start date, Repeat, Tags | List rows, only when filled |
+| The Space's top fields (`PanelTopFields`, e.g. Channels) | List rows, only when filled, in the Space's order, after the built-ins |
+| Shows in (Fields card) | A quiet line under the list: "Also in ● Design ● Digital Media" |
+| In this stage since; Pipeline; Created | One grey facts line |
+| Time estimate (grid) | Not in the panel. It stays on the sheets. |
+| Caption, TOV and other sections above or below the description (`PanelFieldSections`) | Unchanged |
 
-**Rationale**: the four chips are the things the team changes daily (the owner's screenshot shows them at the top today). Everything else is set once and read occasionally, so it only needs space when it has a value.
+**Rationale**: the owner chose this layout over six previews.
 
 **Alternatives considered**:
-- v1, one grouped list with "Show N empty". The owner found it still long and hard to use.
-- Tabs ("Details / Dates / More"). These hide values behind clicks.
+- v1, a grouped list with "Show N empty". It was too long.
+- v2–v5. Each was changed at the owner's request.
 
-## R2. How "filled" is decided
+## R2. What counts as "filled"
 
-**Decision**: one pure function per property in `taskProps.ts`, using the rules `allFields` already uses for its `filled` flags:
-- a non-empty string, a non-empty array, a non-null date or number;
-- for Brand, the task has a `brand_id`;
-- for Shows in, more than the home Space;
-- for Space fields, the value is not empty by the field type's own rule (the existing `isEmptyValue` in the fields library, or the logic `PanelTopFields` already applies).
+**Decision**: use one pure `filled(task)` per property in `taskProps.ts`.
+- **Source**: the expressions `allFields` already uses (for example Brand: `task.brand?.name`).
+- **General rule**: a non-empty string, a non-empty array, or a non-null date or number.
+- **Space fields**: the empty rule `PanelTopFields` already applies.
 
-**Rationale**: one source of truth. It also feeds the "Add a field" menu, which is the complement of the filled set.
+**Rationale**: one source of truth for the list, the Add menu and the needed-next note.
 
-## R3. "＋ Add a field" opens the right control
-
-**Decision**:
-- the panel keeps `justAdded: Set<propKey>` in page state;
-- picking a property from the menu adds its key, so the row renders even though it is empty, and opens that row's existing editor (the same element a click on the value opens today, through a ref or `data-tp-open` on the row);
-- when the panel closes, `justAdded` is cleared;
-- if a just-added row is left empty it stays until close, so it doesn't vanish while someone is about to use it;
-- a filled row cleared to empty leaves the list on the next render, unless it is in `justAdded`.
-
-**Rationale**: no new editors and no flicker.
-
-**Alternative**: an inline "type the value in the menu" control. That would duplicate every editor.
-
-## R4. The "needed next" note and today's required prompt
+## R3. "＋ Add a field"
 
 **Decision**:
-- the note lists the empty fields whose `required_from` stage is the task's next stage, the same set the stage move checks;
-- "Add" behaves like picking the field in "＋ Add a field";
-- when a move is refused, the existing `REQUIRED_EVENT` handler adds the missing keys to `justAdded` and opens the first one, instead of scrolling to the old Fields card.
+- Page state `justAdded: Set<key>`.
+- Picking an item adds its key, so the row renders while empty, and opens that row's existing editor through a `data-tp-open` attribute the row's editor listens for. This is the same element a click on the value opens.
+- A row someone just added stays until the panel closes, even if left empty.
+- A filled row cleared to empty leaves the list on the next render.
+- The menu filters as you type. Items needed for the next stage come first and are tagged "needed next".
 
-**Rationale**: it is the same rule, shown before the refusal rather than after it.
+**Alternative considered**: typing the value inside the menu. That would duplicate every editor.
 
-## R5. Facts line
-
-**Decision**: render `In <stage> since <date> · <N>-stage pipeline · Created <date> by <name>` as plain muted text. Pipeline stays a link only if it is a link today, and its text drops any control styling.
-
-**Rationale**: these facts were drawn as rows with values that looked editable.
-
-## R6. Permissions and switch-offs
-
-**Decision**: each registry entry carries `editable(task, me)` and `enabled(brandSettings)`, using the same expressions today's JSX uses around each `Prop`.
-- A disabled property never shows: no chip, no row, no menu item.
-- A read-only property shows when filled, with no hover affordance.
-- "＋ Add a field" is hidden when nothing is addable.
-
-## R7. Phone and narrow panel
+## R4. Needed-next note, and a refused move
 
 **Decision**:
-- the action line wraps; chips keep at least a 32 px height for touch;
-- the list keeps label and value on one row down to 360 px (label 38 %);
-- the Add menu opens as a bottom sheet on phones, reusing the existing popover's mobile mode if present, otherwise a full-width popover.
+- Add an export to `PanelFields.tsx`, `neededFor(entries, task, nextStage)`. It returns the required fields that are still empty and whose `required_from` (the Space rule wins, as in `usePanelFields`) is at or before `nextStageId(task.status, task.nine_stage)` in the task's pipeline.
+- The note shows only when that list is not empty.
+- Optional fields, such as Cover image, are never included. Built-in properties are never required, because only Space and type fields carry `required_from`.
+- In the lab data, Caption and TOV are required from Content Review (`c-final`) for Post, Reel, Story and Video.
+- **The Add button**: when the missing field lives in a section above or below the description, it scrolls to that section and focuses it. That is the path `REQUIRED_EVENT` already takes. Otherwise it behaves like Add a field.
+- **A refused move**: it still dispatches `REQUIRED_EVENT`. The sections outline as today, and the note lists the same fields.
 
-## R8. Where the list sits
+**Rationale**: the move uses the same rule, but the note shows it before the move is refused.
+
+## R5. The People group and card
+
+**Decision**: a new `TaskPeople.tsx`.
+- **The group**:
+  - the owner avatar with a ★ badge;
+  - a divider;
+  - the assignee avatars in `assignee_ids` order, the first with a "1" badge;
+  - "+".
+- **The card**, opened from the group:
+  - **Owner**: the owner's row and "Change", which opens a member list and saves `task_owner_id` through the same `saveField` call as today's Owner `InlineValue`.
+  - **Assignees**: rows marked "Lead", "Make lead" and ✕, plus "＋ Add someone". These reuse `AssigneesPicker`'s save path (lead = first id) and keep `assignee_hours`.
+- **Both roles**: a person who is both owner and assignee shows once in each part.
+- **Tooltips**: each avatar's tooltip is "Owner: Name", "Lead assignee: Name" or "Assignee: Name".
+
+**Alternative considered**: two separate controls. The owner asked for one group.
+
+## R6. Brand icon
 
 **Decision**:
-- the details list, note and facts line render at the panel section key `fields`, so a Space's custom order (`PANEL_SECTIONS`) still places them;
-- the action line always sits under the title;
-- the default order puts `fields` right under the action line, above the description, as in the design.
+- `BrandMark` at 26 px, as a button before the title.
+- Clicking it opens a popover with a search box and the brand list (`brands`), saving `brand_id` through the same `saveField(tPanel('brand'), …)` call.
+- The tooltip is the brand name.
+- With no brand, it shows a dashed placeholder (only when the task can be edited).
+- Read-only users see the icon and its tooltip only.
 
-**Rationale**: it keeps the saved Space settings valid. No migration is needed.
+## R7. Priority flag
+
+**Decision**:
+- The `flag` icon coloured by `priorityColor(task.priority)`, with no text.
+- Clicking it opens today's priority options (the `InlineValue` select, `display` set to the icon).
+- The tooltip and `aria-label` say "Priority: <level>".
+- It is hidden when `on('priorities')` is false.
+
+## R8. Facts line
+
+**Decision**:
+- Plain muted text: `In <stage> since <date> · <N>-stage pipeline · Created <date> by <name>`.
+- The pipeline part keeps its current behaviour, if it has one, but loses any control styling.
+
+## R9. Phone and narrow panel
+
+**Decision**:
+- The title wraps, and the brand icon and flag stay beside it.
+- The quiet line wraps.
+- The list's label column is 38 % (at least 96 px) down to 360 px.
+- The Add menu and the people card open full-width, under the control, on narrow screens.
+
+## R10. Section order
+
+**Decision**:
+- The details list, Shows in line, note and facts line render in the `fields` panel section, so a Space's saved `PANEL_SECTIONS` order still places them.
+- The title row and the quiet line are always at the top.
+- The default order puts `fields` directly under the quiet line.
+- No migration is needed.

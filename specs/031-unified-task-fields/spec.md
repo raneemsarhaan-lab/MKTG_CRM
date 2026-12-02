@@ -2,9 +2,9 @@
 
 **Feature Branch**: `claude/nice-noether-x4rgei` (spec folder `031-unified-task-fields`)
 **Created**: 2026-12-02 · **Revised**: 2026-12-02 (sixth preview)
-**Status**: Draft
+**Status**: Ready for tasks
 **Input**: Owner, 2 Dec 2026: "we need to unify the labels and fields section on the tasks", then "it still not easy to use. Simplify the UI/UX and show me a preview.", then six changes to the second preview (stage as a plain dropdown, due date and priority under the title, owner as an avatar right of the title, a subtle "Shows in", Time estimate hidden, assignees as avatars only), then "combine the assignee and owner together with icons showing who is who", then "make them next to titles", then "below title date in subtle way → stage; add next to title the priority", then priority as a flag icon only, then "move group of people above the type; move brand before the title", "remove arrow between stage and date", and "cover image isn't mandatory".
-**Design**: `design/031-unified-task-fields-v6.html` (awaiting approval). It replaces v1–v5, each changed at the owner's request.
+**Design**: `design/031-unified-task-fields-v6.html`, ✅ approved by the owner (2 Dec 2026). It replaces v1–v5, each changed at the owner's request.
 
 ## Context
 
@@ -69,25 +69,25 @@ Read-only facts ("In F-Check since Wed 2 Dec · 10-stage pipeline · Created 18 
 - **FR-001**: The brand MUST be an icon before the title and the priority a flag icon only (colour by level) after it. Under the title, the due date MUST be quiet grey text (red only when late), followed by the stage as a plain dropdown showing only the current stage. No labels. The owner and assignees MUST be one group of avatars in the first row of the details list, above Type, with a badge for the owner (★) and the lead assignee (1); clicking it MUST open one card to change the owner and the assignees. Each MUST have a tooltip and an accessible name.
 - **FR-002**: Every other property MUST appear in one list under that line, only when it has a value, with one label per row, and no group headings, icons or "Empty" rows. "Shows in" MUST be a subtle grey line, not a row. Time estimate MUST NOT show in the panel.
 - **FR-003**: A "＋ Add a field" button MUST list the empty properties the person may edit; picking one MUST add its row and open its control. Clearing a value MUST remove the row.
-- **FR-004**: When the next stage requires empty fields, an amber note MUST name them, with an Add button.
+- **FR-004**: When fields that a task type or Space marks as required for the next stage are empty, an amber note MUST name them, with an Add button. Optional fields (such as Cover image) MUST never trigger it.
 - **FR-005**: Read-only facts (in this stage since, pipeline, created) MUST be one grey line, not rows.
 - **FR-006**: The separate "Fields" card MUST be removed; Caption/TOV sections MUST stay where the Space puts them.
 - **FR-007**: Editing, permissions, stage rules, required fields, brand switch-offs and Space field order MUST behave exactly as today.
 - **FR-008**: Every label, tooltip, menu item and note MUST exist in English and Arabic.
 
 ### Key Entities
-- **Task property**: label, kind of control, whether it has a value, whether the person may edit it, whether a brand may switch it off, whether it is required from a stage, and whether it is a chip (the four on the line), a list row or a fact.
+- **Task property**: label, kind of control, whether it has a value, whether the person may edit it, whether a brand may switch it off, whether it is required from a stage, and and where it renders: the title row (brand, priority), the quiet line (due date, stage), the list (people first, then filled fields), the subtle line (Shows in), the facts line, or hidden (Time estimate).
 
 ## Success Criteria
-- **SC-001**: For a typical task, the panel shows at most 6 property rows plus one line of chips, against about 19 rows today.
+- **SC-001**: For a typical task, the panel shows at most 6 property rows plus the title row and one quiet line, against about 19 rows today.
 - **SC-002**: Opening the brand, priority, due date, stage or people control takes one click.
 - **SC-003**: Adding a value to an empty field takes two clicks: "＋ Add a field", then the field.
 - **SC-004**: 0 rows show the word "Empty".
 - **SC-005**: Every edit path of today has a matching control in the new layout (checked one by one).
 
 ## Assumptions
-- The four controls on the line are the four things the team changes most (the owner's screenshot shows them at the top today).
+- Brand, priority, due date, stage and people are what the team checks and changes most, so they sit in the header (as the owner chose across six previews).
 - Moving to the next stage is done from the stage dropdown; there is no separate next-step button.
 - Time estimate stays editable on the sheets; the panel just doesn't show it.
 - "Hidden while empty" is acceptable for every property except those required from the next stage, which the amber note surfaces.
-- Not built until the owner approves `design/031-unified-task-fields-v3.html`.
+- Built from the approved `design/031-unified-task-fields-v6.html`.

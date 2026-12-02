@@ -1,57 +1,61 @@
 # UI Contract: task panel properties
 
-## 1. Action line, `[data-tp-line]`
+## 1. Title row, `[data-tp-title]`
 
-The action line sits directly under the title, as a wrapping flex row.
-
-| Chip | Hook | Content | Click |
+| Part | Hook | Content | Click |
 |---|---|---|---|
-| Stage | `[data-tp-chip="stage"]` | a plain dropdown: colour dot, current stage name, ▾ | today's stage menu (with the same required-from check) |
-| People (first row of the list, above Type) | `[data-tp-row="people"]` | owner avatar with ★ badge (`[data-tp-role="owner"]`), a divider, assignee avatars with the lead's "1" badge (`[data-tp-role="lead"]`, `[data-tp-role="assignee"]`), "+"; each avatar's tooltip gives name and role | a card `[data-tp-people]` with an Owner section (Change → today's owner picker) and an Assignees section (Lead, Make lead, ✕, ＋ Add someone → today's assignee picker) |
-| Due (under the title, first) | `[data-tp-chip="due"]` | quiet grey text "Due Mon 23 Nov", no border; overdue adds "· N days late" in the danger token; no arrow before the stage | today's due picker, including "Reset to auto" |
-| Brand (before the title) | `[data-tp-brand]` | the brand's logo or letter mark, 26 px; name in the tooltip | searchable brand list (today's brand picker) |
-| Priority (after the title) | `[data-tp-chip="priority"]` | flag icon only, coloured by level (danger / warning / primary / muted tokens); name in the tooltip | today's priority menu; hidden if switched off |
+| Brand | `[data-tp-brand]` (before the title) | `BrandMark` 26 px; tooltip and `aria-label` = brand name; a dashed placeholder when empty and editable | popover `[data-tp-brand-menu]`: search, brand list, ✓ on the current one |
+| Title | the existing `<h1>` / rename input | unchanged | unchanged (rename) |
+| Priority | `[data-tp-flag]` (after the title) | flag icon coloured by level, with no text; `data-priority`; tooltip "Priority: <level>" | today's priority options; hidden if priorities are switched off |
 
-- Every control has `title` and `aria-label` (`taskPanel.chip.<key>`, with the people's names for avatars), and is reachable by keyboard.
-- No control shows a text label beside it.
-- Time estimate is not rendered anywhere in the panel.
+## 2. Quiet line, `[data-tp-quiet]`
 
-## 2b. Shows in, `[data-tp-shows]`
+| Part | Hook | Content | Click |
+|---|---|---|---|
+| Due | `[data-tp-due]` (keeps `data-due-date`, `data-due-manual`) | grey "📅 Due Mon 23 Nov"; overdue adds "· N days late" in the danger token; no border; no arrow after it | today's due picker, including "Reset to auto" |
+| Stage | `[data-tp-stage]` | a plain dropdown: colour dot, current stage name, ▾ | today's stage menu (same handler and required-from check) |
 
-- One muted line under the list: "Also in" and a coloured dot plus name per extra Space. Click opens today's Spaces picker. Hidden when the task is only in its home Space and the person can't edit.
+The next-step arrow button is removed.
 
-## 2. Details list, `[data-tp-list]`
+## 3. Details list, `[data-tp-list]`
 
-- Rows are `[data-tp-row="<key>"]`, each with a label cell and a value cell. They have no icons, no group headings and no "Empty" text.
-- Clicking the value opens that property's existing editor. Read-only rows have no hover background.
-- The rows' order follows data-model `order`.
+- Rows are `[data-tp-row="<key>"]`, each with a label and a value. There are no icons, no group headings and no "Empty" rows.
+- **People row, first** (`[data-tp-row="people"]`):
+  - avatars `[data-tp-role="owner"]` (★ badge), a divider, then `[data-tp-role="lead"]` ("1" badge) and `[data-tp-role="assignee"]`, then "+";
+  - clicking opens `[data-tp-people]`, which has:
+    - an Owner section with "Change";
+    - an Assignees section with "Lead", "Make lead", ✕ and "＋ Add someone".
+- **Other rows**: clicking a value opens that property's existing editor. Read-only rows have no hover background.
+- **＋ Add a field** (`[data-tp-add]`):
+  - it is hidden when there is nothing to add;
+  - the menu `[data-tp-add-menu]` has a search box and items `[data-tp-add-item="<key>"]`, with needed ones first, tagged "needed next".
 
-## 3. Add a field, `[data-tp-add]`
+## 4. Under the list
 
-- The button reads "＋ Add a field" (`taskPanel.add`). It is hidden when `addable` is empty.
-- The menu, `[data-tp-add-menu]`, has a search box (`taskPanel.addSearch`) and items `[data-tp-add-item="<key>"]`. Items needed by the next stage come first and carry a "needed next" tag (`taskPanel.neededTag`).
-- Picking an item closes the menu, shows the row and opens its editor.
-
-## 4. Needed-next note, `[data-tp-need]`
-
-- Amber, from warning tokens: "Before <stage>: add <field>[, <field>]" (`taskPanel.need`), with one Add button per field (`[data-tp-need-add="<key>"]`).
-- It is not shown when `needed` is empty.
-
-## 5. Facts line, `[data-tp-facts]`
-
-- Muted text with no buttons: `taskPanel.facts.since`, `taskPanel.facts.pipeline` and `taskPanel.facts.created`, joined by " · ".
+- **Shows in**, `[data-tp-shows]`: muted "Also in" and a dot plus name per extra Space. Clicking opens today's Spaces picker. It is hidden when there are no extra Spaces and the person can't edit.
+- **Needed-next note**, `[data-tp-need]`:
+  - amber, from warning tokens: "Before <stage>: add <field>[ and <field>]";
+  - an Add button `[data-tp-need-add]` opens the first missing field;
+  - it shows only for required fields (R4).
+- **Facts line**, `[data-tp-facts]`: muted text with no controls.
 
 ## Removed
 
-- The two-column grid under the title.
-- The `data-panel-section="fields"` card with its header, chevron and "Show N empty".
-- The group headings and icons from the first preview.
+- The two-column `Prop` grid.
+- The next-step button.
+- The `data-panel-section="fields"` card header, chevron and "Show N empty". The section key stays and now holds the list.
+- Time estimate in the panel.
 
 ## Strings (EN and AR)
 
-- `taskPanel.chip.stage`, `chip.people`, `people.owner`, `people.assignees`, `people.lead`, `people.makeLead`, `people.add`, `people.change`, `chip.due`, `chip.priority`
-- `taskPanel.add`, `taskPanel.addSearch`, `taskPanel.neededTag`
-- `taskPanel.need`, `taskPanel.needAdd`
+- `taskPanel.brand`, `brandSearch`, `brandNone`
+- `taskPanel.priorityIs`
+- `taskPanel.due`, `lateDays`
+- `taskPanel.stage`
+- `taskPanel.people`, `people.owner`, `people.assignees`, `people.lead`, `people.makeLead`, `people.change`, `people.add`, `people.ownerTip`, `people.leadTip`, `people.assigneeTip`
+- `taskPanel.add`, `addSearch`, `neededTag`
+- `taskPanel.alsoIn`
+- `taskPanel.need`, `needAdd`
 - `taskPanel.facts.since`, `facts.pipeline`, `facts.created`
-- `taskPanel.lateDays`, `taskPanel.alsoIn`
-- `taskPanel.prop.<key>`: reuse the existing labels where they exist.
+
+Reuse the existing labels for list rows.
