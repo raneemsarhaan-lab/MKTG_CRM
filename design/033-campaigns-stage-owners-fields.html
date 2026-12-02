@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campaigns, stage owners, fields</title>
+<style>
+  :root { --ink:#18233F; --label:#68738D; --faint:#929CB0; --line:#E9EDF4; --hover:#F3F6FD; --chip:#F3F6FD; --blue:#3563E9; --page:#EEF1F6; --red:#D22040;
+    --campaign-1:#C8102E; --campaign-2:#C2410C; --campaign-3:#7C3AED; --campaign-4:#1D4ED8; --campaign-5:#0F766E; --campaign-6:#15803D; --owner:#F5B301 }
+  * { box-sizing: border-box } body { margin: 0; font: 14px/1.45 Inter, system-ui, sans-serif; color: var(--ink); background: var(--page) }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 24px 60px }
+  h1.page { font-size: 22px; margin: 0 0 4px } p.intro { color: var(--label); margin: 0 0 18px; max-width: 860px }
+  h2.sec { font-size: 16px; margin: 30px 0 4px } p.sub { color: var(--label); margin: 0 0 12px; font-size: 13.5px; max-width: 860px }
+  .num { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 12px; margin-inline-end: 8px }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start }
+  .box { background: #fff; border-radius: 14px; padding: 16px; box-shadow: 0 6px 20px rgba(24,35,63,.08) } .box > b { display: block; margin-bottom: 10px }
+  .muted { color: var(--label); font-size: 12.5px }
+  .col { background: #F6F7FB; border-radius: 12px; padding: 10px; display: grid; gap: 10px } .colh { font-size: 12px; font-weight: 800; color: var(--label); letter-spacing: .04em }
+  .card { background: #fff; border-radius: 10px; box-shadow: 0 1px 3px rgba(24,35,63,.1); overflow: hidden }
+  .card .in { padding: 10px 12px; display: grid; gap: 6px } .card .br { font-size: 12px; color: var(--label); display: flex; gap: 6px; align-items: center }
+  .mark { width: 16px; height: 16px; border-radius: 4px; background: #1B2A5A; color: #fff; display: inline-grid; place-items: center; font: 800 9px/1 Inter }
+  .card .t { font-weight: 700 } .tags { display: flex; gap: 6px; flex-wrap: wrap } .tg { font-size: 11.5px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: var(--chip) }
+  .tg.r { background: #FDE8EC; color: var(--red) } .tg.th { background: #F2F8D9; color: #3B5B0B }
+  .strip { color: #fff; font-weight: 800; font-size: 12.5px; padding: 6px 12px; display: flex; gap: 6px; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .01em }
+  .badge { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 13px; color: #fff; font-weight: 800; font-size: 12.5px; margin-top: 8px; flex: none }
+  .trow { display: flex; align-items: flex-start; gap: 8px } .trow h3 { margin: 0; font-size: 24px; line-height: 1.2 } .bm { width: 26px; height: 26px; border-radius: 7px; background: #1B2A5A; color: #fff; display: grid; place-items: center; font: 800 12px/1 Inter; margin-top: 2px; flex: none } .flag { margin-top: 6px; color: var(--blue) }
+  .quiet { color: var(--label); font-size: 13px; margin: 6px 0 0 }
+  table.sh { border-collapse: collapse; width: 100%; font-size: 12.5px } .sh td, .sh th { border: 1px solid #E2E3E3; padding: 5px 8px; text-align: start } .sh th { background: #F8F9FA; color: var(--label); font-weight: 600 }
+  .sh td.camp { font-weight: 800 }
+  .sw { display: flex; gap: 8px; margin-top: 8px } .sw span { width: 26px; height: 26px; border-radius: 50%; display: inline-block } .sw span.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink) }
+  .tog { display: inline-flex; align-items: center; gap: 10px; font-weight: 600 } .tog i { width: 34px; height: 20px; border-radius: 10px; background: var(--blue); position: relative } .tog i::after { content: ""; position: absolute; top: 2px; inset-inline-end: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff }
+  .tog.off i { background: #C6CEDD } .tog.off i::after { inset-inline-end: auto; inset-inline-start: 2px }
+  .field { display: grid; grid-template-columns: 110px 1fr; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line) } .field:last-child { border: 0 } .field label { color: var(--label) }
+  .ppl { display: inline-flex; align-items: center; height: 34px; padding: 0 6px 0 4px; border-radius: 17px; border: 1px solid var(--line); background: #fff }
+  .p { position: relative; display: inline-flex } .p + .p { margin-inline-start: 3px } .av { width: 26px; height: 26px; border-radius: 50%; color: #fff; display: grid; place-items: center; font: 700 9.5px/1 Inter; box-shadow: 0 0 0 2px #fff }
+  .bdg { position: absolute; inset-inline-end: -3px; bottom: -3px; width: 13px; height: 13px; border-radius: 50%; display: grid; place-items: center; font-size: 8px; font-weight: 800; color: #fff; box-shadow: 0 0 0 1.5px #fff }
+  .own { background: var(--owner) } .lead { background: var(--blue) } .stg { background: #7C3AED; font-size: 7px }
+  .sep { width: 1px; height: 18px; background: var(--line); margin: 0 6px } .plus { width: 24px; height: 24px; border-radius: 50%; border: 1px dashed #C6CEDD; color: var(--faint); display: grid; place-items: center; margin-inline-start: 4px }
+  .crd { border: 1px solid var(--line); border-radius: 12px; padding: 8px; margin-top: 10px; max-width: 300px } .crd .h { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); padding: 4px 6px } .crd .r { display: flex; align-items: center; gap: 8px; padding: 6px; font-size: 13.5px } .crd .r small { margin-inline-start: auto; color: var(--faint) }
+  .tag2 { font-size: 11px; font-weight: 700; color: #7C3AED; background: #F1EAFE; border-radius: 6px; padding: 1px 6px }
+  .flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px } .flow div { background: #F6F7FB; border-radius: 10px; padding: 8px; font-size: 12.5px } .flow b { display: block; margin-bottom: 4px }
+  .types { display: grid; grid-template-columns: 70px repeat(6, minmax(0, 1fr)); overflow-wrap: anywhere; gap: 4px; font-size: 12px; align-items: center; margin-top: 8px } .types .c { text-align: center } .types .on { color: var(--blue); font-weight: 800 } .types .dim { color: #C6CEDD }
+  .sect { font-size: 12px; font-weight: 800; letter-spacing: .03em; margin-top: 10px } .opt { font-size: 11px; color: var(--faint); font-weight: 600; margin-inline-start: 6px } .ph { color: var(--faint); font-size: 13px }
+  .ask { background: #FDF3E1; border-radius: 12px; padding: 12px 14px; color: #8A5300; margin-top: 22px } .ask b { color: #5C3800 }
+  @media (max-width: 700px) { .flow { grid-template-columns: 1fr 1fr } .sh { font-size: 11.5px } .trow h3 { font-size: 20px } .trow { flex-wrap: wrap } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="page">Campaigns, stage owners, Caption and TOV for every type</h1>
+  <p class="intro">Spec 033, preview for the owner's three asks. Nothing changes in the app until you approve it.</p>
+
+  <h2 class="sec"><span class="num">1</span>A special campaign stands out on its tasks</h2>
+  <p class="sub">A theme can be marked <b>Special campaign</b>, in one of 6 colours. Its tasks then show the campaign as their first and boldest label: a strip on the card, a badge beside the title, and a tinted Theme cell on the sheet. Everyday themes look as they do today.</p>
+  <div class="grid">
+    <div class="box"><b>On the board</b>
+      <div class="col"><span class="colh">C-REVIEW</span>
+        <div class="card"><div class="strip" style="background:var(--campaign-1)">★ Ramadan 26</div>
+          <div class="in"><span class="br"><span class="mark">S</span>The Strategy Community</span><span class="t">Ramadan teaser reel</span>
+            <span class="tags"><span class="tg">▤ Reel</span><span class="tg r">Due Mon 23 Nov</span></span></div></div>
+        <div class="card"><div class="in"><span class="br"><span class="mark">S</span>The Strategy Community</span><span class="t">Strategy is a daily habit</span>
+            <span class="tags"><span class="tg">▤ Post</span><span class="tg th">Strategy</span></span></div></div>
+      </div>
+      <p class="muted" style="margin:8px 0 0">Top: a campaign task. Bottom: an everyday theme, unchanged.</p>
+    </div>
+    <div class="box"><b>In the task panel</b>
+      <div class="trow"><span class="bm">S</span><h3>Ramadan teaser reel</h3><span class="flag">⚑</span><span class="badge" style="background:var(--campaign-1)">★ Ramadan 26</span></div>
+      <p class="quiet">📅 Due Mon 23 Nov · <span style="color:var(--red);font-weight:600">9 days late</span> &nbsp; <span style="border:1px solid var(--line);border-radius:8px;padding:3px 10px;color:var(--ink);font-weight:600">● C-Review ▾</span></p>
+      <b style="margin-top:16px">On the sheet</b>
+      <table class="sh"><tr><th>Title</th><th>Theme</th><th>Stage</th></tr>
+        <tr><td>Ramadan teaser reel</td><td class="camp" style="background:#FBE4E8;color:var(--campaign-1)">★ Ramadan 26</td><td>C-Review</td></tr>
+        <tr><td>Strategy is a daily habit</td><td>Strategy</td><td>C-Review</td></tr></table>
+    </div>
+    <div class="box"><b>Theme details › Special campaign</b>
+      <div class="field"><label>Name</label><span>Ramadan 26</span></div>
+      <div class="field"><label>Owner</label><span>Raneem</span></div>
+      <div class="field"><label>Campaign</label><span class="tog"><i></i>Special campaign</span></div>
+      <div class="field"><label>Colour</label><span class="sw"><span class="on" style="background:var(--campaign-1)"></span><span style="background:var(--campaign-2)"></span><span style="background:var(--campaign-3)"></span><span style="background:var(--campaign-4)"></span><span style="background:var(--campaign-5)"></span><span style="background:var(--campaign-6)"></span></span></div>
+      <p class="muted" style="margin:10px 0 0">Admins, superusers and the theme's owner can set this. The colours always read well with white text.</p>
+    </div>
+  </div>
+
+  <h2 class="sec"><span class="num">2</span>The stage owner joins the task while it's in their stage</h2>
+  <p class="sub">When a task enters a stage that has an owner, that person is added to the assignees, behind the lead. They are told, and the task shows in their My tasks. When the task moves on, they are removed, unless someone added them by hand. The owner is the Space's own stage owner (Space settings › Rules), or else the default: C-Review and F-Check → Marketing Manager, C-Check → Managing Director, D-Check → Brand Director.</p>
+  <div class="grid">
+    <div class="box"><b>People, while in C-Review</b>
+      <span class="ppl"><span class="p"><span class="av" style="background:#6E8F06">RS</span><span class="bdg own">★</span></span><span class="sep"></span>
+        <span class="p"><span class="av" style="background:#2E9E45">NE</span><span class="bdg lead">1</span></span>
+        <span class="p" title="Assignee (stage owner · C-Review)"><span class="av" style="background:#B45309">MM</span><span class="bdg stg">S</span></span><span class="plus">+</span></span>
+      <div class="crd"><div class="h">Assignees</div>
+        <div class="r"><span class="av" style="background:#2E9E45">NE</span>Noran Elsayed<small>Lead</small></div>
+        <div class="r"><span class="av" style="background:#B45309">MM</span>Marketing Manager <span class="tag2">stage · C-Review</span><small>✕</small></div></div>
+    </div>
+    <div class="box"><b>What happens as it moves</b>
+      <div class="flow">
+        <div><b>C-In Progress</b>Noran</div>
+        <div style="background:#F1EAFE"><b>→ C-Review</b>+ Marketing Manager (told)</div>
+        <div><b>→ Ready For Design</b>Marketing Manager removed</div>
+        <div style="background:#F1EAFE"><b>→ D-Check</b>+ Brand Director</div>
+      </div>
+      <p class="muted" style="margin:10px 0 0">Someone already on the task (or added by hand) is never removed. Moving back to a stage adds its owner again. Existing tasks change from their next move.</p>
+    </div>
+  </div>
+
+  <h2 class="sec"><span class="num">3</span>Caption and TOV on every type</h2>
+  <p class="sub">Caption and TOV now apply to all task types, including types added later. Where a type requires them (a Post before C-Review), that rule stays. Everywhere else they're optional, so there's no amber note and no refused move.</p>
+  <div class="grid">
+    <div class="box"><b>Task types › Caption</b>
+      <span class="tog"><i></i>All types</span>
+      <div class="types"><span></span><span class="c">Post</span><span class="c">Reel</span><span class="c">Story</span><span class="c">Video</span><span class="c">Article</span><span class="c">Deck…</span>
+        <span>Shows on</span><span class="c on">✓</span><span class="c on">✓</span><span class="c on">✓</span><span class="c on">✓</span><span class="c on">✓</span><span class="c on">✓</span>
+        <span>Required</span><span class="c">C-Review</span><span class="c">C-Review</span><span class="c">C-Review</span><span class="c">C-Review</span><span class="c dim">optional</span><span class="c dim">optional</span></div>
+    </div>
+    <div class="box"><b>An Article, today vs. after</b>
+      <div class="sect">CAPTION <span class="opt">optional</span></div><div class="ph">Write the caption…</div>
+      <div class="sect">DESCRIPTION</div><div class="ph">Long-form article on decision making…</div>
+      <div class="sect">TOV <span class="opt">optional</span></div><div class="ph">Write the TOV…</div>
+      <p class="muted" style="margin:10px 0 0">Today an Article has neither box.</p>
+    </div>
+  </div>
+
+  <div class="ask"><b>Two things to confirm:</b> (1) "as the latest label": is a strip at the top of the card and a badge beside the title what you meant? (2) Should the stage owner leave the task when it moves on, as shown, or stay on it?</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,83 @@
+# Research: Campaigns, stage owners, Caption and TOV for every type
+
+## R1. What a "special campaign" is
+
+**Decision**: a theme with `campaign = true` and a `campaign_color`. No new object.
+
+**Rationale**:
+- The owner guessed it is already themes.
+- Tasks already link to a theme (`task.project_id`, shown as "Theme").
+- Campaign work (Ramadan, Retreat 26) is already set up as themes.
+
+**Alternatives considered**:
+- **A special tag.** Tags are many per task and have no owner, so a campaign would be easy to add by mistake and hard to keep consistent.
+- **A new Campaign entity.** It would duplicate themes and need its own sheet grouping.
+
+## R2. "As the latest label": how prominent
+
+**Decision**:
+- **Card**: a full-width strip at the top, "★ <name>" in white on the campaign colour, ending in "…" when too long. Every other label stays as it is, below it.
+- **Panel**: a badge in the title row after the priority flag, in the same colour.
+- **Sheets**: the Theme cell gets the colour as a tint and bold text.
+
+**Rationale**: "very highlighted" means it has to win over type, priority and tags. A strip reads first when scanning a column of cards. The preview asks the owner to confirm this reading.
+
+**Alternative considered**: a coloured card border. It looks too much like the overdue and stuck states.
+
+## R3. Campaign colours
+
+**Decision**: 6 tokens `--campaign-1…6` (red, orange, purple, blue, teal, green), each with white-text contrast of at least 4.5:1. `campaign_color` stores the token name (`campaign-1`), never a hex value.
+
+**Rationale**: Constitution I. The colours also stay readable on phones and in dark strips.
+
+## R4. Who is a stage's owner
+
+**Decision**:
+1. Use the task's Space rule first: `stageRoles(settings)[stage]`, which is the approver, else the owner (spec 024).
+2. Otherwise use `STAGE_META[stage].owner_role` (C-Review: Marketing Manager; C-Check: Managing Director; D-Check: Brand Director; F-Check: Marketing Manager).
+3. The role resolves to one member with `defaultAssigneeFor`, the rule that already picks a Space's default assignee: a Space member of that role first, else the only holder.
+4. If no one holds the role, no one is added.
+
+**Rationale**: it reuses the two existing sources of "who owns this stage".
+
+## R5. Add and remove
+
+**Decision**:
+- **On entering a stage**: if the owner isn't an assignee, append them (`position` = last) with `via_stage = <stage>`, and notify them with kind `assigned`, as `setAssignees` does.
+- **On leaving**: delete assignees whose `via_stage` is the stage being left. The lead is never auto-added, so it is never auto-removed.
+- **Added by hand**: someone added through the People card has `via_stage = null` and is never removed by this rule. Adding an auto-added person by hand clears their `via_stage`.
+- **Where it runs**: inside the move's transaction, after the status update, on all three paths (`moveTask`, `setTaskStage`, the hand-off move). Sheets and bulk moves go through `setTaskStage`, so they need no extra wiring; the tasks step re-checks this.
+
+**Rationale**: owners see the task while it waits for them, and assignee lists don't fill up with past reviewers.
+
+**Alternative considered**: never removing them. The owner can say so on the preview.
+
+## R6. Caption and TOV for every type
+
+**Decision**:
+- Add the field option `options.all_types: boolean`.
+- `applies(type, id, links)` returns true when the field has `all_types`, so a field definition is passed to the check.
+- `fieldsForType` adds `all_types` fields that have no link for the type, with a synthetic link `{ required_from: null, position: field.position }`.
+- Per-type links keep their `required_from`, so a Post's requirement stays.
+- A one-off SQL sets `all_types` on Caption and TOV (by `name_en`), and the Task types page shows the switch.
+
+**Rationale**:
+- New types get the fields without anyone remembering to attach them.
+- Requirements stay per type.
+- Space switch-offs (`settings.fields`) still hide a field in a Space.
+
+**Alternatives considered**:
+- **Attach both fields to all 11 types.** New types would miss them, and it adds 22 link rows.
+- **Detach them so they become Space fields.** That loses the per-type requirements.
+
+## R7. Where the sync runs
+
+**Decision**: a single exported `syncStageOwner(tx, task, from, to, spaceSettings)` in `src/actions/stage-owner.ts`. The pure decision is `syncPlan` in `src/lib/stage-owner.ts`.
+
+**Rationale**: a single implementation, tested in the lab.
+
+## R8. Existing tasks
+
+**Decision**: nothing is back-filled. The rule applies from the first move after release.
+
+**Rationale**: auto-assigning everyone on hundreds of in-review tasks at deploy would send a burst of notifications. The quickstart notes it, and the owner can ask for a one-off back-fill.
