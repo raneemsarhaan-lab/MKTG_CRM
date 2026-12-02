@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Space header in one row</title>
+<style>
+  :root { --ink:#1B1A13; --muted:#5E6166; --line:#E6E7EA; --soft:#F6F6F4; --chip:#EFEFF1; --lime:#C8F24E; --page:#F5F6F4; }
+  * { box-sizing: border-box }
+  body { margin: 0; font: 14px/1.45 Inter, system-ui, sans-serif; color: var(--ink); background: var(--page) }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 28px 24px 60px }
+  h1 { font-size: 22px; margin: 0 0 4px } h2 { font-size: 15px; margin: 28px 0 8px; color: var(--muted); font-weight: 600 }
+  p.lead { color: var(--muted); margin: 0 0 18px; max-width: 860px }
+  .frame { background: #fff; border: 1px solid #DADCE0; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.05) }
+  .row { display: flex; align-items: center; gap: 10px; padding: 0 16px; height: 48px; border-bottom: 1px solid var(--line); white-space: nowrap }
+  .row.old1 { height: 50px } .row.old2 { height: 46px; gap: 22px; border-bottom: 1px solid var(--line) } .row.old3 { height: 52px; background: var(--soft) }
+  .crumb { display: inline-flex; align-items: center; gap: 8px; font-size: 15px }
+  .crumb .dim { color: var(--muted) } .crumb b { font-weight: 700 }
+  .saved { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12.5px }
+  .saved::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #2E9E5B }
+  .star { color: var(--muted) }
+  .tabs { display: inline-flex; align-items: stretch; height: 100%; gap: 2px }
+  .tab { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; color: var(--muted); font-size: 14px; position: relative }
+  .tab.on { color: var(--ink); font-weight: 700 }
+  .tab.on::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; background: var(--ink); border-radius: 2px }
+  .tab .ic { width: 15px; height: 15px; border: 1.6px solid currentColor; border-radius: 3px; display: inline-block }
+  .sep { width: 1px; height: 22px; background: var(--line); flex: none }
+  .gap { flex: 1 }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px; border: 1px solid #DADCE0; border-radius: 8px; background: #fff; font-size: 13.5px; font-weight: 600 }
+  .ibtn { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: #3C4043; font-size: 15px; position: relative }
+  .ibtn .n { position: absolute; top: -3px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #7C3AED; color: #fff; font: 700 10px/16px Inter, sans-serif; text-align: center }
+  .av { width: 26px; height: 26px; border-radius: 50%; background: #1F8A53; color: #fff; display: inline-grid; place-items: center; font: 700 12px Inter, sans-serif }
+  .aa { display: inline-grid; place-items: center; width: 34px; height: 32px; border-radius: 8px; background: var(--chip); font-weight: 700 }
+  .new { display: inline-flex; align-items: center; height: 32px; border-radius: 8px; background: var(--ink); color: #fff; font-weight: 700; font-size: 13.5px; overflow: hidden }
+  .new span { padding: 0 12px } .new i { font-style: normal; padding: 0 9px; border-inline-start: 1px solid #3a3a33; height: 100% ; display: grid; place-items: center }
+  .gear { color: var(--muted); font-size: 17px }
+  .menu { height: 40px; display: flex; align-items: center; gap: 22px; padding: 0 16px; font-size: 14px; color: var(--ink); border-bottom: 1px solid var(--line) }
+  .grid { height: 120px; background: repeating-linear-gradient(#fff 0 24px, #E2E3E3 24px 25px); }
+  .label { display: inline-block; font: 600 11px/1 Inter, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px }
+  .narrow { max-width: 980px }
+  .notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 12px; margin-top: 24px }
+  .note { background: #fff; border: 1px solid #DADCE0; border-radius: 10px; padding: 12px 14px }
+  .note b { display: block; margin-bottom: 4px }
+  .keep { color: var(--muted); font-size: 13px }
+  .save-gain { display: inline-block; margin-inline-start: 8px; padding: 2px 8px; border-radius: 999px; background: #E9F7EF; color: #19713D; font: 600 12px Inter, sans-serif }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>The Space header in one row</h1>
+  <p class="lead">Today a Space page stacks three rows before the sheet: where you are (Spaces / Digital Media, Saved), the views (Board, Sheet, Calendar, + View), and the page's tools (Tasks ▾, comments, search, Filters, people, Aa, + New task). They become one row, so about 100 px more of the sheet or board shows. Nothing is removed: every button keeps its place in the same order.</p>
+
+  <span class="label">Today · three rows</span>
+  <div class="frame">
+    <div class="row old1"><span class="crumb"><span class="dim">▦ Spaces</span><span class="dim">/</span><b>Digital Media</b></span><span class="star">☆</span><span class="saved">Saved</span><span class="gap"></span><span class="gear">⚙</span></div>
+    <div class="row old2"><span class="tabs"><span class="tab"><i class="ic"></i>Board</span><span class="tab on"><i class="ic"></i>⌂ Sheet ⋯</span><span class="tab"><i class="ic"></i>Calendar</span></span><span class="sep"></span><span class="tab">+ View</span></div>
+    <div class="row old3"><span class="gap"></span><span class="btn">Tasks ▾</span><span class="ibtn">💬<span class="n">3</span></span><span class="ibtn">⌕</span><span class="ibtn" style="width:auto;padding:0 6px">⛉ Filters</span><span class="av">R</span><span class="aa">Aa</span><span class="new"><span>＋ New task</span><i>▾</i></span></div>
+    <div class="menu">File Edit View Insert Format Data Help</div>
+  </div>
+
+  <h2>Proposed · one row <span class="save-gain">≈ 100 px more for the sheet</span></h2>
+  <div class="frame">
+    <div class="row"><span class="crumb"><span class="dim">▦ Spaces /</span><b>Digital Media</b></span><span class="star">☆</span><span class="sep"></span>
+      <span class="tabs"><span class="tab"><i class="ic"></i>Board</span><span class="tab on"><i class="ic"></i>Sheet ⋯</span><span class="tab"><i class="ic"></i>Calendar</span><span class="tab">+ View</span></span>
+      <span class="gap"></span>
+      <span class="saved">Saved</span><span class="btn">Tasks ▾</span><span class="ibtn">💬<span class="n">3</span></span><span class="ibtn">⌕</span><span class="ibtn" style="width:auto;padding:0 6px">⛉ Filters</span><span class="av">R</span><span class="aa">Aa</span><span class="new"><span>＋ New task</span><i>▾</i></span><span class="gear">⚙</span></div>
+    <div class="menu">File Edit View Insert Format Data Help</div>
+    <div class="grid"></div>
+  </div>
+
+  <h2>On a narrower screen (a laptop with the sidebar open)</h2>
+  <div class="frame narrow">
+    <div class="row"><span class="crumb"><b>Digital Media</b></span><span class="star">☆</span><span class="sep"></span>
+      <span class="tabs"><span class="tab" title="Board"><i class="ic"></i></span><span class="tab on"><i class="ic"></i>Sheet ⋯</span><span class="tab" title="Calendar"><i class="ic"></i></span><span class="tab">+</span></span>
+      <span class="gap"></span>
+      <span class="btn">Tasks ▾</span><span class="ibtn">💬<span class="n">3</span></span><span class="ibtn">⌕</span><span class="ibtn">⛉</span><span class="av">R</span><span class="aa">Aa</span><span class="new"><span>＋ New task</span><i>▾</i></span><span class="gear">⚙</span></div>
+    <div class="menu">File Edit View Insert Format Data Help</div>
+  </div>
+
+  <div class="notes">
+    <div class="note"><b>Left: where you are, then the views</b>The Space name (with "Spaces /" before it when there's room) and its star, a thin divider, then the view tabs and + View. The open view is underlined, as today.</div>
+    <div class="note"><b>Right: the page's tools</b>Saved, then the tools exactly as today (Tasks ▾, comments with the count, search, Filters, people, Aa, + New task), then the page settings ⚙ at the end of the row.</div>
+    <div class="note"><b>When it gets tight</b>First "Spaces /" and "Saved" go, then the other views show their icon only (the name stays in the tooltip), then Filters shows its icon only. The open view always keeps its name. Nothing wraps to a second row.</div>
+    <div class="note"><b>Board, List and Calendar too</b>Every Space, brand and My tasks page gets the same one row, so the header doesn't jump when you switch views.</div>
+  </div>
+  <p class="keep"><b>Stays as is:</b> the sheet's File / Edit / View… menu bar and toolbar below the header; the phone header (it already fits one row); every button, menu and shortcut.</p>
+</div>
+</body>
+</html>

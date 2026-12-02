@@ -60,6 +60,18 @@ const FIELD_OF: Record<string, TaskField> = {
 }
 const STAGE_ORDER = Object.keys(STAGE_META)
 
+/** Google look: which mark a link chip shows. */
+function siteKey(url: string): string {
+  try {
+    const h = new URL(url).hostname.replace(/^www\./, '')
+    if (h === 'docs.google.com' || h === 'drive.google.com') return 'google'
+    if (h.endsWith('canva.com')) return 'canva'
+    if (h.endsWith('figma.com')) return 'figma'
+    if (h.endsWith('linkedin.com')) return 'linkedin'
+    return 'web'
+  } catch { return 'web' }
+}
+
 /** A piece's link for a column, from its attachments (working doc, design) or its own fields. */
 export function pieceLink(task: Task, col: typeof LINK_COLS[number]): string | null {
   if (col === 'post') return task.post_url ?? null
@@ -262,9 +274,6 @@ export function ContentGrid(p: ContentGridProps) {
     ].filter(Boolean).join(' · ')
     return (
       <span className="fx-content-theme" title={isPseudoTheme(th.id) ? undefined : tip} data-cadence={c ? `${c.done}/${c.target}` : undefined}>
-        {/* A mouse shortcut only: the row's own aria-expanded and Space (onToggle) are the keyboard's way. */}
-        <span className="fx-sheet-caret" aria-hidden="true"
-              onClick={e => { e.stopPropagation(); p.onToggleTheme(th.id) }}>{row.collapsed ? '▸' : '▾'}</span>
         <span className="fx-content-theme-name">{th.name}</span>
         <span className="fx-sheet-muted"> · {row.pieces.filter(x => !x.dropped_at).length + row.lines}</span>
       </span>
@@ -282,11 +291,14 @@ export function ContentGrid(p: ContentGridProps) {
   function linkCell(task: Task, col: typeof LINK_COLS[number], can: boolean) {
     const url = pieceLink(task, col)
     if (url) {
-      return <a className="fx-sheet-link fx-sheet-ellipsis" href={url} target="_blank" rel="noopener noreferrer" tabIndex={-1}
-                onClick={e => e.stopPropagation()}>{siteName(url) || url}</a>
+      // Google look: a link chip — the site's mark and name.
+      const site = siteName(url) || url
+      return <a className="fx-gs-chip fx-gs-link" href={url} target="_blank" rel="noopener noreferrer" tabIndex={-1} title={url}
+                onClick={e => e.stopPropagation()}><i className="fx-gs-site" data-site={siteKey(url)} aria-hidden="true" /><span className="fx-sheet-ellipsis">{site}</span></a>
     }
     if (col === 'published' && task.status === 'publish') return <span className="fx-sheet-missing">{t('links.missing')}</span>
-    return can && !task.dropped_at ? <span className="fx-sheet-muted">{t('links.add')}</span> : null
+    // Google look: an empty link cell is empty; "+ link" shows on the selected cell only.
+    return can && !task.dropped_at ? <span className="fx-sheet-muted fx-gs-hint">{t('links.add')}</span> : null
   }
 
   /** Status and Type read typed and pasted words as the value they stand for; the rest goes to the sheet as before. */
@@ -328,7 +340,11 @@ export function ContentGrid(p: ContentGridProps) {
     rows: p.rows,
     cols: p.addColumn ? cl.cols.filter(k => !p.addColumn!.offHere(String(k))) : cl.cols,
     widths: { ...WIDTHS, ...cl.widths },
-    rowNoWidth: 40,
+    // The Google Sheets look (design/linked-sheet-google.html): column letters, 25 px rows, and a
+    // thin gutter for the theme groups' − / + before the row numbers.
+    rowNoWidth: 62,
+    letters: true,
+    look: 'google',
     label: t('gridLabel'),
     header: col => {
       const named = cl.laid.find(c => c.key === col)?.name
@@ -337,8 +353,10 @@ export function ContentGrid(p: ContentGridProps) {
       // Fields (25 Nov 2026): a field's heading has its kind's icon before the name, the same everywhere.
       const kind = p.addColumn?.kindOf(String(col)) ?? null
       const f = FIELD_OF[col]
+      // Google look: the heading is the column's name only, as in Google Sheets (the kind icons stay in
+      // the Fields drawer and the + Column menu).
       return {
-        text: kind && text ? <><FieldGlyph kind={kind} tone={p.addColumn?.classFor(String(col)) ?? 'custom'} />{text}</> : f && text ? <><FieldIcon field={f} />{text}</> : text,
+        text,
         label: col === 'archive' && !named ? t('col.archive') : (kind || f) && text ? text : undefined,
       }
     },
@@ -571,6 +589,21 @@ export function ContentGrid(p: ContentGridProps) {
       }
       return null
     },
+  }
+
+  // Google look: the row-number cell carries a thin gutter: a theme's − / + box, and a line along the
+  // rows the theme holds (like Google's row groups). The number itself is unchanged.
+  const inTheme = new Set<string>()
+  { let open = false; for (const r of p.rows) { if (r.kind === 'theme') { open = true; continue } if (r.kind === 'group') open = false; if (open) inTheme.add(r.key) } }
+  const cellRender = model.render
+  model.render = (row, col, ...more) => {
+    const out = cellRender(row, col, ...more)
+    if (col !== 'rowNo') return out
+    const gut = row.kind === 'theme'
+      ? <button type="button" tabIndex={-1} className="fx-gs-fold" data-theme-fold={row.theme.id} aria-label={row.collapsed ? t('theme.expand', { name: row.theme.name }) : t('theme.collapse', { name: row.theme.name })}
+                onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); p.onToggleTheme(row.theme.id) }}>{row.collapsed ? '+' : '−'}</button>
+      : inTheme.has(row.key) ? <i className="fx-gs-line" aria-hidden="true" /> : null
+    return <><span className="fx-gs-gut">{gut}</span><span className="fx-gs-no">{out}</span></>
   }
 
   // Spec 021 (US4): a field the task's brand has switched off is a hatched, empty cell.
