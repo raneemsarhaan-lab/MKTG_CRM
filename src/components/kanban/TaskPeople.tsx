@@ -18,12 +18,15 @@ import { Avatar } from '@/components/people/AssigneesPicker'
 
 type Row = { member_id: string; hours: number | null }
 
-export function TaskPeople({ taskId, ownerId, ownerName, assigneeIds, hours, members, canEdit, onOwner }: {
+export function TaskPeople({ taskId, ownerId, ownerName, assigneeIds, hours, via = {}, stageName, members, canEdit, onOwner }: {
   taskId: string
   ownerId: string
   ownerName: string
   assigneeIds: string[]
   hours: Record<string, number>
+  /** Spec 033: who a stage's owner rule added, by stage. */
+  via?: Record<string, string>
+  stageName?: (stage: string) => string
   members: Member[]
   canEdit: boolean
   onOwner: (memberId: string) => void
@@ -76,11 +79,13 @@ export function TaskPeople({ taskId, ownerId, ownerName, assigneeIds, hours, mem
       {rows.map((r, i) => {
         const name = nameOf(r.member_id)
         if (!name) return null
-        const tip = i === 0 ? t('leadTip', { name }) : t('assigneeTip', { name })
+        const stage = i > 0 ? via[r.member_id] : undefined
+        const tip = i === 0 ? t('leadTip', { name }) : stage ? `${name} · ${t('stageOwner', { stage: stageName?.(stage) ?? stage })}` : t('assigneeTip', { name })
         return (
-          <span key={r.member_id} className="fx-tp-av" data-tp-role={i === 0 ? 'lead' : 'assignee'} data-assignee={name} title={tip}>
+          <span key={r.member_id} className="fx-tp-av" data-tp-role={i === 0 ? 'lead' : 'assignee'} data-assignee={name} data-tp-via-stage={stage} title={tip}>
             <Avatar name={name} size={26} title={tip} />
             {i === 0 && <span className="fx-tp-badge is-lead" aria-hidden="true">1</span>}
+            {stage && <span className="fx-tp-badge is-stage" aria-hidden="true">S</span>}
           </span>
         )
       })}
@@ -88,7 +93,7 @@ export function TaskPeople({ taskId, ownerId, ownerName, assigneeIds, hours, mem
     </>
   )
   // What a screen reader hears: every name with its role.
-  const label = [t('ownerTip', { name: ownerName }), ...rows.map((r, i) => (i === 0 ? t('leadTip', { name: nameOf(r.member_id) }) : t('assigneeTip', { name: nameOf(r.member_id) })))].join(', ')
+  const label = [t('ownerTip', { name: ownerName }), ...rows.map((r, i) => (i === 0 ? t('leadTip', { name: nameOf(r.member_id) }) : via[r.member_id] ? `${nameOf(r.member_id)} · ${t('stageOwner', { stage: stageName?.(via[r.member_id]) ?? via[r.member_id] })}` : t('assigneeTip', { name: nameOf(r.member_id) })))].join(', ')
 
   return (
     <div ref={box} className="fx-tp-people-wrap" data-assignees="">
@@ -128,6 +133,7 @@ export function TaskPeople({ taskId, ownerId, ownerName, assigneeIds, hours, mem
                   <div key={r.member_id} className="fx-tp-prow" data-tp-assignee-row={name}>
                     <span className="fx-tp-av"><Avatar name={name} size={26} />{i === 0 && <span className="fx-tp-badge is-lead" aria-hidden="true">1</span>}</span>
                     <span className="fx-tp-pname">{name}</span>
+                    {i > 0 && via[r.member_id] && <span className="fx-tp-stagetag" data-tp-stage-tag="">{t('stageTag', { stage: stageName?.(via[r.member_id]) ?? via[r.member_id] })}</span>}
                     {i === 0
                       ? <span className="fx-tp-link" style={{ cursor: 'default' }}>{t('peopleLead')}</span>
                       : <button type="button" className="fx-tp-link" data-make-lead={name} onClick={() => void save([r, ...rows.filter(x => x.member_id !== r.member_id)])}>{t('peopleMakeLead')}</button>}

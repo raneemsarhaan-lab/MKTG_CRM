@@ -4003,7 +4003,9 @@
     "switchedOff": "Switched off for {brand}",
     "choiceInUse": "{n, plural, one {# task uses} other {# tasks use}} “{name}”. Remove it anyway? Those tasks keep the value in the database.",
     "choiceRemoveAnyway": "Remove anyway",
-    "choiceKeep": "Keep it"
+    "choiceKeep": "Keep it",
+    "allTypes": "All types",
+    "allTypesHint": "Shows on every task type; required only where a type requires it"
   },
   "types": {
     "eyebrow": "Workspace",
@@ -4738,6 +4740,23 @@
     "needAnd": "{a} and {b}",
     "needAdd": "Add",
     "factsSince": "In {stage} since {date}",
-    "factsPipeline": "{n}-stage pipeline"
+    "factsPipeline": "{n}-stage pipeline",
+    "stageOwner": "Assignee (stage owner · {stage})",
+    "stageTag": "stage · {stage}"
+  },
+  "campaign": {
+    "label": "Campaign",
+    "tip": "Campaign: {name}",
+    "switch": "Special campaign",
+    "switchHint": "Its tasks show the campaign as their boldest label",
+    "colour": "Colour",
+    "colourName": {
+      "campaign-1": "Red",
+      "campaign-2": "Orange",
+      "campaign-3": "Purple",
+      "campaign-4": "Blue",
+      "campaign-5": "Teal",
+      "campaign-6": "Green"
+    }
   }
 }

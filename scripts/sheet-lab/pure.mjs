@@ -448,5 +448,32 @@ export async function runPure(bundle, root) {
     eq(h.tp.neededFor(e, 'publish', false).fields, [], 'the last stage has no next')
     eq(h.tp.neededFor(e, 'c-prog', false).fields.some(x => x.id === 'cover'), false, 'Cover image is optional, never needed')
   })
+  // Spec 033: the stage owner joins a task while it's in their stage.
+  check('stage-owner-sync', () => {
+    const plan = (a, to, ownerId) => h.so.syncPlan({ assignees: a, to, ownerId })
+    const lead = { id: 'noran', via_stage: null }
+    eq(plan([lead], 'c-final', 'mm'), { add: { id: 'mm', via_stage: 'c-final' }, remove: [], retag: null }, 'entering C-Review adds its owner')
+    eq(plan([lead, { id: 'mm', via_stage: 'c-final' }], 'c-final', 'mm'), { add: null, remove: [], retag: null }, 'running again changes nothing')
+    eq(plan([lead, { id: 'mm', via_stage: null }], 'c-final', 'mm'), { add: null, remove: [], retag: null }, 'already assigned by hand: nothing')
+    eq(plan([lead, { id: 'mm', via_stage: 'c-final' }], 'r-design', null), { add: null, remove: ['mm'], retag: null }, 'leaving removes who the stage added')
+    eq(plan([lead, { id: 'mm', via_stage: null }], 'r-design', null), { add: null, remove: [], retag: null }, 'a hand-added person stays')
+    eq(plan([{ id: 'mm', via_stage: 'c-final' }], 'r-design', null), { add: null, remove: [], retag: null }, 'the lead is never removed')
+    eq(plan([lead], 'd-prog', null), { add: null, remove: [], retag: null }, 'a stage with no owner changes nothing')
+    eq(plan([lead, { id: 'bd', via_stage: 'd-check' }], 'c-final', 'mm'), { add: { id: 'mm', via_stage: 'c-final' }, remove: ['bd'], retag: null }, 'moving back swaps owners')
+    eq(plan([lead, { id: 'mm', via_stage: 'c-final' }], 'final-check', 'mm'), { add: null, remove: [], retag: 'mm' }, 'the same owner on the next stage stays, re-marked')
+    eq(h.so.ownerRoleFor('c-final', null), 'Marketing Manager', 'default owner of C-Review')
+    eq(h.so.ownerRoleFor('d-check', null), 'Brand Director', 'default owner of D-Check')
+    eq(h.so.ownerRoleFor('c-prog', null), null, 'C-In Progress has no owner')
+    const settings = { flow: { start: 'todo', end: 'publish', handoff: null }, rules: { owners: { 'c-final': 'Brand Director' }, approvers: {}, sla: {}, notify: { enter: [], overdue: [], back: [] } } }
+    eq(h.so.ownerRoleFor('c-final', settings), 'Brand Director', 'a Space rule wins')
+    const members = [{ id: 'a', name: 'Zed', role: 'Marketing Manager' }, { id: 'b', name: 'Amy', role: 'Marketing Manager' }]
+    eq(h.so.holderOf('Marketing Manager', members), 'b', 'by name when no Space member')
+    eq(h.so.holderOf('Marketing Manager', members, ['a']), 'a', 'a Space member first')
+    eq(h.so.holderOf('Video Editor', members), null, 'nobody holds the role')
+  })
+  check('campaign-colors', () => {
+    eq(h.so.CAMPAIGN_COLORS.every(c => h.so.isCampaignColor(c)), true, 'all six are valid')
+    eq(['#C8102E', 'campaign-7', '', null].some(c => h.so.isCampaignColor(c)), false, 'anything else is refused')
+  })
   return results
 }

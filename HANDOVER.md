@@ -1132,6 +1132,19 @@ The owner asked to unify the task panel's two property areas and simplify them (
 
 Tests: `scripts/sheet-lab/pure.mjs` (`task-props`, `task-needed-next`); `scripts/spreadsheet-lab/realapp/task-panel-fields.cjs` (29 checks: header order, flag, quiet line, no next-step button, people card, no "Empty", Add a field round trip, needed-next note, facts, viewer, Section order, phone). Spaces-lab scenarios that used the old panel now use `[data-tp-stage]`, `[data-tp-flag]`, `[data-tp-add]` and the People card.
 
+
+### 7.zi Campaigns stand out, stage owners join the task, Caption and TOV on every type (spec 033)
+
+The owner asked for three changes (2 Dec 2026). Design `design/033-campaigns-stage-owners-fields.html` (approved). Spec, plan and tasks: `specs/033-campaigns-stage-owners-fields/`.
+
+| Rule | Where it lives |
+|---|---|
+| A theme can be a **special campaign** (`projects.campaign`, `campaign_color` = token `campaign-1…6`). Its tasks show a strip at the top of the card, a badge in the panel's title row, and a tinted band / Theme cell on the sheets. Set in the theme's details (admin, superuser or theme owner) | `ThemeEditor.tsx`; `saveTheme` (`content.ts`); `mapTheme`; `TaskCard.tsx`; `TaskModal.tsx` (`[data-tp-campaign]`); `ContentGrid.tsx`, `TaskSheet.tsx`; tokens `--campaign-N` in `globals.css`; `src/lib/stage-owner.ts` (`CAMPAIGN_COLORS`, `campaignVars`) |
+| **Stage owner**: after every move, the task's stage owner (Space rule approver/owner, else `STAGE_META.owner_role`, resolved to one member, Space members first) is added as an assignee (`task_assignees.via_stage` = stage) and told; whoever another stage added is removed. Hand-added people (`via_stage` null) and the lead are never removed; editing People keeps the marks. Stateless — safe from any path. Existing tasks change from their next move | `src/lib/stage-owner.ts` (`ownerRoleFor`, `holderOf`, `syncPlan`); `src/lib/stage-owner-server.ts` (`syncStageOwners`), called from `afterMove` and `syncContent` (`media-server.ts`) and the hand-off (`task-spaces.ts`); `setAssignees` keeps `via_stage`; People shows an "S" badge and "stage · …" tag |
+| **All types**: a field option `all_types` gives it an optional link to every type (`task_type_fields.via_all_types`); switching off removes only those; a new type gets them; a link edited by hand stops being the switch's. Caption and TOV are on (one-off `scripts/data/033-caption-tov-all-types.sql`, run on deploy after `prisma db push`); a Post still requires them before C-Review | `setAllTypes` (`task-fields.ts`); `src/lib/all-types-server.ts`; `createContentType`, `addContentType`; Task types › Fields "All types" switch |
+
+Tests: `scripts/sheet-lab/pure.mjs` (`stage-owner-sync`, `campaign-colors`); `scripts/spreadsheet-lab/realapp/campaign-owner-fields.cjs` (22 checks). Spaces-lab scenarios that opened empty Publishing/Start dates now go through "＋ Add a field" (spec 031).
+
 ---
 
 ## 8. The Islam Check toggle (9-stage vs 8-stage)

@@ -59,7 +59,7 @@ export async function loadBoardData(member: SessionMember, opts: { withTasks?: b
         },
         parent:     { select: { id: true, name: true } },
         // Spec 023 (R9): the other assignees and each person's hours (the lead stays in assignee_id).
-        assignees:  { select: { member_id: true, position: true, hours: true }, orderBy: { position: 'asc' } },
+        assignees:  { select: { member_id: true, position: true, hours: true, via_stage: true }, orderBy: { position: 'asc' } },
         tags:       { select: { tag_id: true } },
         subtasks:   { select: { id: true, name: true, status: true, dropped_at: true }, orderBy: { created_at: 'asc' } },
         // A clip's details, for the video sheet (spec 008). Small: numbers and two short strings.
@@ -82,7 +82,7 @@ export async function loadBoardData(member: SessionMember, opts: { withTasks?: b
       select: {
         id: true, position: true, pillar_order: true, space_id: true, sheet_id: true,
         project: { select: {
-          id: true, name: true, brand_id: true, owner_id: true, frequency_count: true, frequency_period: true, audience: true,
+          id: true, name: true, brand_id: true, owner_id: true, frequency_count: true, frequency_period: true, audience: true, campaign: true, campaign_color: true,
           pillars: { select: { id: true, name: true, sort_order: true } },
         } },
       },

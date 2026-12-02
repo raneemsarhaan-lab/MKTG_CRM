@@ -1,5 +1,6 @@
 'use server'
 
+import { isCampaignColor } from '@/lib/stage-owner'
 import { spaceSheetId } from '@/lib/sheet-columns'
 import { datesFor } from '@/lib/due-dates-server'
 import { needsHandoff } from '@/lib/spaces'
@@ -429,6 +430,9 @@ export interface ThemePatch {
   frequency_count?: number | null
   frequency_period?: FrequencyPeriod | null
   audience?: AudienceKey[]
+  /** Spec 033: a special campaign and its colour (a palette token). */
+  campaign?: boolean
+  campaign_color?: string | null
 }
 
 /** Edit a theme (FR-012): admin, superuser or its owner. */
@@ -460,6 +464,8 @@ export async function saveTheme(id: string, patch: ThemePatch): Promise<{ succes
     if (!Array.isArray(patch.audience) || patch.audience.some(a => !AUDIENCE_KEYS.includes(a))) return { success: false, error: 'bad_audience' }
     data.audience = AUDIENCE_KEYS.filter(k => patch.audience!.includes(k))
   }
+  if (patch.campaign !== undefined) data.campaign = !!patch.campaign
+  if (patch.campaign_color !== undefined) data.campaign_color = isCampaignColor(patch.campaign_color) ? patch.campaign_color : null
   await prisma.project.update({ where: { id }, data })
   done()
   return { success: true }

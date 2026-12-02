@@ -16,20 +16,20 @@ Builds on spec 031 (the task panel's title row and People card), which is on thi
 
 ## Phase 1: Setup
 
-- [ ] T001 Add the new columns to `prisma/schema.prisma`, then run `DATABASE_URL=… npx prisma db push` and `npx prisma generate`:
+- [X] T001 Add the new columns to `prisma/schema.prisma`, then run `DATABASE_URL=… npx prisma db push` and `npx prisma generate`:
   - `Project.campaign Boolean @default(false)`;
   - `Project.campaign_color String?`;
   - `TaskAssignee.via_stage String?`;
   - `TaskTypeField.via_all_types Boolean @default(false)`.
 
   Give each a `///` comment that names spec 033.
-- [ ] T002 [P] Add the strings from `contracts/ui.md` (Strings) to `messages/en.json` and `messages/ar.json`:
+- [X] T002 [P] Add the strings from `contracts/ui.md` (Strings) to `messages/en.json` and `messages/ar.json`:
   - a new `campaign` namespace: `label`, `tip`, `switch`, `colour`, `colourName.campaign-1…6`;
   - `taskPanel.stageOwner` and `taskPanel.stageTag`;
   - `fields.allTypes` and `fields.allTypesHint`.
 
   Use real Arabic, and keep JSON order and formatting (round-trip with `json.dumps(…, ensure_ascii=False, indent=2)`).
-- [ ] T003 [P] In `src/app/globals.css`, add:
+- [X] T003 [P] In `src/app/globals.css`, add:
   - the tokens `--campaign-1: #C8102E`, `--campaign-2: #C2410C`, `--campaign-3: #7C3AED`, `--campaign-4: #1D4ED8`, `--campaign-5: #0F766E` and `--campaign-6: #15803D`, each with a `--campaign-N-tint` (≈ 12 % on white) for sheet cells;
   - `.fx-campaign-strip`: full width, white bold 12.5 px text, ellipsis, ★ at inline-start;
   - `.fx-campaign-badge`: a 26 px pill;
@@ -38,13 +38,13 @@ Builds on spec 031 (the task panel's title row and People card), which is on thi
 
 ## Phase 2: Foundational
 
-- [ ] T004 Create the pure module `src/lib/stage-owner.ts`:
+- [X] T004 Create the pure module `src/lib/stage-owner.ts`:
   - `ownerRoleFor(stage, spaceSettings)` returns `stageRoles(spaceSettings)?.[stage] ?? STAGE_META[stage]?.owner_role ?? null` (imports from `src/lib/space-settings.ts` and `src/lib/stage-meta.ts`);
   - `syncPlan({ assignees: { id: string; via_stage: string | null }[], from, to, ownerId })` returns `{ add: { id, via_stage } | null, remove: string[] }`, per data-model.md's state transitions;
   - `CAMPAIGN_COLORS = ['campaign-1', …, 'campaign-6'] as const` and `isCampaignColor(v)`.
 
   Keep it free of Prisma and React.
-- [ ] T005 [P] Export the module from `scripts/sheet-lab/pure-entry.ts` (as `so`). Add checks to `scripts/sheet-lab/pure.mjs`:
+- [X] T005 [P] Export the module from `scripts/sheet-lab/pure-entry.ts` (as `so`). Add checks to `scripts/sheet-lab/pure.mjs`:
   - `stage-owner-sync`:
     - entering `c-final` adds the owner with `via_stage: 'c-final'`;
     - an owner already assigned is not added and not removed later;
@@ -53,7 +53,7 @@ Builds on spec 031 (the task panel's title row and People card), which is on thi
     - moving back re-adds;
     - `ownerRoleFor` prefers the Space rule;
   - `campaign-colors`: all 6 are valid and anything else is refused.
-- [ ] T006 Create `src/actions/stage-owner.ts` (server-only), exporting `syncStageOwner(tx, task: { id, status before, home_space_id, assignee_ids }, from, to, actorId)`. It:
+- [X] T006 (Built as `src/lib/stage-owner-server.ts`, `syncStageOwners(taskIds, actorId)`: stateless, it reads each task's current stage, so it needs no "from" and is safe from every path.) Create `src/actions/stage-owner.ts` (server-only), exporting `syncStageOwner(tx, task: { id, status before, home_space_id, assignee_ids }, from, to, actorId)`. It:
   1. loads the task's home Space settings (the same way `setTaskStage` reads them);
   2. calls `ownerRoleFor(to, settings)`;
   3. resolves the member with `defaultAssigneeFor` (`src/lib/spaces.ts` line 204), using the Space's members as `spaceDefaultAssignee` does in `src/actions/tasks.ts` line 1068;
@@ -67,17 +67,17 @@ Builds on spec 031 (the task panel's title row and People card), which is on thi
 **Goal**: a theme can be marked as a campaign with a colour. Its tasks show a strip on the card, a badge in the panel's title row, and a tinted theme band or cell on the sheets.
 **Independent test**: quickstart "US1: campaigns".
 
-- [ ] T007 [US1] In `src/actions/content.ts`:
+- [X] T007 [US1] In `src/actions/content.ts`:
   - add `campaign?: boolean` and `campaign_color?: string | null` to `ThemePatch` (line 426);
   - make `saveTheme` (line 435) write them, after the existing `mayEditTheme` check, with the colour validated by `isCampaignColor` and anything else ignored.
-- [ ] T008 [US1] Carry the campaign to every reader:
+- [X] T008 [US1] Carry the campaign to every reader:
   - add `campaign: boolean` and `campaign_color: string | null` to `ContentTheme` in `src/types/index.ts` and to `mapTheme` in `src/lib/mappers.ts` (line 253);
   - in `src/components/fields/CardFields.tsx` (line 36), widen the context `themes` type to include them, and pass them wherever that context is built (`KanbanBoard.tsx` line 200, `ContentSheet.tsx` line 169, and any other provider found by searching for `themes:` in the context value);
   - make sure the board and task loaders (`src/lib/board-data.ts` line 177) select the two new columns.
-- [ ] T009 [US1] In `src/components/content/ThemeEditor.tsx`, add a "Special campaign" switch (`[data-theme-campaign]`, a checkbox with role="switch"). When it is on, show 6 swatches (`[data-theme-campaign-color="campaign-N"]`, radio buttons labelled with `campaign.colourName.*`). Save them with the other theme details through `onSave({ …, campaign, campaign_color })`. Show the switch only when the editor is open, which already requires edit rights.
-- [ ] T010 [US1] In `src/components/kanban/TaskCard.tsx`, when the task's theme (line 191) has `campaign`, render `<div className="fx-campaign-strip" data-card-campaign={theme.name} style={{ background: `var(--${theme.campaign_color ?? 'campaign-1'})` }} title={t('campaign.tip', { name })}>★ {name}</div>` as the first child of the card (above the brand line, line 87 or 107), and drop the plain theme chip for that task, since the strip replaces it.
-- [ ] T011 [US1] In `src/components/kanban/TaskModal.tsx`, in the spec 031 title row (`[data-tp-title]`, after the priority flag), render `[data-tp-campaign]` (`.fx-campaign-badge`, ★ and the name, in the campaign colour) when the task's theme is a campaign. Find the theme from `themes` (the `themes` prop) by `task.project_id`.
-- [ ] T012 [US1] On the sheets:
+- [X] T009 [US1] In `src/components/content/ThemeEditor.tsx`, add a "Special campaign" switch (`[data-theme-campaign]`, a checkbox with role="switch"). When it is on, show 6 swatches (`[data-theme-campaign-color="campaign-N"]`, radio buttons labelled with `campaign.colourName.*`). Save them with the other theme details through `onSave({ …, campaign, campaign_color })`. Show the switch only when the editor is open, which already requires edit rights.
+- [X] T010 [US1] In `src/components/kanban/TaskCard.tsx`, when the task's theme (line 191) has `campaign`, render `<div className="fx-campaign-strip" data-card-campaign={theme.name} style={{ background: `var(--${theme.campaign_color ?? 'campaign-1'})` }} title={t('campaign.tip', { name })}>★ {name}</div>` as the first child of the card (above the brand line, line 87 or 107), and drop the plain theme chip for that task, since the strip replaces it.
+- [X] T011 [US1] In `src/components/kanban/TaskModal.tsx`, in the spec 031 title row (`[data-tp-title]`, after the priority flag), render `[data-tp-campaign]` (`.fx-campaign-badge`, ★ and the name, in the campaign colour) when the task's theme is a campaign. Find the theme from `themes` (the `themes` prop) by `task.project_id`.
+- [X] T012 [US1] On the sheets:
   - in `src/components/content/ContentGrid.tsx`, add `.fx-campaign-cell` and the colour variable to a campaign theme's band row (`row.kind === 'theme'`, row props around line 386);
   - in `src/components/views/TaskSheet.tsx` (and any grid that draws the `theme` column, key `theme` in `src/lib/sheet-columns.ts` line 113), render a campaign theme's cell with `.fx-campaign-cell` and "★ name".
 
@@ -86,18 +86,18 @@ Builds on spec 031 (the task panel's title row and People card), which is on thi
 **Goal**: entering a stage with an owner adds them as an assignee (marked "stage") and notifies them; leaving removes them unless they were added by hand.
 **Independent test**: quickstart "US2: stage owners".
 
-- [ ] T013 [US2] In `src/actions/tasks.ts`, call `syncStageOwner` inside the same transaction, right after the status write:
+- [X] T013 [US2] (Done through `afterMove` and `syncContent` in `src/lib/media-server.ts`, which every move path already calls, so linked media and content moves are covered too.) In `src/actions/tasks.ts`, call `syncStageOwner` inside the same transaction, right after the status write:
   - in `moveTask` (status update at line 97), with `from = old status` and `to = nextStage`;
   - in `setTaskStage` (line 170), with `from = old status` and `to = stageId`.
 
   If either function doesn't use a transaction for the update, wrap the status update and the sync in one `prisma.$transaction`.
-- [ ] T014 [US2] In `src/actions/task-spaces.ts` (line 139, the hand-off's move to `r-design`), call `syncStageOwner` with `from` the old status and `to = 'r-design'`.
-- [ ] T015 [US2] In `src/actions/assignees.ts` `setAssignees`:
+- [X] T014 [US2] In `src/actions/task-spaces.ts` (line 139, the hand-off's move to `r-design`), call `syncStageOwner` with `from` the old status and `to = 'r-design'`.
+- [X] T015 [US2] In `src/actions/assignees.ts` `setAssignees`:
   - keep `via_stage` for members who stay (read the existing rows first, then write each with its old `via_stage`);
   - write `via_stage = null` for newly added members.
 
   So hand edits don't wipe the "stage" mark, and adding someone by hand clears it.
-- [ ] T016 [US2] Return `via_stage` with each assignee:
+- [X] T016 [US2] Return `via_stage` with each assignee:
   - extend whatever produces `assignee_ids` for the panel (e.g. `withAssignees`) to also give `assignee_via: Record<memberId, stage>`, and add it to the `Task` type in `src/types/index.ts`;
   - in `src/components/kanban/TaskPeople.tsx`, give an auto-added avatar `data-tp-via-stage={stage}`, the tooltip `taskPanel.stageOwner`, and a small "S" badge (the lead badge wins for the lead);
   - in the card, show `taskPanel.stageTag` with the stage name beside the name.
@@ -107,16 +107,16 @@ Builds on spec 031 (the task panel's title row and People card), which is on thi
 **Goal**: an "All types" switch makes a field apply to every type through optional links. Caption and TOV are switched on, and existing requirements stay.
 **Independent test**: quickstart "US3: Caption and TOV".
 
-- [ ] T017 [US3] In `src/actions/task-fields.ts`, add `setAllTypes(fieldId, on)` (admin only, like `updateField` at line 86):
+- [X] T017 [US3] (The link helpers live in `src/lib/all-types-server.ts`, not in the server-actions file.) In `src/actions/task-fields.ts`, add `setAllTypes(fieldId, on)` (admin only, like `updateField` at line 86):
   - **on**: set `options.all_types = true`, then for every `content_types.label` without a link insert `{ type_label, field_id, required_from: null, position: field.position, via_all_types: true }`;
   - **off**: set `options.all_types = false` and delete the links with `via_all_types = true`.
 
   In `attachField` (line 146), an existing link that is edited (for example `required_from`) gets `via_all_types = false`. `detachField` (line 173) is unchanged.
-- [ ] T018 [US3] When a content type is created, give it a link for every field whose `options.all_types` is true (`via_all_types = true`, `required_from = null`), in the same transaction:
+- [X] T018 [US3] When a content type is created, give it a link for every field whose `options.all_types` is true (`via_all_types = true`, `required_from = null`), in the same transaction:
   - `src/actions/settings.ts` (line 174);
   - `src/actions/sheet-columns.ts` `addContentType` (line 427, create at line 439).
-- [ ] T019 [US3] In `src/components/types/TaskTypesPage.tsx`, add an "All types" switch (`[data-field-all-types]`) with the hint `fields.allTypesHint` to each field row, calling `setAllTypes`. When it is on, the per-type chips (line 327) for `via_all_types` links show without a detach ✕, but keep the "Required from" select (line 331). Admins only, like the rest of the page.
-- [ ] T020 [US3] Add `scripts/data/033-caption-tov-all-types.sql`, an idempotent one-off for Caption and TOV (by `name_en`, not retired):
+- [X] T019 [US3] In `src/components/types/TaskTypesPage.tsx`, add an "All types" switch (`[data-field-all-types]`) with the hint `fields.allTypesHint` to each field row, calling `setAllTypes`. When it is on, the per-type chips (line 327) for `via_all_types` links show without a detach ✕, but keep the "Required from" select (line 331). Admins only, like the rest of the page.
+- [X] T020 [US3] Add `scripts/data/033-caption-tov-all-types.sql`, an idempotent one-off for Caption and TOV (by `name_en`, not retired):
   - set `options = options || '{"all_types": true}'`;
   - insert the missing links with `via_all_types = true` (ON CONFLICT DO NOTHING).
 
@@ -124,19 +124,19 @@ Builds on spec 031 (the task panel's title row and People card), which is on thi
 
 ## Phase 6: Polish
 
-- [ ] T021 Write `scripts/spreadsheet-lab/realapp/campaign-owner-fields.cjs`:
+- [X] T021 Write `scripts/spreadsheet-lab/realapp/campaign-owner-fields.cjs`:
   - log in the lab admin from the DB;
   - **US1**: set a lab theme's campaign through the theme editor; the board card has `[data-card-campaign]` as its first child, the panel has `[data-tp-campaign]` and the sheet band has `.fx-campaign-cell`; a viewer has no switch; turn it off again.
   - **US2**: seed a Post in `c-prog` and move it to `c-final` through the stage dropdown. `task_assignees` gains the Marketing Manager with `via_stage='c-final'`, an `assigned` notification exists and People shows `[data-tp-via-stage]`. Move it to `r-design`: the row is gone. A manual assignee survives.
   - **US3**: an Article panel has `[data-field-section="Caption"]` and `[data-field-section="TOV"]` and no `[data-tp-need]`; a Post in `c-prog` still lists Caption and TOV in `[data-tp-need]`; Task types shows `[data-field-all-types]` checked; a new content type made through Settings gets the links.
   - put everything back afterwards.
-- [ ] T022 Type check (`npx tsc --noEmit`), then `npm run build`. Restart the server (kill `next-server` too). Then run:
+- [X] T022 Type check (`npx tsc --noEmit`), then `npm run build`. Restart the server (kill `next-server` too). Then run:
   - `npm run lab:sheet`: no new failures; `stage-owner-sync` and `campaign-colors` pass;
   - `realapp/campaign-owner-fields.cjs` and `realapp/task-panel-fields.cjs`;
   - spaces-lab with `LAB_PASSWORDS=lab-pass-1`: `us6`, `023-required`, `023-panel`, `023-types`, `024-`, `dates`.
 
   Fix any regressions.
-- [ ] T023 Take screenshots at 1440 × 900 and 390 × 844, in English and Arabic:
+- [X] T023 Take screenshots at 1440 × 900 and 390 × 844, in English and Arabic:
   - a campaign card on the board;
   - the panel with the badge and a stage owner in People;
   - the theme editor's switch;
@@ -144,7 +144,7 @@ Builds on spec 031 (the task panel's title row and People card), which is on thi
   - an Article with Caption and TOV.
 
   Send them, then open or update the PR. Don't merge it until the owner says "merge".
-- [ ] T024 Add a HANDOVER §7.zi note to `HANDOVER.md` covering:
+- [X] T024 Add a HANDOVER §7.zi note to `HANDOVER.md` covering:
   - campaign columns and tokens;
   - `syncStageOwner` and `via_stage`;
   - `via_all_types` links;

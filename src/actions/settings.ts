@@ -1,5 +1,6 @@
 'use server'
 
+import { linkNewType } from '@/lib/all-types-server'
 import { isPhotoLink } from '@/lib/photo'
 import { revalidatePath } from 'next/cache'
 import { prisma } from '@/lib/prisma'
@@ -172,6 +173,8 @@ export async function createContentType(
 
   try {
     await prisma.contentType.create({ data: { label: label.trim() } })
+    // Spec 033: a new type picks up the "All types" fields (Caption, TOV…).
+    await linkNewType(prisma, label.trim())
 
     // Seed default SLA rows (2 days per stage) for the new content type
     await Promise.all(

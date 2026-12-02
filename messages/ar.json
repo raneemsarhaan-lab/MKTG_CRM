@@ -4003,7 +4003,9 @@
     "switchedOff": "متوقف لعلامة {brand}",
     "choiceInUse": "{n, plural, one {مهمة واحدة تستخدم} other {# مهام تستخدم}} «{name}». هل تريد حذفه على أي حال؟ تبقى القيمة محفوظة في قاعدة البيانات.",
     "choiceRemoveAnyway": "احذف على أي حال",
-    "choiceKeep": "أبقِه"
+    "choiceKeep": "أبقِه",
+    "allTypes": "كل الأنواع",
+    "allTypesHint": "يظهر في كل أنواع المهام؛ ويكون مطلوبًا فقط حيث يطلبه النوع"
   },
   "types": {
     "eyebrow": "مساحة العمل",
@@ -4738,6 +4740,23 @@
     "needAnd": "{a} و{b}",
     "needAdd": "أضف",
     "factsSince": "في {stage} منذ {date}",
-    "factsPipeline": "مسار من {n} مرحلة"
+    "factsPipeline": "مسار من {n} مرحلة",
+    "stageOwner": "مكلّف (مسؤول المرحلة · {stage})",
+    "stageTag": "المرحلة · {stage}"
+  },
+  "campaign": {
+    "label": "حملة",
+    "tip": "الحملة: {name}",
+    "switch": "حملة خاصة",
+    "switchHint": "تظهر الحملة على مهامها كأبرز علامة",
+    "colour": "اللون",
+    "colourName": {
+      "campaign-1": "أحمر",
+      "campaign-2": "برتقالي",
+      "campaign-3": "بنفسجي",
+      "campaign-4": "أزرق",
+      "campaign-5": "أزرق مخضر",
+      "campaign-6": "أخضر"
+    }
   }
 }

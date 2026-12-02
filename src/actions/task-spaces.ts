@@ -5,6 +5,7 @@
  * team Space by hand, removing it, and the hand-off. A Space only lists a
  * task; removing it changes nothing else (FR-032).
  */
+import { syncStageOwners } from '@/lib/stage-owner-server'
 import { MEDIA_BOARDS, spaceForBoard } from '@/lib/media'
 import { dropStaleSubStages, requiredGate, requiredRefusal } from '@/lib/media-server'
 import { addAssignee } from '@/lib/needs-linked-task'
@@ -144,6 +145,8 @@ export async function handOff(
     return [...new Set(people)]
   })
   await dropStaleSubStages([taskId])
+  // Spec 033 (US2): leaving a review stage for Ready For Design drops its auto-added owner.
+  await syncStageOwners([taskId], member.id)
   await notifyAfter(async tx => {
     const out: string[] = []
     for (const who of added) {

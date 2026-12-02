@@ -9,6 +9,7 @@
  * built-in column at its default position, so a move only renumbers.
  * Values follow the existing row rule: owner, assignee, admin or superuser.
  */
+import { linkNewType } from '@/lib/all-types-server'
 import { randomUUID } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { Prisma } from '@prisma/client'
@@ -443,6 +444,8 @@ export async function addContentType(label: string): Promise<{ success: true; la
       create: { stage_id: r.stage_id, content_type_label: name, max_business_days: r.max_business_days },
     })),
   ])
+  // Spec 033: a new type picks up the "All types" fields (Caption, TOV…).
+  await linkNewType(prisma, name)
   revalidatePath('/board')
   revalidatePath('/settings')
   return { success: true, label: name }

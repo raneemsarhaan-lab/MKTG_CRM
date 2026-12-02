@@ -50,6 +50,7 @@ import { TypePicker } from '@/components/types/TypePicker'
 import { DescriptionLabel, PanelFieldSections, PanelTopFields, REQUIRED_EVENT, hasSections, openSectionField, usePanelFieldInfo } from '@/components/fields/PanelFields'
 import { TASK_PROPS, addable, listRows, neededFor, spaceFieldProps, type PropCtx } from './taskProps'
 import { TaskPeople } from './TaskPeople'
+import { campaignVars } from '@/lib/stage-owner'
 import { useCardFields } from '@/components/fields/CardFields'
 import { TypeIcon } from '@/components/types/TypeIcon'
 import { typeName } from '@/lib/task-types'
@@ -780,6 +781,7 @@ export function TaskModal({
   const cardFields  = useCardFields()
   const withSections = hasSections(task, cardFields?.fields, cardFields?.links)
   const tTp         = useTranslations('taskPanel')
+  const tCamp       = useTranslations('campaign')
   // Spec 031: the task's Space fields, for the list, the Add menu and the needed-next note.
   const fieldInfo   = usePanelFieldInfo(task)
   useEffect(() => { setJustAdded(new Set()); setOpenKey(null); setTpPop(null) }, [task.id])
@@ -1999,6 +2001,16 @@ export function TaskModal({
                     </div>
                   )
                 })()}
+                {/* Spec 033: a special campaign, as a badge in its colour after the flag. */}
+                {(() => {
+                  const camp = cardFields?.themes.find(th => th.id === task.project_id)
+                  if (!camp?.campaign) return null
+                  return (
+                    <span className="fx-campaign-badge" data-tp-campaign={camp.name} title={tCamp('tip', { name: camp.name })} style={campaignVars(camp.campaign_color)}>
+                      <span aria-hidden="true">★</span>{camp.name}
+                    </span>
+                  )
+                })()}
               </div>
 
               {/* ── Spec 031: the quiet line — the due date, then the stage ── */}
@@ -2102,7 +2114,7 @@ export function TaskModal({
                       <Field label={tTp('people')}>
                         <TaskPeople taskId={task.id} ownerId={task.task_owner_id} ownerName={task.task_owner.name}
                           assigneeIds={task.assignee_ids?.length ? task.assignee_ids : task.assignee_id ? [task.assignee_id] : []}
-                          hours={task.assignee_hours ?? {}} members={members} canEdit={canEdit}
+                          hours={task.assignee_hours ?? {}} via={task.assignee_via ?? {}} stageName={st => nameOf(st as StageId)} members={members} canEdit={canEdit}
                           onOwner={id => saveField(tPanel('owner'), { task_owner_id: id })} />
                       </Field>
                     ) : k === 'publish' ? (

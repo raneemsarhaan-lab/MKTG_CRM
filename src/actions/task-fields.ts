@@ -11,6 +11,7 @@ import { prisma } from '@/lib/prisma'
 import { getSessionMember, requireTaskCreator } from '@/lib/authz'
 import { canActOn } from '@/lib/task-access'
 import { mapTaskField } from '@/lib/mappers'
+import { linkAllTypes } from '@/lib/all-types-server'
 import { ALL_STAGES } from '@/lib/stage-meta'
 import { MAX_CHOICES, MAX_FIELD_NAME, applies, convertValue, isFieldKind, newChoiceId, optionIdsIn, parseValue } from '@/lib/task-fields'
 import type { FieldKind, FieldOption, TaskFieldDef } from '@/types/index'
@@ -47,6 +48,8 @@ function cleanOptions(kind: FieldKind, raw: unknown, before?: { current: string[
   if (kind === 'rating') out.max = typeof o.max === 'number' && o.max >= 3 && o.max <= 10 ? Math.trunc(o.max) : 5
   if (o.place === 'top' || o.place === 'below') out.place = o.place
   if (o.default_on === false) out.default_on = false
+  // Spec 033: applies to every type (through optional links; see setAllTypes).
+  if (o.all_types === true) out.all_types = true
   const h = o.hint && typeof o.hint === 'object' ? o.hint as Record<string, unknown> : null
   if (h && typeof h.en === 'string' && h.en.trim()) out.hint = { en: h.en.trim().slice(0, 80), ar: typeof h.ar === 'string' && h.ar.trim() ? h.ar.trim().slice(0, 80) : null }
   return out
@@ -163,7 +166,30 @@ export async function attachField(typeLabel: string, fieldId: string, opts: { re
   await prisma.taskTypeField.upsert({
     where: { type_label_field_id: { type_label: typeLabel, field_id: fieldId } },
     create: { type_label: typeLabel, field_id: fieldId, required_from: req, default_value: def as object ?? undefined, position },
-    update: { required_from: req, ...(opts.default_value !== undefined ? { default_value: (def ?? null) as object } : {}), ...(opts.position !== undefined ? { position } : {}) },
+    // Spec 033: a link set by hand is no longer the "All types" switch's, so switching off keeps it.
+    update: { required_from: req, via_all_types: false, ...(opts.default_value !== undefined ? { default_value: (def ?? null) as object } : {}), ...(opts.position !== undefined ? { position } : {}) },
+  })
+  revalidate()
+  return { success: true }
+}
+
+/**
+ * Spec 033 (US3): "All types" — the field applies to every task type, now and later. Switching on adds an
+ * optional link for each type that has none (marked via_all_types); switching off removes only those, so a
+ * type that requires the field (a Post before C-Review) keeps its link. New types get the links when made.
+ */
+export async function setAllTypes(fieldId: string, on: boolean): Promise<{ success: true } | Fail> {
+  const auth = await requireTaskCreator()
+  if (auth.error) return { success: false, error: auth.error }
+  const field = await prisma.taskField.findUnique({ where: { id: fieldId } })
+  if (!field) return { success: false, error: 'not_found' }
+  const options = { ...((field.options ?? {}) as Record<string, unknown>) }
+  if (on) options.all_types = true
+  else delete options.all_types
+  await prisma.$transaction(async tx => {
+    await tx.taskField.update({ where: { id: fieldId }, data: { options: options as object } })
+    if (on) await linkAllTypes(tx, [fieldId])
+    else await tx.taskTypeField.deleteMany({ where: { field_id: fieldId, via_all_types: true } })
   })
   revalidate()
   return { success: true }

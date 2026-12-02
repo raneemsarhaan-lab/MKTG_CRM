@@ -478,7 +478,9 @@ export function TaskSheet({ data, tasks, groups, hideBrand = false, showSpace = 
       return <><span className="fx-gs-gut">{groupOf.has(row.key) ? <i className="fx-gs-line" aria-hidden="true" /> : null}</span><span className="fx-gs-no">{numbers.get(row.key) ?? ''}</span></>
     },
     cellRole: (_row, col) => (col === 'title' ? 'rowheader' : 'gridcell'),
-    cellClass: (_row, col) => ['fx-sheet-td', isField(col) ? 'is-task-field' : `is-${col}`, col === 'rowNo' ? 'is-frozen-no' : '', col === 'title' ? 'is-frozen-title' : '', isCustom(col) ? `is-custom ${cl.custom.cellClass(col)}` : ''].filter(Boolean).join(' '),
+    cellClass: (row, col) => ['fx-sheet-td', isField(col) ? 'is-task-field' : `is-${col}`, col === 'rowNo' ? 'is-frozen-no' : '', col === 'title' ? 'is-frozen-title' : '', isCustom(col) ? `is-custom ${cl.custom.cellClass(col)}` : '',
+      // Spec 033: a special campaign's Theme cell takes its colour.
+      col === 'theme' && row.kind === 'task' ? (th => (th?.campaign ? `fx-campaign-cell fx-camp-${th.campaign_color ?? 'campaign-1'}` : ''))(data.themes.find(th => th.id === row.task.project_id)) : ''].filter(Boolean).join(' '),
     isText,
     textValue: (row, col) => (row.kind === 'task' ? shown(row.task, col) : ''),
     isMenu,

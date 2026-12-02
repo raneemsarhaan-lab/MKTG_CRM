@@ -46,9 +46,13 @@ module.exports = (EMAIL, psql, ok) => {
         const id = task(`Lab start ${rnd()}`, { due: '2026-12-10', hours: 10 })
         try {
           await go(`/spaces/planning?view=board&task=${id}`)
-          await page.waitForSelector('[data-start-date]')
-          ok((await page.getAttribute('[data-start-date]', 'data-start-date')) === '', 'empty unless set')
-          await setDate(page, '[data-start-date]', '2026-12-06')
+          // Spec 031: an empty Start date waits behind "＋ Add a field"; picking it opens its picker.
+          await page.waitForSelector('[data-tp-add]')
+          ok(!(await page.$('[data-start-date]')), 'not shown while empty')
+          await page.click('[data-tp-add]')
+          await page.click('[data-tp-add-item="start"]')
+          const first = page.locator('[data-start-date] input[type="date"]')
+          await first.fill('2026-12-06'); await first.press('Enter'); await page.waitForTimeout(1800)
           ok(psql(`select start_date::text from tasks where id='${id}'`) === '2026-12-06', 'start saved')
           await setDate(page, '[data-start-date]', '2026-12-12')
           ok(psql(`select start_date::text from tasks where id='${id}'`) === '2026-12-06', 'a start after the due date is refused')

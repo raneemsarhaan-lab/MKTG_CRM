@@ -1,5 +1,6 @@
 'use client'
 
+import { campaignVars } from '@/lib/stage-owner'
 import { CardEditTarget } from '@/components/fields/CardEditor'
 import { CardMoreMenu } from './CardActions'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -188,6 +189,7 @@ function CardBody({ task, currentStageOwner, slaConfig, today }: {
   const tEdit = useTranslations('cardEdit')
   const tPanel = useTranslations('panel')
   const tRepeat = useTranslations('repeat')
+  const tCamp = useTranslations('campaign')
   const theme = ctx?.themes.find(th => th.id === task.project_id)
   const pillar = theme?.pillars.find(p => p.id === task.pillar_id)
   const tagList = (task.tag_ids ?? []).map(id => ctx?.tags.find(x => x.id === id)).filter((x): x is NonNullable<typeof x> => !!x)
@@ -195,14 +197,23 @@ function CardBody({ task, currentStageOwner, slaConfig, today }: {
   // A video file on the task (newest first): the card shows its frame, a play button and its length.
   const video = [...(task.attachments ?? [])].reverse().find(a => !isLinkAttachment(a) && a.url && (a.content_type?.startsWith('video/') || attachmentKind(a.filename) === 'video'))?.url ?? null
 
+  const hasCover = featureOn(task.brand, 'covers') && !!(video || cover)
+  const campaign = theme?.campaign ? theme : null
   return (
     <>
+      {/* Spec 033: a special campaign is the card's first and boldest label — a strip flush with its top. */}
+      {campaign && (
+        <div className="fx-campaign-strip" data-card-campaign={campaign.name} title={tCamp('tip', { name: campaign.name })}
+          style={{ ...campaignVars(campaign.campaign_color), margin: `-${PAD}px -${PAD}px ${hasCover ? 0 : PAD}px`, width: 'auto', borderRadius: '11px 11px 0 0' }}>
+          <span aria-hidden="true">★ </span>{campaign.name}
+        </div>
+      )}
       {/* Boards UI (user, 25 Nov 2026): a card with an image shows it as a full-width cover, 140px tall,
           flush with the card's edges and a thin line under it; a video shows its frame with a play
           button and its length; a card with neither stays compact, text only.
           Spec 021 (US4): no cover when the brand has Cover images off. */}
       {featureOn(task.brand, 'covers') && (video || cover) && (
-        <div data-card-cover={video ? 'video' : 'image'} style={{ position: 'relative', margin: `-${PAD}px -${PAD}px ${PAD}px`, height: COVER_H, overflow: 'hidden', borderRadius: '11px 11px 0 0', borderBottom: `1px solid ${PIPE.border}`, background: video ? '#14131A' : PIPE.surface }}>
+        <div data-card-cover={video ? 'video' : 'image'} style={{ position: 'relative', margin: `${campaign ? 0 : -PAD}px -${PAD}px ${PAD}px`, height: COVER_H, overflow: 'hidden', borderRadius: campaign ? 0 : '11px 11px 0 0', borderBottom: `1px solid ${PIPE.border}`, background: video ? '#14131A' : PIPE.surface }}>
           {video
             ? <VideoCover src={video} poster={cover} />
             : <ImageWithFallback src={cover} alt="" loading="lazy" style={{ width: '100%', height: COVER_H, objectFit: 'cover', display: 'block' }}
@@ -289,8 +300,9 @@ function CardBody({ task, currentStageOwner, slaConfig, today }: {
           {shows('start') && <CardEditTarget task={task} field="start" label={tEdit('change', { field: tEdit('start') })}><span data-card-start="" dir="auto">{tEdit('startLine', { date: task.start_date ? task.start_date.slice(0, 10) : tEdit('empty') })}</span></CardEditTarget>}
           {(shows('theme') || shows('pillar')) && (
             <span data-card-theme="" style={{ display: 'inline-flex', gap: 4 }}>
-              {shows('theme') && <CardEditTarget task={task} field="theme" label={tEdit('change', { field: tEdit('theme') })}><span>{theme?.name ?? tEdit('noTheme')}</span></CardEditTarget>}
-              {shows('theme') && shows('pillar') && <span aria-hidden="true">›</span>}
+              {/* Spec 033: a campaign's name is already the strip at the top. */}
+              {shows('theme') && !campaign && <CardEditTarget task={task} field="theme" label={tEdit('change', { field: tEdit('theme') })}><span>{theme?.name ?? tEdit('noTheme')}</span></CardEditTarget>}
+              {shows('theme') && !campaign && shows('pillar') && <span aria-hidden="true">›</span>}
               {shows('pillar') && <CardEditTarget task={task} field="pillar" label={tEdit('change', { field: tEdit('pillar') })}><span data-card-pillar="">{pillar?.name ?? tEdit('noPillar')}</span></CardEditTarget>}
             </span>
           )}

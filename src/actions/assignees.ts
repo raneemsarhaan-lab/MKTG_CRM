@@ -35,10 +35,12 @@ export async function setAssignees(taskId: string, list: { member_id: string; ho
 
   const oldLead = task.assignee_id
   const lead = clean[0]?.member_id ?? null
+  // Spec 033: who a stage's owner rule added keeps that mark while they stay; anyone added here is by hand.
+  const via = new Map((await prisma.taskAssignee.findMany({ where: { task_id: taskId }, select: { member_id: true, via_stage: true } })).map(r => [r.member_id, r.via_stage]))
   await prisma.$transaction([
     prisma.task.update({ where: { id: taskId }, data: { assignee_id: lead, updated_at: new Date() } }),
     prisma.taskAssignee.deleteMany({ where: { task_id: taskId } }),
-    prisma.taskAssignee.createMany({ data: clean.map((x, i) => ({ task_id: taskId, member_id: x.member_id, position: i, hours: hours(x.hours) })) }),
+    prisma.taskAssignee.createMany({ data: clean.map((x, i) => ({ task_id: taskId, member_id: x.member_id, position: i, hours: hours(x.hours), via_stage: i === 0 ? null : via.get(x.member_id) ?? null })) }),
   ])
   // D12: only the lead's Spaces join Shows in.
   if (lead !== oldLead) await changeAssigneeSpaces(prisma, task, oldLead, lead, me.id)

@@ -4068,3 +4068,28 @@ body:has(.fx-pc-scrim) .fx-sheet-toast { z-index: 95; }
   .fx-tp-row { grid-template-columns: minmax(88px, 38%) minmax(0, 1fr); }
   .fx-tp-pop { position: fixed; inset-inline: 16px; top: auto; bottom: 16px; max-width: none; max-height: 60vh; }
 }
+
+/* ── Spec 033: special campaigns — six colours that read well with white text ── */
+:root {
+  --campaign-1: #C8102E; --campaign-1-tint: #FBE4E8;
+  --campaign-2: #C2410C; --campaign-2-tint: #FDEBDF;
+  --campaign-3: #7C3AED; --campaign-3-tint: #EFE7FD;
+  --campaign-4: #1D4ED8; --campaign-4-tint: #E3EAFB;
+  --campaign-5: #0F766E; --campaign-5-tint: #DDF1EF;
+  --campaign-6: #15803D; --campaign-6-tint: #E0F2E6;
+  --tp-stage: #7C3AED;
+}
+.fx-campaign-strip { display: block; width: 100%; box-sizing: border-box; padding: 6px 12px; color: #fff; font-weight: 800; font-size: 12.5px; line-height: 1.3; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--campaign, var(--campaign-1)); }
+.fx-campaign-badge { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 26px; margin-top: 9px; padding: 0 10px; border-radius: 13px; color: #fff; font-weight: 800; font-size: 12.5px; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; background: var(--campaign, var(--campaign-1)); }
+.fx-campaign-cell, .fx-sheet-tr.fx-campaign-cell > * { background: var(--campaign-tint, var(--campaign-1-tint)) !important; color: var(--campaign, var(--campaign-1)) !important; font-weight: 800; }
+.fx-campaign-swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+.fx-campaign-swatches button { width: 26px; height: 26px; border-radius: 50%; border: none; cursor: pointer; padding: 0; background: var(--campaign); }
+.fx-campaign-swatches button[aria-checked="true"] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--tp-ink, #18233F); }
+.fx-tp-badge.is-stage { background: var(--tp-stage); font-size: 7px; }
+.fx-tp-stagetag { font-size: 11px; font-weight: 700; color: var(--tp-stage); background: #F1EAFE; border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
+.fx-camp-campaign-1 { --campaign: var(--campaign-1); --campaign-tint: var(--campaign-1-tint); }
+.fx-camp-campaign-2 { --campaign: var(--campaign-2); --campaign-tint: var(--campaign-2-tint); }
+.fx-camp-campaign-3 { --campaign: var(--campaign-3); --campaign-tint: var(--campaign-3-tint); }
+.fx-camp-campaign-4 { --campaign: var(--campaign-4); --campaign-tint: var(--campaign-4-tint); }
+.fx-camp-campaign-5 { --campaign: var(--campaign-5); --campaign-tint: var(--campaign-5-tint); }
+.fx-camp-campaign-6 { --campaign: var(--campaign-6); --campaign-tint: var(--campaign-6-tint); }
