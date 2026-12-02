@@ -17,7 +17,7 @@ There are no database or API changes. The panel builds this model on the page fr
 
 **Title row**: `brand` (icon before the title), then `priority` (flag after it).
 **List, first row**: `people` (owner + assignees in one group), above `type`.
-**Quiet line** (always in this order): `due` → `stage`.
+**Quiet line** (always in this order): `due`, then `stage` (no arrow).
 **Subtle line**: `spaces` ("Also in …").
 **Hidden in the panel**: `hours` (Time estimate).
 **Facts**: `stageSince`, `pipeline`, `created`.

@@ -8,7 +8,7 @@ The action line sits directly under the title, as a wrapping flex row.
 |---|---|---|---|
 | Stage | `[data-tp-chip="stage"]` | a plain dropdown: colour dot, current stage name, ▾ | today's stage menu (with the same required-from check) |
 | People (first row of the list, above Type) | `[data-tp-row="people"]` | owner avatar with ★ badge (`[data-tp-role="owner"]`), a divider, assignee avatars with the lead's "1" badge (`[data-tp-role="lead"]`, `[data-tp-role="assignee"]`), "+"; each avatar's tooltip gives name and role | a card `[data-tp-people]` with an Owner section (Change → today's owner picker) and an Assignees section (Lead, Make lead, ✕, ＋ Add someone → today's assignee picker) |
-| Due (under the title, first) | `[data-tp-chip="due"]` | quiet grey text "Due Mon 23 Nov", no border; overdue adds "· N days late" in the danger token; followed by a muted → | today's due picker, including "Reset to auto" |
+| Due (under the title, first) | `[data-tp-chip="due"]` | quiet grey text "Due Mon 23 Nov", no border; overdue adds "· N days late" in the danger token; no arrow before the stage | today's due picker, including "Reset to auto" |
 | Brand (before the title) | `[data-tp-brand]` | the brand's logo or letter mark, 26 px; name in the tooltip | searchable brand list (today's brand picker) |
 | Priority (after the title) | `[data-tp-chip="priority"]` | flag icon only, coloured by level (danger / warning / primary / muted tokens); name in the tooltip | today's priority menu; hidden if switched off |
 

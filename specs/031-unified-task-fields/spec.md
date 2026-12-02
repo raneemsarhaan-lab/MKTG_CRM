@@ -3,7 +3,7 @@
 **Feature Branch**: `claude/nice-noether-x4rgei` (spec folder `031-unified-task-fields`)
 **Created**: 2026-12-02 · **Revised**: 2026-12-02 (sixth preview)
 **Status**: Draft
-**Input**: Owner, 2 Dec 2026: "we need to unify the labels and fields section on the tasks", then "it still not easy to use. Simplify the UI/UX and show me a preview.", then six changes to the second preview (stage as a plain dropdown, due date and priority under the title, owner as an avatar right of the title, a subtle "Shows in", Time estimate hidden, assignees as avatars only), then "combine the assignee and owner together with icons showing who is who", then "make them next to titles", then "below title date in subtle way → stage; add next to title the priority", then priority as a flag icon only, and finally "move group of people above the type; move brand before the title".
+**Input**: Owner, 2 Dec 2026: "we need to unify the labels and fields section on the tasks", then "it still not easy to use. Simplify the UI/UX and show me a preview.", then six changes to the second preview (stage as a plain dropdown, due date and priority under the title, owner as an avatar right of the title, a subtle "Shows in", Time estimate hidden, assignees as avatars only), then "combine the assignee and owner together with icons showing who is who", then "make them next to titles", then "below title date in subtle way → stage; add next to title the priority", then priority as a flag icon only, then "move group of people above the type; move brand before the title", and "remove arrow between stage and date".
 **Design**: `design/031-unified-task-fields-v6.html` (awaiting approval). It replaces v1–v5, each changed at the owner's request.
 
 ## Context
@@ -16,14 +16,14 @@ The first preview merged them into one grouped list of about 19 rows. It was sti
 
 ### User Story 1: Act on a task from its header (Priority: P1)
 
-The brand is an icon (its logo or letter mark) before the title; hovering shows its name and clicking opens a searchable brand list. The priority is a flag icon only after the title; its colour gives the level (red Urgent, orange High, blue Normal, grey Low), hovering shows the name and clicking opens today's priority menu. Under the title, one quiet line holds the due date as grey text (red only for "N days late"), then →, then the stage as a plain dropdown showing only the current stage. There are no labels; each control has a tooltip with the name(s) and a screen-reader name. Clicking one opens the same control as today.
+The brand is an icon (its logo or letter mark) before the title; hovering shows its name and clicking opens a searchable brand list. The priority is a flag icon only after the title; its colour gives the level (red Urgent, orange High, blue Normal, grey Low), hovering shows the name and clicking opens today's priority menu. Under the title, one quiet line holds the due date as grey text (red only for "N days late"), then the stage as a plain dropdown showing only the current stage. There are no labels; each control has a tooltip with the name(s) and a screen-reader name. Clicking one opens the same control as today.
 
 The people are the first row of the details list, above Type: one group of avatars with the owner (★ badge), a thin divider, the assignees (the lead with a "1" badge) and "+". Clicking the group opens one card with an Owner section and an Assignees section.
 
 **Independent test**: Open a task. Change the brand and the priority from the title row, the due date and the stage from the quiet line under it, and the owner and assignees from the People row.
 
 **Acceptance**
-1. **Given** any task, **Then** the brand icon sits before the title, the priority flag right after it (a long title wraps; they stay beside it), and under the title a quiet line shows the due date → the stage dropdown (current stage only).
+1. **Given** any task, **Then** the brand icon sits before the title, the priority flag right after it (a long title wraps; they stay beside it), and under the title a quiet line shows the due date, then the stage dropdown (current stage only).
 2. **Given** an overdue task, **Then** the due date says how late it is in red; a manual due date still offers "Reset to auto" in its picker.
 3. **Given** the People row (first in the list, above Type), **Then** the owner shows first with a ★ badge, the assignees follow with the lead marked "1", every avatar shows its name and role on hover, and "+" adds someone. If the owner is also an assignee, they appear once in each part.
 4. **Given** a feature a brand has switched off (for example priorities), **Then** its chip is not shown.
@@ -66,7 +66,7 @@ Read-only facts ("In F-Check since Wed 2 Dec · 10-stage pipeline · Created 18 
 ## Requirements
 
 ### Functional Requirements
-- **FR-001**: The brand MUST be an icon before the title and the priority a flag icon only (colour by level) after it. Under the title, the due date MUST be quiet grey text (red only when late), followed by → and the stage as a plain dropdown showing only the current stage. No labels. The owner and assignees MUST be one group of avatars in the first row of the details list, above Type, with a badge for the owner (★) and the lead assignee (1); clicking it MUST open one card to change the owner and the assignees. Each MUST have a tooltip and an accessible name.
+- **FR-001**: The brand MUST be an icon before the title and the priority a flag icon only (colour by level) after it. Under the title, the due date MUST be quiet grey text (red only when late), followed by the stage as a plain dropdown showing only the current stage. No labels. The owner and assignees MUST be one group of avatars in the first row of the details list, above Type, with a badge for the owner (★) and the lead assignee (1); clicking it MUST open one card to change the owner and the assignees. Each MUST have a tooltip and an accessible name.
 - **FR-002**: Every other property MUST appear in one list under that line, only when it has a value, with one label per row, and no group headings, icons or "Empty" rows. "Shows in" MUST be a subtle grey line, not a row. Time estimate MUST NOT show in the panel.
 - **FR-003**: A "＋ Add a field" button MUST list the empty properties the person may edit; picking one MUST add its row and open its control. Clearing a value MUST remove the row.
 - **FR-004**: When the next stage requires empty fields, an amber note MUST name them, with an Add button.
