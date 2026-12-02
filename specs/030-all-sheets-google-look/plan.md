@@ -19,6 +19,7 @@ Spec 029 put the Google Sheets look on the grid that draws the Space sheets and 
 **Performance Goals**: no change to render cost (CSS and one model flag per grid); 25 px rows show more rows per screen, which is within the grid's existing virtualisation
 **Constraints**: FR-004 (saved blank data untouched), FR-006 (no behaviour change), tokens only for colours
 **Scale/Scope**: ~6 files (`GridCore.tsx`, `TaskSheet.tsx`, `BlankSheet.tsx`, `globals.css`, `ViewHost.tsx`, `BrandPage.tsx`), a few strings for the fold box (reusing `theme.collapse` / `theme.expand` wording)
+**Builds on**: spec 032 (merged): wrap and rotation are already generic in `GridCore`. The task sheet's auto-height base moves to 25 px, and blank tabs' auto height follows the board sheets' rule under the Google look (research R9).
 
 ## Constitution Check
 
@@ -31,7 +32,7 @@ Spec 029 put the Google Sheets look on the grid that draws the Space sheets and 
 | V. Cultural UX | Arabic mirrors; letters stay A, B, C as in Google Sheets; fold labels in EN/AR | ✅ planned |
 | VI. State Architecture | Folds as page state like the Content sheet; no new persisted state | ✅ |
 
-No violations. Re-checked after Phase 1: unchanged (build gated on the design).
+No violations. Re-checked after Phase 1 and again after spec 032 merged: unchanged. The build is still gated on the design.
 
 ## Project Structure
 
@@ -50,8 +51,8 @@ specs/030-all-sheets-google-look/
 ```text
 src/components/sheet/GridCore.tsx      # write rowNoWidth as --gs-no on the grid
 src/app/globals.css                    # .is-google frozen column uses var(--gs-no); group band; blank-tab gutter with outline
-src/components/views/TaskSheet.tsx     # look 'google', letters, text-only headings, group band + fold box, collapsed state
-src/components/sheets/BlankSheet.tsx   # look 'google'; letters above names in the Content look
+src/components/views/TaskSheet.tsx     # look 'google', letters, text-only headings, group band + fold box, collapsed state; autoHeight base G_ROW_H (R9)
+src/components/sheets/BlankSheet.tsx   # look 'google'; letters above names in the Content look; autoH under the Google look: wrap/turn/size only, above 25 px (R9)
 src/components/views/ViewHost.tsx      # an optional switch slot after the crumbs (brand pages)
 src/components/views/BrandPage.tsx     # Brand · Assets · Settings into that slot
 scripts/spreadsheet-lab/realapp/all-sheets-look.cjs   # new check
