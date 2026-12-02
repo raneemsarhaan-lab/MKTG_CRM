@@ -2,7 +2,7 @@
 
 **Branch**: `claude/nice-noether-x4rgei` (spec folder `031-unified-task-fields`) | **Date**: 2026-12-02 | **Spec**: [spec.md](./spec.md)
 **Input**: Feature specification from `specs/031-unified-task-fields/spec.md` (revised after the first preview)
-**Design**: `design/031-unified-task-fields-v4.html` ⏳ awaiting the owner's approval
+**Design**: `design/031-unified-task-fields-v6.html` ⏳ awaiting the owner's approval
 
 ## Summary
 
@@ -47,7 +47,7 @@ Every control inside is the one used today (the stage menu, assignee picker, dat
 | I. Design System Fidelity | Chips, list rows, menu and note use existing tokens (`--fx-*`, warning amber); no literal colours in components | ✅ planned |
 | II. Workflow Integrity | Stage moves, next step, required-from refusals and auto due dates go through the same handlers | ✅ unchanged |
 | III. Role-Based Access | `canEdit` and the brand switch-offs gate chips, rows and "Add a field" exactly as they gate today's rows | ✅ planned |
-| IV. Design-Driven Development | Nothing is built until `design/031-unified-task-fields-v4.html` is approved | ⏳ **gate open: awaiting approval** |
+| IV. Design-Driven Development | Nothing is built until `design/031-unified-task-fields-v6.html` is approved | ⏳ **gate open: awaiting approval** |
 | V. Cultural UX | The line and list mirror in Arabic; every new string is in EN and AR; Arabic dates | ✅ planned |
 | VI. State Architecture | "Just added" rows are page state that is cleared on close; nothing new is persisted | ✅ |
 

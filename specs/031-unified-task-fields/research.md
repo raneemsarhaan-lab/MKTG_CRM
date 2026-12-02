@@ -7,10 +7,12 @@
 | Today | New place |
 |---|---|
 | Status (stage) | Action line: plain dropdown, current stage only (no next-step button) |
-| Owner and assignees | Next to the title: one people group; owner first with a ★ badge, divider, assignees with the lead's "1" badge, "+"; one card to change both |
+| Owner and assignees | First row of the details list, above Type: one people group; owner first with a ★ badge, divider, assignees with the lead's "1" badge, "+"; one card to change both |
 | Due date (auto / manual, overdue) | Action line: date chip, red with "N days late" when overdue |
 | Priority | Action line: flag chip |
-| Brand, Type, Theme, Pillar, Plan step / linked task, Cover image | Details list, only when filled |
+| Brand | Icon before the title (click to change) |
+| Priority | Flag icon only after the title |
+| Type, Theme, Pillar, Plan step / linked task, Cover image | Details list, only when filled |
 | Shows in (spaces) | A quiet grey line under the list |
 | Publishing date, Start date, Repeat, Tags | Details list, only when filled |
 | Time estimate | Not shown in the panel (owner's call); still on the sheets |
