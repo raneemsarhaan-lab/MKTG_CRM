@@ -2,7 +2,7 @@
 
 **Branch**: `claude/nice-noether-x4rgei` (spec folder `033-campaigns-stage-owners-fields`) | **Date**: 2026-12-02 | **Spec**: [spec.md](./spec.md)
 **Input**: Feature specification from `specs/033-campaigns-stage-owners-fields/spec.md`
-**Design**: `design/033-campaigns-stage-owners-fields.html` ⏳ awaiting the owner's approval
+**Design**: `design/033-campaigns-stage-owners-fields.html`, ✅ approved by the owner (2 Dec 2026)
 
 ## Summary
 
@@ -61,11 +61,11 @@ Three small, independent changes:
 | I. Design System Fidelity | Campaign colours are 6 tokens (`--campaign-1…6`) in `globals.css`, with white-text contrast of at least 4.5:1; the strip and badge use them | ✅ planned |
 | II. Workflow Integrity | No move rule changes. The stage-owner sync runs inside the move's transaction, after the move is allowed; a failed sync never blocks a move (it logs) | ✅ planned |
 | III. Role-Based Access | Campaign switch: admin, superuser or theme owner (the existing theme-edit check). "All types": admins (the existing Task types page rule). Auto-assigned owners get the same rights as any assignee | ✅ |
-| IV. Design-Driven Development | Card strip, panel badge, theme editor switch, People "stage" mark and Task types "All types" are all in `design/033-campaigns-stage-owners-fields.html` | ⏳ **gate open: awaiting approval** |
+| IV. Design-Driven Development | Card strip, panel badge, theme editor switch, People "stage" mark and Task types "All types" are all in `design/033-campaigns-stage-owners-fields.html` | ✅ approved 2 Dec 2026 |
 | V. Cultural UX | Strip and badge mirror in Arabic; the ★ sits at the start; all strings in EN and AR | ✅ planned |
 | VI. State Architecture | New state is persisted in columns that `db push` adds; no client-only state | ✅ |
 
-No violations. The build waits on gate IV. Re-checked after Phase 1: unchanged.
+No violations. All gates pass. Re-checked after Phase 1 and after approval: unchanged.
 
 ## Project Structure
 
@@ -100,9 +100,9 @@ scripts/data/033-caption-tov-all-types.sql # one-off: set all_types on Caption a
 
 ## Phases
 
-- **Phase 0, Research** ([research.md](./research.md)): R1–R8.
+- **Phase 0, Research** ([research.md](./research.md)): R1–R9.
 - **Phase 1, Design** ([data-model.md](./data-model.md), [contracts/ui.md](./contracts/ui.md), [quickstart.md](./quickstart.md)).
-- **Phase 2, Tasks**: `/speckit-tasks` after the design is approved.
+- **Phase 2, Tasks**: `/speckit-tasks`.
 
 ## Complexity Tracking
 

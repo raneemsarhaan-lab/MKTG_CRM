@@ -81,3 +81,21 @@
 **Decision**: nothing is back-filled. The rule applies from the first move after release.
 
 **Rationale**: auto-assigning everyone on hundreds of in-review tasks at deploy would send a burst of notifications. The quickstart notes it, and the owner can ask for a one-off back-fill.
+
+## R9. Every path that moves a task (checked in the code)
+
+**Facts**:
+- `setTaskStage` (`src/actions/tasks.ts`, status write at line 170) serves the panel's stage dropdown, the board (`KanbanBoard`), the sheets (`TaskSheet`, and `sheet-links.ts` line 133), My tasks and the Inbox (Moves and Send back).
+- `moveTask` (line 97) remains for older callers.
+- The Space hand-off writes `r-design` in `task-spaces.ts` (line 139).
+- `content-rows.ts` (line 412) sets the stage when it makes a media task. That is a creation, not a move.
+
+**Decision**:
+- Call `syncStageOwner` at the three move writes: `setTaskStage`, `moveTask` and the hand-off. That covers every UI path.
+- Creation paths don't run the rule. They start at To Do or Ready For Design, which have no owner.
+
+**Rationale**: three call sites cover every move, and the pure `syncPlan` keeps them consistent.
+
+**Confirmed by the owner (design approval, 2 Dec 2026)**:
+- R2: the strip and badge.
+- R5: auto-added owners are removed when the task moves on.

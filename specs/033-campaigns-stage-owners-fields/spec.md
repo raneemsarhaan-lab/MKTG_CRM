@@ -2,13 +2,13 @@
 
 **Feature Branch**: `claude/nice-noether-x4rgei` (spec folder `033-campaigns-stage-owners-fields`)
 **Created**: 2026-12-02
-**Status**: Draft
+**Status**: Ready for tasks
 **Input**: Owner, 2 Dec 2026:
 1. "add a label/something to highlight special campaigns (I guess its already themes) but to be very highlighted in the task as the latest label"
 2. "when a task in stage, owner of stage automatically get assigned to the task"
 3. "caption and tov is allowed to certain types of tasks and it should be allowed to all types"
 
-**Design**: `design/033-campaigns-stage-owners-fields.html` (awaiting approval).
+**Design**: `design/033-campaigns-stage-owners-fields.html`, ✅ approved by the owner (2 Dec 2026), with both defaults shown on it.
 
 ## Context
 
@@ -94,6 +94,7 @@ Caption and TOV show on tasks of every type: Article, Deck, Design, Email, Repor
 
 ## Assumptions
 - "Special campaign" is a kind of theme, not a new object, as the owner guessed ("I guess it's already themes").
-- "As the latest label" is read as the most prominent and newest label on the task, shown before the others. The preview shows this so the owner can say if they meant something else.
-- Removing an auto-added stage owner when the task moves on keeps assignee lists short. The preview shows this choice for the owner to confirm.
-- Not built until the owner approves `design/033-campaigns-stage-owners-fields.html`.
+- "As the latest label" means the most prominent label on the task: the strip at the top of the card and the badge beside the title. Confirmed when the owner approved the preview.
+- An auto-added stage owner is removed when the task moves on. Confirmed when the owner approved the preview.
+- Built from the approved `design/033-campaigns-stage-owners-fields.html`.
+- Tasks created directly into a stage (e.g. a media task made at Ready For Design) don't run the owner rule until their first move. Ready For Design has no owner, so nothing is missed today.
