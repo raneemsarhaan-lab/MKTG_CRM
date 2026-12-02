@@ -805,6 +805,22 @@ export function TaskModal({
     }, 30)
     return () => window.clearTimeout(id)
   }, [openKey])
+  // Spec 031 (US3/AC2, T031): a move refused for an empty required field kept in the list (placed "top"),
+  // which the list hides while empty: its row joins the list and opens, as Caption and TOV are outlined.
+  const fieldInfoRef = useRef(fieldInfo)
+  fieldInfoRef.current = fieldInfo
+  useEffect(() => {
+    const on = (ev: Event) => {
+      const d = (ev as CustomEvent<{ taskId: string; missing: string[] }>).detail
+      if (d?.taskId !== task.id) return
+      const keys = fieldInfoRef.current.filter(f => f.place === 'top' && d.missing.includes(f.nameEn)).map(f => `cf:${f.id}`)
+      if (!keys.length) return
+      setJustAdded(prev => { const next = new Set(prev); for (const k of keys) next.add(k); return next })
+      setOpenKey(keys[0])
+    }
+    window.addEventListener(REQUIRED_EVENT, on)
+    return () => window.removeEventListener(REQUIRED_EVENT, on)
+  }, [task.id])
   const isPublished = task.status === 'publish'
 
 

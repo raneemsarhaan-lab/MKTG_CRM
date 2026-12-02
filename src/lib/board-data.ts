@@ -122,8 +122,12 @@ export async function loadBoardData(member: SessionMember, opts: { withTasks?: b
     // Sheet 2b: the Content sheet's rows.
     prisma.contentRow.findMany({ orderBy: [{ position: 'asc' }] }),
   ])
-  const linkedRowHeights: { content: Record<string, number>; video: Record<string, number> } = { content: {}, video: {} }
-  for (const h of rowHeights) linkedRowHeights[h.sheet_kind === 'linked_video' ? 'video' : 'content'][h.task_id] = h.height
+  // Spec 032 (T029): each board sheet's own heights, by its key; Content and Video also under their names.
+  const linkedRowHeights: { content: Record<string, number>; video: Record<string, number>; byKey: Record<string, Record<string, number>> } = { content: {}, video: {}, byKey: {} }
+  for (const h of rowHeights) {
+    (linkedRowHeights.byKey[h.sheet_kind] ??= {})[h.task_id] = h.height
+    if (h.sheet_kind === 'linked_content' || h.sheet_kind === 'linked_video') linkedRowHeights[h.sheet_kind === 'linked_video' ? 'video' : 'content'][h.task_id] = h.height
+  }
   const values: Record<string, Record<string, string>> = {}
   for (const v of sheetValues) (values[v.column_id] ??= {})[v.task_id] = v.value
 

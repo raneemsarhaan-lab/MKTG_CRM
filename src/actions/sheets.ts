@@ -1077,14 +1077,17 @@ export async function reorderSheets(folderId: string, ids: string[]): Promise<{ 
 // ─── linked sheets ──────────────────────────────────────────────────────────
 
 /**
- * Row heights on the Content and Video sheets (FR-044, FR-045): shared by the
- * team, one per task and sheet. Null puts a row back to the default. Any
- * member, like the column widths of spec 010.
+ * Row heights on the board sheets (FR-044, FR-045): shared by the team, one per
+ * task and sheet. Null puts a row back to the default. Any member, like the
+ * column widths of spec 010. Spec 032 (T029): every board sheet keeps its own,
+ * under its key ('linked_content', 'linked_video' or its 'tasks:…' key), with
+ * the same access check as its formatting.
  */
-export async function setLinkedRowHeights(kind: 'linked_content' | 'linked_video', entries: { taskId: string; height: number | null }[]): Promise<{ success: true } | Fail> {
+export async function setLinkedRowHeights(kind: 'linked_content' | 'linked_video' | `tasks:${string}`, entries: { taskId: string; height: number | null }[]): Promise<{ success: true } | Fail> {
   const m = await me()
   if (!m) return fail('not_authenticated')
-  if (kind !== 'linked_content' && kind !== 'linked_video') return fail('invalid')
+  if (kind !== 'linked_content' && kind !== 'linked_video' && !/^tasks:(space|brand|me):[0-9a-f-]{36}$/i.test(kind)) return fail('invalid')
+  if (kind.startsWith('tasks:') && !(await mayUseSheet(kind, m))) return fail('not_authorized')
   const list = entries.slice(0, 500)
   await prisma.$transaction(async tx => {
     for (const e of list) {

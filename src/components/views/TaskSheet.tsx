@@ -52,6 +52,7 @@ import { useMediaLinks } from '@/components/media/MediaLinks'
 import { canActOn } from '@/lib/task-access'
 import { setTaskStage, updateTask, type TaskPatch } from '@/actions/tasks'
 import { myNotes, setMyNote } from '@/actions/my-notes'
+import { setLinkedRowHeights } from '@/actions/sheets'
 import { handoffRequest } from '@/components/handoff/request'
 import { LinkedFormatsContext } from '@/components/sheets/format/context'
 import { useSheetColumns } from '@/components/sheet/useSheetColumns'
@@ -620,6 +621,9 @@ export function TaskSheet({ data, tasks, groups, hideBrand = false, showSpace = 
     taskOf, canRemove: () => false, insertRow: () => false,
     // Spec 032 (B1, B4): wrapped and turned cells grow their row.
     autoHeight: row => lf.autoHeight(row, c => model.widths[c] ?? 120, G_ROW_H),
+    // Spec 032 (T029): rows resized by hand keep their height, on this sheet only (its own key).
+    heights: inWorkbook ? data.linkedRowHeights?.byKey?.[sheet] : undefined,
+    saveHeights: inWorkbook ? e => setLinkedRowHeights(sheet as `tasks:${string}`, e).catch(() => ({ success: false as const })) : undefined,
     writeCells, dropRows: le.dropRows, say: sayNow,
   })
   leRef.current = { ...le, writeCells }

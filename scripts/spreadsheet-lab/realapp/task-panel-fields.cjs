@@ -11,8 +11,9 @@
  *   shows the row with its picker open; set, cleared and reopened, the row is gone and back in
  *   the menu; "Also in" is a quiet line; a viewer gets no "＋ Add a field"; Space settings ›
  *   Section order has no Fields.
- * - US3: the note names Caption and TOV before C-Review; Add opens the Caption box; an Article
- *   has no note.
+ * - US3: the note names Caption and TOV before C-Review; Add opens the Caption box; a move refused
+ *   for an empty required list field (Channels) shows its row with the picker open (T031); an
+ *   Article has no note.
  * - US4: the facts line has no controls.
  * Every value it changes is put back. SHOTS=<dir> saves screenshots.
  */
@@ -37,6 +38,9 @@ const VIEWER = sql(`select email from members m where access='user' and password
   and m.id <> (select task_owner_id from tasks where id='${POST}')
   and not exists (select 1 from task_assignees a where a.task_id='${POST}' and a.member_id=m.id) order by created_at limit 1`)
 const before = sql(`select coalesce(priority,'') || '|' || coalesce(publish_date::text,'') from tasks where id='${POST}'`).split('|')
+// T031: the list field made required for one check, and what it was (put back at the end).
+const CHANNELS = sql(`select f.id from task_fields f join task_type_fields l on l.field_id=f.id and l.type_label='Post' where f.name_en='Channels' and f.retired_at is null and f.options->>'place'='top' limit 1`)
+const channelsReq = CHANNELS ? sql(`select coalesce(required_from,'') from task_type_fields where type_label='Post' and field_id='${CHANNELS}'`) : ''
 const assigneesBefore = sql(`select coalesce(string_agg(member_id::text, ',' order by position), '') from task_assignees where task_id='${POST}'`)
 
 async function login(browser, email, viewport = { width: 1440, height: 1000 }) {
@@ -149,6 +153,22 @@ const panel = page => page.evaluate(() => {
     await p.waitForTimeout(500)
     ok(await p.evaluate(() => !!document.activeElement?.closest('[data-field-section="Caption"]')), 'Add opens the Caption box')
     await p.keyboard.press('Escape')
+    // T031: a list field (Channels, placed "top") made required from C-Review; the list hides it while empty,
+    // so a refused move must bring its row back with its picker open.
+    if (CHANNELS) {
+      sql(`update task_type_fields set required_from='c-final' where type_label='Post' and field_id='${CHANNELS}'`)
+      await openTask(p, POST)
+      ok(!(await p.$(`[data-tp-row="cf:${CHANNELS}"]`)), 'a required, empty list field is hidden before the move')
+      await p.click('[data-tp-stage]')
+      await p.click('[role="option"][aria-selected="true"] + [role="option"]')
+      await p.waitForSelector(`[data-tp-row="cf:${CHANNELS}"] [aria-expanded="true"]`, { timeout: 15000 }).catch(() => {})
+      ok(sql(`select status from tasks where id='${POST}'`) === 'c-prog', 'the move to C-Review is refused')
+      ok(!!(await p.$(`[data-tp-row="cf:${CHANNELS}"] [aria-expanded="true"]`)) && !!(await p.$(`[data-tp-row="cf:${CHANNELS}"] [role="listbox"]`)),
+        'the refused move shows the Channels row with its picker open')
+      ok(/Channels/.test(await p.$eval('[data-tp-need]', e => e.textContent).catch(() => '')), 'and the note still names it')
+      await p.keyboard.press('Escape')
+      sql(`update task_type_fields set required_from=${channelsReq ? `'${channelsReq}'` : 'null'} where type_label='Post' and field_id='${CHANNELS}'`)
+    } else ok(true, 'no Channels field in the lab data (skipped)')
     await openTask(p, ARTICLE)
     s = await panel(p)
     ok(s.need === null, 'an Article (nothing required, Cover image optional) has no note')
@@ -189,6 +209,7 @@ const panel = page => page.evaluate(() => {
     await pctx.close()
   } finally {
     // Put back what the check changed.
+    if (CHANNELS) sql(`update task_type_fields set required_from=${channelsReq ? `'${channelsReq}'` : 'null'} where type_label='Post' and field_id='${CHANNELS}'`)
     sql(`update tasks set priority=${before[0] ? `'${before[0]}'` : 'null'}, publish_date=${before[1] ? `'${before[1]}'` : 'null'} where id='${POST}'`)
     const now = sql(`select coalesce(string_agg(member_id::text, ',' order by position), '') from task_assignees where task_id='${POST}'`)
     // A task with only a legacy lead (no assignee rows) gets one row when the card saves; put it back.

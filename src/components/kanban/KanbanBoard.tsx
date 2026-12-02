@@ -143,7 +143,7 @@ interface KanbanBoardProps {
   spaceMembers?: SpaceMember[]
   taskSpaces?: TaskSpaceRow[]
   /** Spec 013: the linked sheets' saved row heights, by task id. */
-  linkedRowHeights?: { content: Record<string, number>; video: Record<string, number> }
+  linkedRowHeights?: { content: Record<string, number>; video: Record<string, number>; byKey?: Record<string, Record<string, number>> }
   /** Sheet 2b: the Content sheet's rows. */
   contentRows?: import('@/lib/content-rows').ContentRowRec[]
   /** Spec 027 (US3): added tabs' themes and rows (every tab's), and the tab this sheet shows, if one. */
@@ -1485,6 +1485,7 @@ function KanbanBoardInner({
           contentTypes={types}
           columns={columnsBundle}
           rowHeights={sheetSpace?.key === 'content' || !sheetSpace ? linkedRowHeights?.content : undefined}
+          rowHeightsByKey={linkedRowHeights?.byKey}
           // QF-01: a shared theme shown in a brand folder brings only this brand's tasks, not other brands' plain rows.
           rows={tabSheet ? tabRows.filter(r => r.sheet_id === tabSheet.id) : brandBoard ? undefined : contentRows_?.filter(r => (!sheetSpaceId || !r.space_id || r.space_id === sheetSpaceId) && !(!r.task_id && r.project_id && borrowedThemes.has(r.project_id)))}
           sheet={tabSheet ? tabSheetId(tabSheet.id) : brandBoard && sheetBrandId ? `rows:brand:${sheetBrandId}` : sheetSpace ? spaceSheetId(sheetSpace) : 'content'}
