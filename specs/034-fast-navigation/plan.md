@@ -2,7 +2,7 @@
 
 **Branch**: `claude/nice-noether-x4rgei` (spec folder `034-fast-navigation`) | **Date**: 2026-12-02 | **Spec**: [spec.md](./spec.md)
 **Input**: Feature specification from `specs/034-fast-navigation/spec.md`
-**Design**: `design/034-fast-navigation.html` (loading frames, the panel while its detail loads), awaiting the owner's approval. The data changes need no design.
+**Design**: `design/034-fast-navigation.html` (loading frames, the panel while its detail loads), ✅ approved by the owner (2 Dec 2026). The data changes need no design.
 
 ## Summary
 
@@ -85,7 +85,7 @@ The ClickUp-style browser copy of the workspace (R8) is held back as the next st
 | I. Design System Fidelity | Loading outlines use existing tokens (`--line`, `--surface-2`, …) and the one-row header classes. No new colour literals. | ✅ planned |
 | II. Workflow Integrity | No stage, move or required-field rule changes. Moves still run their server checks. Only what is *sent* to the page changes. | ✅ |
 | III. Role-Based Access | A Space or brand is checked before its tasks load (today's checks run first). `loadTaskDetail` uses the panel's read check. A scoped page never includes tasks of a Space the member can't open. | ✅ planned |
-| IV. Design-Driven Development | The loading frames and the panel placeholder are new UI → `design/034-fast-navigation.html`, approved before T-UI tasks. | ⏳ awaiting approval |
+| IV. Design-Driven Development | The loading frames and the panel placeholder are new UI → `design/034-fast-navigation.html`, approved before T-UI tasks. | ✅ approved 2 Dec 2026 |
 | V. Cultural UX | The frames mirror in Arabic. Screen-reader "Loading …" strings in EN and AR. | ✅ planned |
 | VI. State Architecture | Data is still read in server components (`loadBoardData`) and server actions (`loadTaskDetail`). The client cache is Next's own router cache. The in-process memo is server-side. No Zustand or localStorage data. | ✅ |
 
