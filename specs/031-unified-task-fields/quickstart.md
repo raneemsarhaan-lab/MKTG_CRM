@@ -12,8 +12,8 @@ Log in as the lab admin (`access='admin'`, the oldest), then open any Space boar
 
 ## US1: action line
 
-1. Check the owner's avatar (★) on the right of the title; under the title, the stage dropdown (current stage only), assignee avatars (no names), the due date and the priority, with no labels.
-2. Pick the next stage from the dropdown: the task moves (or the needed-next note opens a field if one is missing). Hover the avatars: names show.
+1. Under the title, check the stage dropdown (current stage only), one people group (owner with ★, a divider, assignees with the lead marked 1), the due date and the priority, with no labels.
+2. Pick the next stage from the dropdown: the task moves (or the needed-next note opens a field if one is missing). Hover the avatars: name and role show. Click the group: the card lets you change the owner, make someone lead, remove and add assignees.
 3. Add an assignee, change the due date and the priority. Each takes one click on a chip.
 4. Take an overdue task: the due chip is red and says "N days late".
 5. Switch priorities off for the brand: the priority chip is gone.

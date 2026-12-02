@@ -7,7 +7,7 @@ There are no database or API changes. The panel builds this model on the page fr
 | Field | Type | Meaning |
 |---|---|---|
 | `key` | string | Stable id, e.g. `brand`, `type`, `publish`, `start`, `repeat`, `hours`, `tags`, `planstep`, `cover`, or `cf:<fieldId>` for a Space field |
-| `place` | `'title' \| 'chip' \| 'row' \| 'subtle' \| 'fact' \| 'hidden'` | Where it renders (research R1) |
+| `place` | `'chip' \| 'row' \| 'subtle' \| 'fact' \| 'hidden'` | Where it renders (research R1) |
 | `order` | number | Position in the list: where it belongs (10s), dates and the rest (20s), Space fields (100 + the Space's order) |
 | `label` | message key | `taskPanel.prop.<key>`, or the Space field's own name |
 | `filled(task)` | boolean | Research R2 |
@@ -15,8 +15,7 @@ There are no database or API changes. The panel builds this model on the page fr
 | `enabled(settings)` | boolean | Brand and Space switch-offs (for example priorities and repeat) |
 | `requiredFrom` | stage id \| null | From spec 023 `required_from` |
 
-**Title**: `owner` (avatar right of the title).
-**Line** (fixed, always in this order): `stage`, `assignees`, `due`, `priority`.
+**Line** (fixed, always in this order): `stage`, `people` (owner + assignees in one group), `due`, `priority`.
 **Subtle line**: `spaces` ("Also in …").
 **Hidden in the panel**: `hours` (Time estimate).
 **Facts**: `stageSince`, `pipeline`, `created`.

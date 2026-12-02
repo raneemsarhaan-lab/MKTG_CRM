@@ -7,8 +7,7 @@
 | Today | New place |
 |---|---|
 | Status (stage) | Action line: plain dropdown, current stage only (no next-step button) |
-| Assignees | Action line: avatars only, "+" to add |
-| Owner | Avatar with ★ on the right of the title |
+| Owner and assignees | Action line: one people group; owner first with a ★ badge, divider, assignees with the lead's "1" badge, "+"; one card to change both |
 | Due date (auto / manual, overdue) | Action line: date chip, red with "N days late" when overdue |
 | Priority | Action line: flag chip |
 | Brand, Type, Theme, Pillar, Plan step / linked task, Cover image | Details list, only when filled |

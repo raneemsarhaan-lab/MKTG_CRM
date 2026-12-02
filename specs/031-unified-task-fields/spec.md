@@ -1,10 +1,10 @@
 # Feature Specification: A task's fields, simple and in one place
 
 **Feature Branch**: `claude/nice-noether-x4rgei` (spec folder `031-unified-task-fields`)
-**Created**: 2026-12-02 · **Revised**: 2026-12-02 (third preview)
+**Created**: 2026-12-02 · **Revised**: 2026-12-02 (fourth preview)
 **Status**: Draft
-**Input**: Owner, 2 Dec 2026: "we need to unify the labels and fields section on the tasks", then "it still not easy to use. Simplify the UI/UX and show me a preview.", then six changes to the second preview (stage as a plain dropdown, due date and priority under the title, owner as an avatar right of the title, a subtle "Shows in", Time estimate hidden, assignees as avatars only).
-**Design**: `design/031-unified-task-fields-v3.html` (awaiting approval). It replaces v1 (still hard to use) and v2 (changed by the owner's six points).
+**Input**: Owner, 2 Dec 2026: "we need to unify the labels and fields section on the tasks", then "it still not easy to use. Simplify the UI/UX and show me a preview.", then six changes to the second preview (stage as a plain dropdown, due date and priority under the title, owner as an avatar right of the title, a subtle "Shows in", Time estimate hidden, assignees as avatars only), then "combine the assignee and owner together with icons showing who is who".
+**Design**: `design/031-unified-task-fields-v4.html` (awaiting approval). It replaces v1 (still hard to use), v2 (changed by the owner's six points) and v3 (owner and assignees now combined).
 
 ## Context
 
@@ -16,14 +16,14 @@ The first preview merged them into one grouped list of about 19 rows. It was sti
 
 ### User Story 1: Act on a task from one line (Priority: P1)
 
-The task's owner is an avatar (marked with a small ★) on the right of the title. Under the title, one line holds what people change most: the stage as a plain dropdown showing only the current stage, the assignees as avatars only (lead first, "+" to add), the due date and the priority. There are no labels; each control has a tooltip with the name(s) and a screen-reader name. Clicking one opens the same control as today.
+Under the title, one line holds what people change most: the stage as a plain dropdown showing only the current stage, the people, the due date and the priority. The people are one group of avatars: the owner (with a ★ badge), a thin divider, then the assignees (the lead with a "1" badge), and "+". Clicking the group opens a small card with an Owner section and an Assignees section to change any of them. There are no labels; each control has a tooltip with the name(s) and a screen-reader name. Clicking one opens the same control as today.
 
-**Independent test**: Open a task. Change the stage from the dropdown, add an assignee, change the due date and the priority, all from the line under the title; change the owner from the avatar beside the title.
+**Independent test**: Open a task. Change the stage from the dropdown, add an assignee, change the due date and the priority, all from the line under the title; change the owner from the same people group.
 
 **Acceptance**
-1. **Given** any task, **Then** the stage dropdown (current stage only), assignee avatars, due date and priority are on one line under the title (wrapping on a narrow panel), and the owner's avatar is on the right of the title.
+1. **Given** any task, **Then** the stage dropdown (current stage only), assignee avatars, due date and priority are on one line under the title (wrapping on a narrow panel), and the owner sits first in the people group.
 2. **Given** an overdue task, **Then** the due-date chip says how late it is in red; a manual due date still offers "Reset to auto" in its picker.
-3. **Given** the assignees, **Then** they show as avatars only (names on hover), lead first, stacked, and "+" adds someone.
+3. **Given** the people group, **Then** the owner shows first with a ★ badge, the assignees follow with the lead marked "1", every avatar shows its name and role on hover, and "+" adds someone. If the owner is also an assignee, they appear once in each part.
 4. **Given** a feature a brand has switched off (for example priorities), **Then** its chip is not shown.
 
 ### User Story 2: See only what's filled in (Priority: P1)
@@ -64,7 +64,7 @@ Read-only facts ("In F-Check since Wed 2 Dec · 10-stage pipeline · Created 18 
 ## Requirements
 
 ### Functional Requirements
-- **FR-001**: Stage (a plain dropdown showing only the current stage), assignees (avatars only), due date and priority MUST be on one line under the title, with no labels. The owner MUST be an avatar on the right of the title, marked as owner. Each MUST have a tooltip and an accessible name.
+- **FR-001**: Stage (a plain dropdown showing only the current stage), assignees (avatars only), due date and priority MUST be on one line under the title, with no labels. The owner and assignees MUST be one group of avatars, with a badge for the owner (★) and the lead assignee (1); clicking it MUST open one card to change the owner and the assignees. Each MUST have a tooltip and an accessible name.
 - **FR-002**: Every other property MUST appear in one list under that line, only when it has a value, with one label per row, and no group headings, icons or "Empty" rows. "Shows in" MUST be a subtle grey line, not a row. Time estimate MUST NOT show in the panel.
 - **FR-003**: A "＋ Add a field" button MUST list the empty properties the person may edit; picking one MUST add its row and open its control. Clearing a value MUST remove the row.
 - **FR-004**: When the next stage requires empty fields, an amber note MUST name them, with an Add button.

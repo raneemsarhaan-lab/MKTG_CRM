@@ -6,9 +6,8 @@ The action line sits directly under the title, as a wrapping flex row.
 
 | Chip | Hook | Content | Click |
 |---|---|---|---|
-| Owner | `[data-tp-owner]` (right of the title) | the owner's avatar with a small ★; name in the tooltip | today's owner picker |
 | Stage | `[data-tp-chip="stage"]` | a plain dropdown: colour dot, current stage name, ▾ | today's stage menu (with the same required-from check) |
-| Assignees | `[data-tp-chip="assignees"]` | stacked avatars only, lead first; names in the tooltip; "+" | today's assignee picker |
+| People | `[data-tp-chip="people"]` | owner avatar with ★ badge (`[data-tp-role="owner"]`), a divider, assignee avatars with the lead's "1" badge (`[data-tp-role="lead"]`, `[data-tp-role="assignee"]`), "+"; each avatar's tooltip gives name and role | a card `[data-tp-people]` with an Owner section (Change → today's owner picker) and an Assignees section (Lead, Make lead, ✕, ＋ Add someone → today's assignee picker) |
 | Due | `[data-tp-chip="due"]` | "Mon 23 Nov"; overdue adds "· N days late" in the danger token | today's due picker, including "Reset to auto" |
 | Priority | `[data-tp-chip="priority"]` | flag and name | today's priority menu; hidden if switched off |
 
@@ -49,7 +48,7 @@ The action line sits directly under the title, as a wrapping flex row.
 
 ## Strings (EN and AR)
 
-- `taskPanel.chip.stage`, `chip.owner`, `chip.assignees`, `chip.due`, `chip.priority`
+- `taskPanel.chip.stage`, `chip.people`, `people.owner`, `people.assignees`, `people.lead`, `people.makeLead`, `people.add`, `people.change`, `chip.due`, `chip.priority`
 - `taskPanel.add`, `taskPanel.addSearch`, `taskPanel.neededTag`
 - `taskPanel.need`, `taskPanel.needAdd`
 - `taskPanel.facts.since`, `facts.pipeline`, `facts.created`
