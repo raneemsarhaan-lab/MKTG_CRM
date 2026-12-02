@@ -17,8 +17,9 @@ import './globals.css'
  *
  * This is written inline into the HTML precisely so that it survives the
  * failure it reports on. Anything loaded from a file would be silenced by the
- * same problem. It waits eight seconds for BootCheck to raise the flag, and if
- * it never comes, says so on the page along with the URL that failed.
+ * same problem. It waits for BootCheck to raise the flag (8 s on screen after a
+ * failed script, 20 s otherwise), and if it never comes, says so on the page along
+ * with the URL that failed.
  */
 const BOOT_WATCHDOG = `
 (function () {
@@ -29,7 +30,9 @@ const BOOT_WATCHDOG = `
   }, true);
 
   function show(msg, detail) {
+    if (document.getElementById('fx-boot-alert')) return;
     var d = document.createElement('div');
+    d.id = 'fx-boot-alert';
     d.setAttribute('role', 'alert');
     d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147483647;' +
       'background:#C0453E;color:#fff;font:13px/1.5 system-ui,sans-serif;padding:12px 16px';
@@ -38,16 +41,25 @@ const BOOT_WATCHDOG = `
     document.body.appendChild(d);
   }
 
-  setTimeout(function () {
-    if (window.__fluxoHydrated) return;
-    if (failed.length) {
+  // Only time the page is on screen counts: a tab opened in the background, or a phone app
+  // put to sleep while loading, isn't starting late (users saw this banner on pages that worked).
+  // A failed script is reported after 8 s on screen; "never started" waits 20 s, as a big page
+  // on a slow computer can take that long. BootCheck removes the banner if React starts after all.
+  var seen = 0;
+  var timer = setInterval(function () {
+    if (window.__fluxoHydrated) { clearInterval(timer); return; }
+    if (document.visibilityState !== 'visible') return;
+    seen += 1;
+    if (failed.length && seen >= 8) {
+      clearInterval(timer);
       show('This page could not load its code, so nothing on it works.',
            'Failed to load: ' + failed.join(', ') + ' — send this line on.');
-    } else {
+    } else if (seen >= 20) {
+      clearInterval(timer);
       show('This page loaded its code but it never started, so nothing on it works.',
            'Scripts fetched without error; React did not run. Open the console and send the first red line.');
     }
-  }, 8000);
+  }, 1000);
 })();
 `
 

@@ -17,6 +17,8 @@ import { useEffect } from 'react'
 export function BootCheck() {
   useEffect(() => {
     ;(window as unknown as { __fluxoHydrated?: boolean }).__fluxoHydrated = true
+    // Started after all (a slow load): a banner the watchdog already showed is wrong now.
+    document.getElementById('fx-boot-alert')?.remove()
   }, [])
   return null
 }
