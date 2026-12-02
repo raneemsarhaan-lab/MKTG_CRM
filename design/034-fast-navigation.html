@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fast navigation</title>
+<style>
+  :root { --ink:#18233F; --label:#68738D; --faint:#929CB0; --line:#E9EDF4; --hover:#F3F6FD; --blue:#3563E9; --page:#EEF1F6; --skel:#EDF0F5; --skel-hi:#F6F8FB; --side:#F7F8FB }
+  * { box-sizing: border-box } body { margin: 0; font: 14px/1.45 Inter, system-ui, sans-serif; color: var(--ink); background: var(--page) }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 24px 60px }
+  h1.page { font-size: 22px; margin: 0 0 4px } p.intro { color: var(--label); margin: 0 0 18px; max-width: 880px }
+  h2.sec { font-size: 16px; margin: 30px 0 4px } p.sub { color: var(--label); margin: 0 0 12px; font-size: 13.5px; max-width: 880px }
+  .num { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 12px; margin-inline-end: 8px }
+  .box { background: #fff; border-radius: 14px; padding: 16px; box-shadow: 0 6px 20px rgba(24,35,63,.08) } .box > b { display: block; margin-bottom: 10px }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start }
+  .muted { color: var(--label); font-size: 12.5px }
+
+  /* The app window */
+  .app { display: grid; grid-template-columns: 200px 1fr; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; min-height: 330px }
+  .side { background: var(--side); border-inline-end: 1px solid var(--line); padding: 12px 8px; font-size: 13px }
+  .side .h { font-size: 11px; letter-spacing: .06em; color: var(--faint); text-transform: uppercase; padding: 8px 8px 4px }
+  .side a { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; color: var(--ink); text-decoration: none }
+  .side a.on { background: #E6ECFD; color: var(--blue); font-weight: 700 } .side .dot { width: 8px; height: 8px; border-radius: 50% }
+  .main { padding: 10px 16px; min-width: 0 }
+  .hdr { display: flex; align-items: center; gap: 10px; min-height: 46px; border-bottom: 1px solid var(--line); flex-wrap: wrap }
+  .hdr .name { font-weight: 700 } .hdr .crumb { color: var(--label) } .hdr .tabs { display: flex; gap: 6px; margin-inline-start: 10px }
+  .tab { padding: 4px 10px; border-radius: 8px; font-size: 12.5px; color: var(--label) } .tab.on { background: var(--hover); color: var(--ink); font-weight: 700 }
+
+  /* The loading outline (new) */
+  .sk { background: linear-gradient(90deg, var(--skel) 0%, var(--skel-hi) 50%, var(--skel) 100%); background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; border-radius: 6px }
+  @keyframes shimmer { from { background-position: 100% 0 } to { background-position: -100% 0 } }
+  @media (prefers-reduced-motion: reduce) { .sk { animation: none } }
+  .cols { display: grid; grid-template-columns: repeat(5, minmax(120px, 1fr)); gap: 10px; margin-top: 12px; overflow: hidden }
+  .colk { background: #F6F7FB; border-radius: 12px; padding: 10px; display: grid; gap: 8px; align-content: start }
+  .cardk { background: #fff; border-radius: 10px; box-shadow: 0 1px 3px rgba(24,35,63,.08); padding: 10px; display: grid; gap: 7px }
+  .rowsk { margin-top: 12px; display: grid; gap: 0 } .rowsk .r { display: grid; grid-template-columns: 34px 2fr 1fr 1fr 1fr; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line) }
+  .letters { display: grid; grid-template-columns: 34px 2fr 1fr 1fr 1fr; gap: 8px; color: var(--faint); font-size: 11px; text-align: center; padding: 4px 0; background: #F8F9FA }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0) }
+
+  /* Real content, for the before/after */
+  .colr { background: #F6F7FB; border-radius: 12px; padding: 10px; display: grid; gap: 8px; align-content: start } .colr .h { font-size: 11.5px; font-weight: 800; color: var(--label); letter-spacing: .04em }
+  .cr { background: #fff; border-radius: 10px; box-shadow: 0 1px 3px rgba(24,35,63,.1); padding: 9px 11px; font-size: 13px } .cr b { display: block; font-size: 13.5px } .cr i { font-style: normal; color: var(--label); font-size: 12px }
+  .more { text-align: center; font-size: 12px; color: var(--faint); padding: 4px }
+
+  .timeline { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; font-size: 13px; align-items: center; margin-top: 8px }
+  .timeline > div { min-width: 0; overflow: hidden }
+  .bar { height: 18px; border-radius: 5px; display: flex; align-items: center; padding: 0 8px; color: #fff; font-size: 11.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0 }
+  .b-wait { background: #C6CEDD; color: var(--ink) } .b-frame { background: #8FA8F0 } .b-cards { background: var(--blue) }
+
+  /* Task panel */
+  .panel { border: 1px solid var(--line); border-radius: 12px; padding: 16px; background: #fff }
+  .panel h3 { margin: 0 0 4px; font-size: 21px } .quiet { color: var(--label); font-size: 13px } .ppl { display: flex; gap: 4px; margin: 10px 0 } .av { width: 26px; height: 26px; border-radius: 50%; color: #fff; display: grid; place-items: center; font: 700 9.5px/1 Inter }
+  .fld { display: grid; grid-template-columns: 110px 1fr; gap: 8px; padding: 5px 0; font-size: 13px } .fld span:first-child { color: var(--label) }
+  .tabsP { display: flex; gap: 14px; border-bottom: 1px solid var(--line); margin-top: 12px; font-size: 13px } .tabsP span { padding: 6px 0 } .tabsP .on { border-bottom: 2px solid var(--ink); font-weight: 700 }
+
+  .note { background: #FDF3E1; border-radius: 12px; padding: 12px 14px; color: #8A5300; margin-top: 22px } .note b { color: #5C3800 }
+  [dir="rtl"] .hdr .tabs { margin-inline-start: 10px }
+  @media (max-width: 760px) { .app { grid-template-columns: 1fr } .side { display: none } .cols { grid-template-columns: repeat(2, 1fr) } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="page">Fast moves between Spaces, folders and brands</h1>
+  <p class="intro">Spec 034, preview. Most of the fix is invisible: each page carries only its own cards, without every comment and description, and pages you just left are reused. The only new things you'd see are below: the page's frame shows the instant you click, and the task panel brings comments a moment after it opens. Nothing changes in the app until you approve it.</p>
+
+  <h2 class="sec"><span class="num">1</span>A click answers at once</h2>
+  <p class="sub">Clicking a Space, a folder or a brand in the sidebar highlights it and shows the new page's frame straight away: its name, its view tabs, and a soft grey outline of the board. The cards replace the outline as soon as they arrive. Today the old page stays frozen until everything has loaded.</p>
+  <div class="grid">
+    <div class="box"><b>The instant after clicking Design (new)</b>
+      <div class="app" data-page-frame aria-busy="true">
+        <nav class="side"><div class="h">Spaces</div>
+          <a><span class="dot" style="background:#3563E9"></span>Content</a>
+          <a class="on"><span class="dot" style="background:#D6409F"></span>Design</a>
+          <a><span class="dot" style="background:#1E9E8A"></span>Video</a>
+          <a><span class="dot" style="background:#F59E0B"></span>Planning</a>
+          <div class="h">Brands</div><a>Forefront</a><a>Omnisight</a></nav>
+        <div class="main">
+          <div class="hdr"><span class="name">Design</span><span class="tabs"><span class="tab on">Board</span><span class="tab">Sheet</span><span class="tab">Calendar</span><span class="tab">List</span></span></div>
+          <span class="sr" role="status">Loading Design…</span>
+          <div class="cols">
+            <div class="colk"><span class="sk" style="height:10px;width:60%"></span><div class="cardk"><span class="sk" style="height:9px;width:45%"></span><span class="sk" style="height:12px;width:85%"></span><span class="sk" style="height:9px;width:60%"></span></div><div class="cardk"><span class="sk" style="height:9px;width:40%"></span><span class="sk" style="height:12px;width:75%"></span></div><div class="cardk"><span class="sk" style="height:12px;width:80%"></span></div></div>
+            <div class="colk"><span class="sk" style="height:10px;width:50%"></span><div class="cardk"><span class="sk" style="height:9px;width:45%"></span><span class="sk" style="height:12px;width:85%"></span><span class="sk" style="height:9px;width:60%"></span></div><div class="cardk"><span class="sk" style="height:12px;width:70%"></span></div></div>
+            <div class="colk"><span class="sk" style="height:10px;width:65%"></span><div class="cardk"><span class="sk" style="height:9px;width:45%"></span><span class="sk" style="height:12px;width:85%"></span></div><div class="cardk"><span class="sk" style="height:12px;width:75%"></span><span class="sk" style="height:9px;width:50%"></span></div><div class="cardk"><span class="sk" style="height:12px;width:60%"></span></div></div>
+            <div class="colk"><span class="sk" style="height:10px;width:55%"></span><div class="cardk"><span class="sk" style="height:12px;width:80%"></span></div></div>
+            <div class="colk"><span class="sk" style="height:10px;width:45%"></span><div class="cardk"><span class="sk" style="height:12px;width:70%"></span><span class="sk" style="height:9px;width:55%"></span></div></div>
+          </div>
+        </div>
+      </div>
+      <p class="muted">The sidebar never changes. The header uses the page's real name and tabs, so only the board area is grey. The shimmer is slow and stops for people who ask for reduced motion. Screen readers hear "Loading Design…".</p>
+    </div>
+    <div class="box"><b>A moment later</b>
+      <div class="app">
+        <nav class="side"><div class="h">Spaces</div>
+          <a><span class="dot" style="background:#3563E9"></span>Content</a>
+          <a class="on"><span class="dot" style="background:#D6409F"></span>Design</a>
+          <a><span class="dot" style="background:#1E9E8A"></span>Video</a>
+          <a><span class="dot" style="background:#F59E0B"></span>Planning</a>
+          <div class="h">Brands</div><a>Forefront</a><a>Omnisight</a></nav>
+        <div class="main">
+          <div class="hdr"><span class="name">Design</span><span class="tabs"><span class="tab on">Board</span><span class="tab">Sheet</span><span class="tab">Calendar</span><span class="tab">List</span></span></div>
+          <div class="cols">
+            <div class="colr"><span class="h">READY FOR DESIGN · 12</span><div class="cr"><i>Forefront</i><b>Retreat recap carousel</b></div><div class="cr"><i>Omnisight</i><b>Q1 report cover</b></div><div class="cr"><b>Podcast tile</b></div></div>
+            <div class="colr"><span class="h">D-IN PROGRESS · 7</span><div class="cr"><i>Forefront</i><b>Ramadan teaser frames</b></div><div class="cr"><b>Deck refresh</b></div></div>
+            <div class="colr"><span class="h">D-CHECK · 4</span><div class="cr"><b>Event banner</b></div><div class="cr"><i>Omnisight</i><b>Hiring post</b></div></div>
+            <div class="colr"><span class="h">F-CHECK · 2</span><div class="cr"><b>Launch visual</b></div></div>
+            <div class="colr"><span class="h">READY TO PUBLISH · 3</span><div class="cr"><b>Story set</b></div></div>
+          </div>
+        </div>
+      </div>
+      <p class="muted">The cards look exactly as today. Going back to a page you left in the last minute skips the outline and shows it at once.</p>
+    </div>
+  </div>
+
+  <div class="box" style="margin-top:16px"><b>What a click feels like, on a workspace of about 420 tasks, an ordinary office connection and laptop (measured 2 Dec)</b>
+    <div class="timeline">
+      <span>Today</span><div style="display:flex;gap:2px"><span class="bar b-wait" style="width:62%">frozen 0.5–2 s, nothing changes</span><span class="bar b-cards" style="width:10%">cards</span></div>
+      <span>After</span><div style="display:flex;gap:2px"><span class="bar b-frame" style="width:4%"></span><span class="bar b-frame" style="width:14%">frame</span><span class="bar b-cards" style="width:10%">cards ≤ 0.6 s</span></div>
+      <span>Going back</span><div style="display:flex;gap:2px"><span class="bar b-cards" style="width:6%">instant</span></div>
+    </div>
+  </div>
+
+  <h2 class="sec"><span class="num">2</span>Brands and folders open as quickly as a Space</h2>
+  <p class="sub">A brand page and a Space › Brand folder carry only their own tasks. The brand Board draws the first 30 cards of each column at once and the rest as you scroll, with a quiet "Loading more…" at the end of a long column. Column counts, search, filters and dragging still cover every card.</p>
+  <div class="grid">
+    <div class="box"><b>A long column on the brand Board (new)</b>
+      <div class="colr" style="max-width:260px"><span class="h">C-IN PROGRESS · 118</span><div class="cr"><b>Retreat recap reel</b></div><div class="cr"><b>Client quote post</b></div><div class="cr"><b>Weekly tip #12</b></div><div class="more">Loading more…</div></div>
+      <p class="muted">The count says 118, the column draws 30 at first, and more come in as the end scrolls into view.</p>
+    </div>
+    <div class="box"><b>Brand Board, measured</b>
+      <p class="muted" style="margin:0">Today: 1.9–2.5 s to first cards (all 315 drawn at once).<br>Goal: under 1 s.</p>
+    </div>
+  </div>
+
+  <h2 class="sec"><span class="num">3</span>The task panel while it opens</h2>
+  <p class="sub">Boards no longer carry every comment and description, so the panel fetches them when it opens, usually before you notice. Hovering a card starts that early. The header, stage, people and fields show at once; the description and comments fill their places a moment later, with no jump.</p>
+  <div class="grid">
+    <div class="box"><b>First tenth of a second (new)</b>
+      <div class="panel">
+        <h3>Ramadan teaser reel</h3><div class="quiet">Due Mon 23 Nov · C-Review ▾</div>
+        <div class="ppl"><span class="av" style="background:#1B2A5A">RS</span><span class="av" style="background:#3563E9">NA</span></div>
+        <div class="fld"><span>Type</span><span>Reel</span></div><div class="fld"><span>Theme</span><span>Ramadan 26</span></div>
+        <div style="margin-top:10px;display:grid;gap:7px" data-tp-detail-loading><span class="sk" style="height:11px;width:92%"></span><span class="sk" style="height:11px;width:70%"></span></div>
+        <div class="tabsP"><span class="on">Task</span><span>Activity 3</span></div>
+        <p class="muted">Loading comments…</p>
+      </div>
+    </div>
+    <div class="box"><b>A moment later (as today)</b>
+      <div class="panel">
+        <h3>Ramadan teaser reel</h3><div class="quiet">Due Mon 23 Nov · C-Review ▾</div>
+        <div class="ppl"><span class="av" style="background:#1B2A5A">RS</span><span class="av" style="background:#3563E9">NA</span></div>
+        <div class="fld"><span>Type</span><span>Reel</span></div><div class="fld"><span>Theme</span><span>Ramadan 26</span></div>
+        <p style="margin:10px 0 0;font-size:13.5px">15-second teaser for the Ramadan series: three frames, lantern motif, CTA to the landing page.</p>
+        <div class="tabsP"><span class="on">Task</span><span>Activity 3</span></div>
+        <p style="font-size:13px;margin:8px 0 0"><b>Noran</b> Looks good, please adjust the caption and send it to review.</p>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="sec"><span class="num">4</span>In Arabic</h2>
+  <div class="box" dir="rtl" lang="ar">
+    <div class="app" data-page-frame aria-busy="true" style="min-height:200px">
+      <nav class="side"><div class="h">المساحات</div><a><span class="dot" style="background:#3563E9"></span>المحتوى</a><a class="on"><span class="dot" style="background:#D6409F"></span>التصميم</a><a><span class="dot" style="background:#1E9E8A"></span>الفيديو</a></nav>
+      <div class="main">
+        <div class="hdr"><span class="name">التصميم</span><span class="tabs"><span class="tab on">اللوحة</span><span class="tab">الجدول</span><span class="tab">التقويم</span></span></div>
+        <span class="sr" role="status">جارٍ تحميل التصميم…</span>
+        <div class="cols" style="grid-template-columns:repeat(3,1fr)">
+          <div class="colk"><span class="sk" style="height:10px;width:60%"></span><div class="cardk"><span class="sk" style="height:12px;width:85%"></span><span class="sk" style="height:9px;width:50%"></span></div></div>
+          <div class="colk"><span class="sk" style="height:10px;width:50%"></span><div class="cardk"><span class="sk" style="height:12px;width:75%"></span></div></div>
+          <div class="colk"><span class="sk" style="height:10px;width:55%"></span><div class="cardk"><span class="sk" style="height:12px;width:70%"></span></div></div>
+        </div>
+      </div>
+    </div>
+    <p class="muted">The frame mirrors; the shimmer runs the same way.</p>
+  </div>
+
+  <div class="note"><b>To approve:</b> the page frame with its grey outline (1), "Loading more…" at the end of long columns (2), and the panel's two grey lines and "Loading comments…" while it opens (3). Everything else about the speed-up has no visible change.</div>
+</div>
+</body>
+</html>
