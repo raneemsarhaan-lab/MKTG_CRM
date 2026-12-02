@@ -26,7 +26,18 @@
 
 | Key | Type | Notes |
 |---|---|---|
-| `all_types` | boolean | The field applies to every task type. Requirements still come from per-type links |
+| `all_types` | boolean | The field applies to every task type, through one link per type (below) |
+
+## task_type_fields
+
+| Column | Type | Notes |
+|---|---|---|
+| `via_all_types` | boolean, default false | Made by the "All types" switch, with `required_from = null`. Switching off deletes only these. Editing the link by hand sets it to false |
+
+**Keeping links in step** (research R6):
+- When `all_types` is switched on, add the missing links.
+- When it is switched off, delete the `via_all_types` links.
+- Creating a content type adds a link for each `all_types` field.
 
 ## Pure functions (`src/lib/stage-owner.ts`)
 

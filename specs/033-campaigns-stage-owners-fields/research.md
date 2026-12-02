@@ -54,21 +54,27 @@
 
 ## R6. Caption and TOV for every type
 
-**Decision**:
-- Add the field option `options.all_types: boolean`.
-- `applies(type, id, links)` returns true when the field has `all_types`, so a field definition is passed to the check.
-- `fieldsForType` adds `all_types` fields that have no link for the type, with a synthetic link `{ required_from: null, position: field.position }`.
-- Per-type links keep their `required_from`, so a Post's requirement stays.
-- A one-off SQL sets `all_types` on Caption and TOV (by `name_en`), and the Task types page shows the switch.
+**Facts checked**:
+- `applies()` has 7 call sites.
+- Type–field links are read in 5 places: `board-data.ts`, `media-server.ts` (the server's required check), `task-fields.ts`, `sheet-links-server.ts` and `content-rows.ts`.
+- A field linked to no type already counts as a Space field that applies everywhere. A field linked to some types applies only to those types.
+
+**Decision**: make "All types" real links, kept in step by the actions that change types or fields.
+- **Data**: `task_fields.options.all_types` is the switch. Every link it creates is marked `task_type_fields.via_all_types = true` with `required_from = null`.
+- **Switching on**: add the missing links, one per content type.
+- **Switching off**: delete links with `via_all_types = true`. Links that existed before (with their requirements) stay.
+- **New types**: creating a content type (`settings.ts` line 174, `sheet-columns.ts` line 439) adds a link for each `all_types` field.
+- **Hand edits**: editing a link by hand (setting "Required from") sets `via_all_types = false`, so switching off never removes a requirement someone set.
+- A one-off script switches it on for Caption and TOV.
 
 **Rationale**:
-- New types get the fields without anyone remembering to attach them.
+- The 5 readers and 7 `applies()` call sites stay as they are, so no path can miss the rule.
 - Requirements stay per type.
-- Space switch-offs (`settings.fields`) still hide a field in a Space.
+- Space switch-offs still apply.
 
 **Alternatives considered**:
-- **Attach both fields to all 11 types.** New types would miss them, and it adds 22 link rows.
-- **Detach them so they become Space fields.** That loses the per-type requirements.
+- **An `all_types` check inside `applies()`.** Field definitions would have to reach all 7 call sites and 5 loaders. The server's required check is easy to miss, and it would quietly disagree with the panel.
+- **Detaching the fields (making them Space fields).** That loses the per-type requirements.
 
 ## R7. Where the sync runs
 
