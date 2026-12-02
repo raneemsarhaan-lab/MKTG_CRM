@@ -110,6 +110,7 @@ export function ViewHost({ crumbs, title, tag, color, mark, sub, actions, tabs, 
   // Sheet look (25 Nov 2026): where a sheet puts its "Saved" and its tools, in this header.
   const [statusSlot, setStatusSlot] = useState<HTMLElement | null>(null)
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null)
+  const [barSlot, setBarSlot] = useState<HTMLElement | null>(null)
   const t = useTranslations('views')
   const th = useTranslations('views.simple')
   const [showPublished, setShowPublished] = useShowPublished()
@@ -203,7 +204,7 @@ export function ViewHost({ crumbs, title, tag, color, mark, sub, actions, tabs, 
     ...(isSimple ? [{ key: 'fields', label: th('fields'), run: () => { setSettingsMenu(null); document.dispatchEvent(new CustomEvent(FIELDS_OPEN)) } }] : []),
     ...(simple?.settings ? [{ key: 'settings', label: simple.settings.label, run: () => { setSettingsMenu(null); simple.settings!.open() } }] : []),
   ]
-  const chrome = useMemo(() => ({ status: statusSlot, tools: toolsSlot, simple: isSimple, add: isSimple ? simple?.add ?? null : null }), [statusSlot, toolsSlot, isSimple, simple?.add])
+  const chrome = useMemo(() => ({ status: statusSlot, tools: toolsSlot, bar: barSlot, simple: isSimple, add: isSimple ? simple?.add ?? null : null }), [statusSlot, toolsSlot, barSlot, isSimple, simple?.add])
   const [settingsMenu, setSettingsMenu] = useState<{ x: number; y: number } | null>(null)
   const allTabs: (ViewTab & { personal?: boolean })[] = [...tabs, ...views.map(v => ({ key: savedKey(v), label: v.name, personal: !!v.owner_id }))]
   const arranged = node ? arrangeTabs(allTabs, prefs) : { shown: allTabs, hidden: [] as typeof allTabs }
@@ -285,7 +286,7 @@ export function ViewHost({ crumbs, title, tag, color, mark, sub, actions, tabs, 
                 {/* User, 24 Nov 2026: the home view and pinned views carry an icon before their name. */}
                 {prefs.home === x.key && <svg role="img" aria-label={t('homeMark')} data-view-home="" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ display: 'inline-block', marginInlineEnd: 5, verticalAlign: '-2px' }}><title>{t('homeMark')}</title><path d="M3 11l9-8 9 8" /><path d="M5 10v10h5v-6h4v6h5V10" /></svg>}
                 {prefs.pinned.includes(x.key) && <svg role="img" aria-label={t('pinnedMark')} data-view-pinned="" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ display: 'inline-block', marginInlineEnd: 5, verticalAlign: '-2px' }}><title>{t('pinnedMark')}</title><path d="M12 17v5" /><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z" /></svg>}
-                {renaming?.key === x.key ? null : x.label}
+                {renaming?.key === x.key ? null : <span className="fx-view-tab-label">{x.label}</span>}
                 {x.note && <span style={{ marginInlineStart: 6, fontSize: 10.5, fontWeight: 500 }}>{x.note}</span>}
                 {x.personal && <span style={{ marginInlineStart: 6, fontSize: 10.5, fontWeight: 500 }}>· {t('onlyMeMark')}</span>}
               </button>
@@ -355,10 +356,15 @@ export function ViewHost({ crumbs, title, tag, color, mark, sub, actions, tabs, 
                 </button>
               )}
             </nav>
-            <span ref={setStatusSlot} data-view-status-slot="" className="fx-view-status fx-sh1-saved" />
+            {/* Design/one-row-header.html (user, 2 Dec 2026): where you are, the views, then the page's tools — one row. */}
+            {!noViews && <span aria-hidden="true" className="fx-sh1-div" />}
+            {tabsRow}
             <span className="fx-sh1-gap" />
+            <span ref={setStatusSlot} data-view-status-slot="" className="fx-view-status fx-sh1-saved" />
             {/* Other views keep the page's own buttons (+ New post) here; the sheet has them in its toolbar. */}
             {!isSimple && actions && <div className="fx-sh1-actions">{actions}</div>}
+            {/* The open sheet's bar (Theme, comments, search, Filters, people, Aa, + New) comes up into this row. */}
+            {isSimple && <span ref={setBarSlot} className="fx-sh1-bar" data-head-bar-slot="" />}
             {settingsItems.length > 0 && <button type="button" className="fx-sh1-icon" data-page-settings="" aria-haspopup="menu" aria-expanded={!!settingsMenu}
               aria-label={th('settings')} title={th('settings')}
               onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setSettingsMenu(m => (m ? null : { x: r.right - 220, y: r.bottom + 4 })) }}>
@@ -366,7 +372,6 @@ export function ViewHost({ crumbs, title, tag, color, mark, sub, actions, tabs, 
             </button>}
           </div>
           {sections}
-          {tabsRow}
         </header>
       ) : (
       <header className="fx-view-head" style={{ padding: '22px 26px 0 38px', display: 'flex', flexDirection: 'column', gap: 10, borderBottom: `1px solid ${PIPE.border}` }}>

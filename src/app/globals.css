@@ -3843,7 +3843,7 @@ body:has(.fx-pc-scrim) .fx-sheet-toast { z-index: 95; }
 /* ── The Google Sheets look (design/linked-sheet-google.html, approved 2 Dec 2026) ─────────────────
    The linked sheet of every Space (ContentGrid, `look: 'google'`): column letters, 25 px rows (GridCore's
    G_ROW_H), thin grey lines, small dropdown, person and link chips, Google's row-group gutter. */
-.fx-sheet-grid.is-google { --sheet-grid: #E2E3E3; --gs-chip: #F1F3F4; --gs-chip-ink: #3C4043; --gs-band: #F1F3F4; --gs-muted: #80868B; --gs-fold: #9AA0A6; }
+.fx-sheet-grid.is-google { --sheet-grid: #E2E3E3; --gs-chip: #F1F3F4; --gs-chip-ink: #3C4043; --gs-band: #F1F3F4; --gs-muted: #5F6368; --gs-fold: #9AA0A6; }
 .fx-sheet-grid.is-google .fx-sheet-th, .fx-sheet-grid.is-google .fx-sheet-td { height: 25px; padding: 0 6px; gap: 4px; font-size: 13px; }
 .fx-sheet-grid.is-google .fx-sheet-tr.is-tall > .fx-sheet-td { height: var(--row-h); }
 .fx-sheet-grid.is-google > .fx-sheet-tr.is-head.is-lettered > .fx-sheet-th { height: 46px; padding-top: 20px; border-bottom: 2px solid #C9CBC9; }
@@ -3895,3 +3895,43 @@ body:has(.fx-pc-scrim) .fx-sheet-toast { z-index: 95; }
 .fx-sheet-grid.is-google .is-frozen-title { inset-inline-start: 62px; }
 .fx-sheet-grid.is-google .fx-sheet-td.is-span.is-frozen-title > :first-child { inset-inline-start: 68px; }
 .fx-sheet-grid.is-google .fx-sheet-td.is-span.is-frozen-title { inset-inline-start: 0; }
+
+/* ── The page header in one row (design/one-row-header.html, approved 2 Dec 2026) ───────────────
+   Where you are · the views · (gap) · Saved · the page's or the sheet's tools · settings. */
+.fx-sh1 { min-height: 48px; align-items: stretch; flex-wrap: nowrap; }
+.fx-sh1 > * { align-self: center; }
+.fx-sh1-crumbs { flex-wrap: nowrap; flex: none; }
+.fx-sh1-div { flex: none; width: 1px; height: 22px; margin: 0 4px; background: #E3E5EA; }
+.fx-sh1 > .fx-sh2 { align-self: stretch; align-items: stretch !important; flex: 0 1 auto; min-width: 0; }
+.fx-sh1 > .fx-sh2 > [role="toolbar"] { align-items: stretch; }
+.fx-sh1 .fx-view-tab-btn, .fx-sh1 .fx-view-tab-more, .fx-sh1 .fx-view-add { padding-top: 0; padding-bottom: 0; }
+.fx-sh1 .fx-view-add { display: inline-flex; align-items: center; }
+.fx-sh1 .fx-sh2-sep { align-self: center; }
+.fx-sh1 .fx-view-tools { padding: 0; align-self: center; }
+.fx-sh1-saved { flex: none; white-space: nowrap; }
+.fx-sh1-bar { display: flex; align-items: center; flex: none; }
+.fx-sh1-bar:empty { display: none; }
+.fx-sheetbar.is-in-head { min-height: 0; padding: 0; background: none; border-bottom: 0; flex-wrap: nowrap; gap: 4px; }
+.fx-sheetbar.is-in-head > .fx-sheetbar-gap { display: none; }
+/* When it gets tight: first "Spaces /" and Saved go, then the other views show their icon only. */
+@media (max-width: 1500px) {
+  .fx-sh1-crumbs .fx-sh1-crumb:not(.is-here), .fx-sh1-crumbs .fx-sh1-sep, .fx-sh1 > .fx-sh1-saved { display: none; }
+}
+@media (max-width: 1300px) {
+  .fx-sh1 .fx-view-tab:not(.is-on) .fx-view-tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .fx-sh1 .fx-view-tab:not(.is-on) .fx-view-tab-btn { padding-inline-end: 4px; }
+}
+/* Phones keep two rows: the views and the sheet's bar wrap under where you are. */
+@media (max-width: 767px) {
+  .fx-sh1 { flex-wrap: wrap; align-items: center; }
+  .fx-sh1 > .fx-sh1-div { display: none; }
+  .fx-sh1 > .fx-sh2 { order: 10; flex-basis: 100%; min-height: 40px; }
+  .fx-sh1 > .fx-sh1-bar { order: 11; flex-basis: 100%; overflow-x: auto; }
+}
+@media (max-width: 1300px) {
+  .fx-sh1 .fx-sheetbar-chip { font-size: 0; gap: 0; padding: 0 8px; }
+  .fx-sh1 .fx-sheetbar-filters button { font-size: 0; gap: 0; }
+  .fx-sh1 .fx-sheetbar-filters button svg { width: 16px; height: 16px; }
+  .fx-sh1 .fx-view-add { font-size: 0; padding-inline: 10px; }
+  .fx-sh1 .fx-view-add::before { content: '+'; font-size: 16px; }
+}
