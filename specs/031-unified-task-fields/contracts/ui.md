@@ -43,7 +43,7 @@ The next-step arrow button is removed.
 
 - The two-column `Prop` grid.
 - The next-step button.
-- The `data-panel-section="fields"` card header, chevron and "Show N empty". The section key stays and now holds the list.
+- The `data-panel-section="fields"` card, with its header, chevron and "Show N empty". The list is pinned under the quiet line instead. `fields` stays in saved section orders but is no longer rendered, and Space settings › Section order no longer lists it.
 - Time estimate in the panel.
 
 ## Strings (EN and AR)

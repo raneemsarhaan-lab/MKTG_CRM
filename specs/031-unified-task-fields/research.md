@@ -107,8 +107,16 @@ These decisions support the approved design `design/031-unified-task-fields-v6.h
 
 ## R10. Section order
 
+**Facts checked**:
+- `PANEL_SECTIONS` is `above, description, below, fields, subtasks, attachments`, so by default the Fields card sits below the description.
+- Space settings › "Section order" (`SpaceSettings.tsx`) lets an admin move `fields`.
+- No Space in the lab data has a saved `section_order`.
+
 **Decision**:
-- The details list, Shows in line, note and facts line render in the `fields` panel section, so a Space's saved `PANEL_SECTIONS` order still places them.
-- The title row and the quiet line are always at the top.
-- The default order puts `fields` directly under the quiet line.
-- No migration is needed.
+- The details list, the Shows in line, the note and the facts line are part of the header. They always render right under the quiet line and above every section, as in the approved design.
+- `fields` stays in `PANEL_SECTIONS`, so saved settings still parse and no migration is needed. The panel no longer renders a `fields` section, and the Space settings reorder list leaves it out.
+- The other sections (Caption/TOV above, description, below, attachments) keep their Space order.
+
+**Rationale**: the owner approved the list above the description. A movable header would undo that design.
+
+**Alternative considered**: keep `fields` movable and only change the default order. Spaces that saved an order would then show a different layout from the one approved.

@@ -62,6 +62,7 @@ Read-only facts ("In F-Check since Wed 2 Dec · 10-stage pipeline · Created 18 
 - A media task (Design, Video) keeps its link to its content task in the list ("Plan step" / "Link task").
 - Arabic: the line and the list mirror; dates in the app's Arabic format.
 - The panel opened from the sheet, board, calendar, My tasks and notifications all show the same layout.
+- A Space that reordered its panel sections keeps its order for the description, Caption/TOV and attachments. The details list is part of the header and always sits under the title.
 
 ## Requirements
 

@@ -49,6 +49,10 @@ Log in as the lab admin (`access='admin'`, the oldest), then open a Space board 
 3. On a Carousel with no Cover image, check that no note shows.
 4. Clear the Caption and pick Content Review from the stage dropdown: the move is refused, the sections are outlined as today, and the note lists the field.
 
+## Section order
+
+- In Space settings › Section order, check that "Fields" is no longer listed. Move Description to the top: the details list still sits right under the title, and the description moves below it.
+
 ## US4: facts
 
 - Check for one grey line, "In <stage> since … · N-stage pipeline · Created … by …", with nothing clickable in it.

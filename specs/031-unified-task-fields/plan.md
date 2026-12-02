@@ -33,7 +33,7 @@ Every editor inside is one the panel uses today: `InlineValue`, `AssigneesPicker
 - `src/components/kanban/EditableCell.tsx` (`InlineValue`), `src/components/people/AssigneesPicker.tsx`, `BrandMark`, `ShowsIn`.
 - `src/lib/stage-meta.ts` (`nextStageId`, `STAGE_META`), and `priorityColor` for the flag colours.
 
-**Storage**: none new. The Space's panel section order keeps the key `fields`, which now places the details list.
+**Storage**: none new. `fields` stays in the saved section order for compatibility, but the list is now pinned under the title (research R10).
 **Testing**:
 - a pure check in `scripts/sheet-lab/pure.mjs` for the new registry (`taskProps.ts`);
 - a running-app check, `scripts/spreadsheet-lab/realapp/task-panel-fields.cjs`;
@@ -53,6 +53,7 @@ Every editor inside is one the panel uses today: `InlineValue`, `AssigneesPicker
 - `TaskModal.tsx`: a large edit in place, mostly removals.
 - New `taskProps.ts` and `TaskPeople.tsx` (the people group and card).
 - `PanelFields.tsx`: a small export for "required for the next stage".
+- `SpaceSettings.tsx`: one filter.
 - `globals.css`: `.fx-tp-*` classes.
 - `messages/en.json` and `messages/ar.json`: about 15 strings.
 - Two checks.
@@ -86,6 +87,7 @@ src/components/kanban/taskProps.ts        # NEW pure registry: place, order, fil
 src/components/kanban/TaskPeople.tsx      # NEW people group (owner ★ | assignees, lead 1) + edit card
 src/components/kanban/TaskModal.tsx       # title row, quiet line, details list, Add menu, note, facts; grid + Fields card + next-step button removed
 src/components/fields/PanelFields.tsx     # export neededFor(task, stage): required fields still empty
+src/components/spaces/SpaceSettings.tsx   # section-order list leaves out `fields` (it is part of the header now)
 src/app/globals.css                       # .fx-tp-title, .fx-tp-flag, .fx-tp-brand, .fx-tp-quiet, .fx-tp-list, .fx-tp-add, .fx-tp-need, .fx-tp-shows, .fx-tp-facts, .fx-tp-people
 messages/en.json, messages/ar.json        # taskPanel.*
 scripts/sheet-lab/pure.mjs (+ pure-entry.ts)               # registry checks
@@ -97,7 +99,7 @@ HANDOVER.md                               # §7.zh note
 
 ## Phases
 
-- **Phase 0, Research** ([research.md](./research.md)): R1–R10 cover where each of today's rows goes; the filled rule; Add-a-field behaviour; the needed-next rule and the refused move; the people card; the brand icon editor; the priority flag; the facts line; phone layout; section order.
+- **Phase 0, Research** ([research.md](./research.md)): R1–R10 cover where each of today's rows goes; the filled rule; Add-a-field behaviour; the needed-next rule and the refused move; the people card; the brand icon editor; the priority flag; the facts line; phone layout; and section order (the list is pinned under the title, and `fields` leaves the Space reorder list).
 - **Phase 1, Design** ([data-model.md](./data-model.md), [contracts/ui.md](./contracts/ui.md), [quickstart.md](./quickstart.md)).
 - **Phase 2, Tasks**: `/speckit-tasks`.
 
