@@ -41,11 +41,10 @@ function BrandSections({ brandId, current, admin }: { brandId: string; current: 
     ...(admin ? [{ key: 'settings' as const, href: `/brands/${brandId}/settings`, label: t('tabSettings') }] : []),
   ]
   return (
-    <nav data-brand-sections aria-label={t('brandTabs')} style={{ display: 'flex', gap: 4 }}>
+    // Spec 030: a segmented switch in the page's one header row (globals.css .fx-brand-sections).
+    <nav data-brand-sections className="fx-brand-sections" aria-label={t('brandTabs')}>
       {tabs.map(x => (
-        <Link key={x.key} href={x.href} data-brand-section={x.key} aria-current={current === x.key ? 'page' : undefined}
-          style={{ padding: '6px 14px', borderRadius: 999, textDecoration: 'none', fontSize: 13, fontWeight: 700,
-            background: current === x.key ? PIPE.ink : PIPE.surface, color: current === x.key ? '#FFFFFF' : PIPE.ink }}>
+        <Link key={x.key} href={x.href} data-brand-section={x.key} aria-current={current === x.key ? 'page' : undefined}>
           {x.label}
         </Link>
       ))}

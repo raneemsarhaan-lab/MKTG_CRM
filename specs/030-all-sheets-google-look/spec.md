@@ -6,7 +6,7 @@
 **Input**: Owner, 2 Dec 2026: "apply the same Google Sheets look to all sheets across the tool"
 
 **Builds on**: spec 029 (`specs/029-sheet-excel-look/`, merged in PR #141): the Google look on the Content sheet, the one-row header and the right-click menus.
-**Design**: `design/all-sheets-google.html` (awaiting approval).
+**Design**: `design/all-sheets-google.html` (approved by the owner, 2 Dec 2026).
 
 ## Context
 

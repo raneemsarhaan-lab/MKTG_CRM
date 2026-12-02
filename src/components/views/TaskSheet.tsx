@@ -22,7 +22,6 @@
  * its columns are that sheet's (spec 010 records keyed by the same id).
  */
 import { setTaskTags } from '@/actions/tags'
-import { FieldGlyph } from '@/components/sheet/AddColumnPanel'
 import { useAddColumn } from '@/components/fields/useAddColumn'
 import { setMyColumns } from '@/actions/fields'
 import { fieldOnIn } from '@/lib/field-catalog'
@@ -32,8 +31,7 @@ import { createTask } from '@/actions/tasks'
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
-import { GridCore, ROW_H, type ActiveCell, type CellWrite, type GridCol, type GridModel, type WriteResult, type WriteWhy } from '@/components/sheet/GridCore'
-import { ROW_NO_WIDTH } from '@/components/sheet/columns'
+import { GridCore, G_ROW_H, type ActiveCell, type CellWrite, type GridCol, type GridModel, type WriteResult, type WriteWhy } from '@/components/sheet/GridCore'
 import { useUIStore } from '@/store/useUIStore'
 import type { SheetId, StageId, Task } from '@/types/index'
 import { STAGE_META, NINE_STAGE } from '@/lib/stage-meta'
@@ -70,7 +68,7 @@ import { viewTasks, type BoardData, type ViewTask } from './types'
 import { useMoveError } from '@/components/fields/moveErrors'
 
 type Row =
-  | { key: string; kind: 'group'; label: string; count: number }
+  | { key: string; kind: 'group'; label: string; count: number; collapsed?: boolean }
   | { key: string; kind: 'task'; task: ViewTask }
 
 const NOTES = 'notes'
@@ -98,6 +96,7 @@ interface TaskSheetProps {
 
 export function TaskSheet({ data, tasks, groups, hideBrand = false, showSpace = false, notes = false, fields = null, sheetKey, stages, label }: TaskSheetProps) {
   const t = useTranslations('taskSheet')
+  const tg = useTranslations('taskSheet.group')
   const tf = useTranslations('sheets.fields')
   const tcol = useTranslations('sheet.columns')
   const tSpaces = useTranslations('spaces')
@@ -112,6 +111,8 @@ export function TaskSheet({ data, tasks, groups, hideBrand = false, showSpace = 
   const openHandoff = useUIStore(s => s.openHandoff)
   const me = data.currentUser
   const [active, setActive] = useState<ActiveCell | null>(null)
+  /** Spec 030: folded groups (as the Content sheet's themes: kept while the page is open). */
+  const [folded, setFolded] = useState<Set<string>>(() => new Set())
   const [cellNotes, setCellNotes] = useState<Record<string, string | undefined>>({})
   // Owner, 30 Nov 2026: Brand is set from a list only (typing a brand name is off).
   const [brandAt, setBrandAt] = useState<{ task: ViewTask; anchor: HTMLElement } | null>(null)
@@ -280,11 +281,12 @@ export function TaskSheet({ data, tasks, groups, hideBrand = false, showSpace = 
     for (const [g, items] of list) {
       const fresh = items.filter(x => !placed.has(x.id))
       if (!fresh.length) continue
-      if (g) out.push({ key: `g:${g}`, kind: 'group', label: g, count: fresh.length })
-      for (const x of fresh) { placed.add(x.id); out.push({ key: `t:${x.id}`, kind: 'task', task: view(x) }) }
+      const shut = !!g && folded.has(`g:${g}`)
+      if (g) out.push({ key: `g:${g}`, kind: 'group', label: g, count: fresh.length, collapsed: shut })
+      for (const x of fresh) { placed.add(x.id); if (!shut) out.push({ key: `t:${x.id}`, kind: 'task', task: view(x) }) }
     }
     return out
-  }, [groups, tasks, over, groupBy, mine]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [groups, tasks, over, groupBy, mine, folded]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const taskOf = (row: Row) => (row.kind === 'task' ? row.task : null)
 
@@ -436,15 +438,22 @@ export function TaskSheet({ data, tasks, groups, hideBrand = false, showSpace = 
 
   // Row numbers count tasks only; group rows show none.
   const numbers = useMemo(() => { let n = 0; return new Map(baseRows.filter(r => r.kind === 'task').map(r => [r.key, ++n])) }, [baseRows])
+  /** Spec 030: the task rows that sit under a group (they get the gutter's line). */
+  const groupOf = useMemo(() => { const out = new Set<string>(); let open = false; for (const r of baseRows) { if (r.kind === 'group') { open = true; continue } if (open) out.add(r.key) } return out }, [baseRows])
   const headerText = (col: GridCol) => (isCustom(col) ? cl.header(col)?.text ?? '' : isField(col) ? fieldName(fieldOf(col), locale) : cl.nameOf(col) || t(`col.${col as 'title'}`))
 
   const model: GridModel<Row> = {
     rows: baseRows,
     cols,
     widths: { ...cl.widths, [NOTES]: 260 },
-    rowNoWidth: ROW_NO_WIDTH,
+    // Spec 030 (design/all-sheets-google.html): the Google Sheets look, as the Content sheet: column letters,
+    // 25 px rows, and a gutter for the groups' − / + before the row numbers.
+    rowNoWidth: 62,
+    letters: true,
+    look: 'google',
     label,
-    header: col => { const k = ac.kindOf(String(col)); const text = headerText(col); return { text: k && text ? <><FieldGlyph kind={k} tone={isCustom(col) ? 'regular' : ac.classFor(String(col)) === 'custom' ? 'custom' : 'standard'} />{text}</> : text, label: k && text ? text : undefined, className: col === NOTES ? 'is-mine' : isField(col) ? 'is-task-field' : undefined } },
+    // Spec 030: the heading is the column's name only; the kind icons stay in ⚙ Fields and ＋ Column.
+    header: col => { const text = headerText(col); return { text, label: text || undefined, className: col === NOTES ? 'is-mine' : isField(col) ? 'is-task-field' : undefined } },
     ...(inWorkbook ? cl.grid : {}),
     tailHeader: inWorkbook
       ? <button type="button" className="fx-fd-plus" data-add-field="" aria-haspopup="menu" aria-label={tf('addTitle')} title={tf('addTitle')}
@@ -452,11 +461,22 @@ export function TaskSheet({ data, tasks, groups, hideBrand = false, showSpace = 
       : undefined,
     colsOf: row => (row.kind === 'group' ? ['rowNo', 'title'] : null),
     rowProps: row => ({
-      className: row.kind === 'group' ? 'fx-content-pillar-row' : '',
+      // Spec 030: groups are grey bands, as the Content sheet's themes.
+      className: row.kind === 'group' ? 'fx-content-theme-row is-group' : '',
       level: row.kind === 'group' ? 1 : groups || groupBy ? 2 : 1,
       taskId: row.kind === 'task' ? row.task.id : undefined,
     }),
-    rowLabel: row => numbers.get(row.key) ?? '',
+    // Spec 030: the row-number cell carries a gutter: a group's − / + box, a line along its rows; then the number.
+    rowLabel: row => {
+      if (row.kind === 'group') {
+        const name = row.label
+        return <><span className="fx-gs-gut"><button type="button" tabIndex={-1} className="fx-gs-fold" data-group-fold={row.key}
+            aria-label={row.collapsed ? tg('expand', { name }) : tg('collapse', { name })}
+            onPointerDown={e => e.stopPropagation()}
+            onClick={e => { e.stopPropagation(); setFolded(f => { const n = new Set(f); if (n.has(row.key)) n.delete(row.key); else n.add(row.key); return n }) }}>{row.collapsed ? '+' : '−'}</button></span><span className="fx-gs-no" /></>
+      }
+      return <><span className="fx-gs-gut">{groupOf.has(row.key) ? <i className="fx-gs-line" aria-hidden="true" /> : null}</span><span className="fx-gs-no">{numbers.get(row.key) ?? ''}</span></>
+    },
     cellRole: (_row, col) => (col === 'title' ? 'rowheader' : 'gridcell'),
     cellClass: (_row, col) => ['fx-sheet-td', isField(col) ? 'is-task-field' : `is-${col}`, col === 'rowNo' ? 'is-frozen-no' : '', col === 'title' ? 'is-frozen-title' : '', isCustom(col) ? `is-custom ${cl.custom.cellClass(col)}` : ''].filter(Boolean).join(' '),
     isText,
@@ -597,7 +617,7 @@ export function TaskSheet({ data, tasks, groups, hideBrand = false, showSpace = 
     rows, cols: model.cols, widths: model.widths, columns: cl, removal: 'archive',
     taskOf, canRemove: () => false, insertRow: () => false,
     // Spec 032 (B1, B4): wrapped and turned cells grow their row.
-    autoHeight: row => lf.autoHeight(row, c => model.widths[c] ?? 120, ROW_H),
+    autoHeight: row => lf.autoHeight(row, c => model.widths[c] ?? 120, G_ROW_H),
     writeCells, dropRows: le.dropRows, say: sayNow,
   })
   leRef.current = { ...le, writeCells }

@@ -3797,7 +3797,11 @@
     "unknownTag": "No tag is called “{text}”.",
     "unknownTheme": "No theme is called “{text}”.",
     "unknownPillar": "“{text}” isn’t a pillar of {theme}.",
-    "pickBrand": "Pick a brand from the list."
+    "pickBrand": "Pick a brand from the list.",
+    "group": {
+      "collapse": "Collapse {name}",
+      "expand": "Expand {name}"
+    }
   },
   "dates": {
     "publish": "Publishing date",

@@ -2,7 +2,7 @@
 
 **Branch**: `claude/nice-noether-x4rgei` (spec folder `030-all-sheets-google-look`) | **Date**: 2026-12-02 | **Spec**: [spec.md](./spec.md)
 **Input**: Feature specification from `specs/030-all-sheets-google-look/spec.md`
-**Design**: `design/all-sheets-google.html` ⏳ awaiting approval
+**Design**: `design/all-sheets-google.html` ✅ approved 2 Dec 2026
 
 ## Summary
 
@@ -28,7 +28,7 @@ Spec 029 put the Google Sheets look on the grid that draws the Space sheets and 
 | I. Design System Fidelity | Colours from the existing `.is-google` variables in `globals.css`; no literals in components | ✅ planned |
 | II. Workflow Integrity | No stage or move logic touched | ✅ |
 | III. Role-Based Access | Nothing about who may edit changes; protected blank tabs still grey locked cells | ✅ |
-| IV. Design-Driven Development | **Nothing is built until `design/all-sheets-google.html` is approved** | ⏳ gate |
+| IV. Design-Driven Development | Nothing is built until `design/all-sheets-google.html` is approved | ✅ approved 2 Dec 2026 |
 | V. Cultural UX | Arabic mirrors; letters stay A, B, C as in Google Sheets; fold labels in EN/AR | ✅ planned |
 | VI. State Architecture | Folds as page state like the Content sheet; no new persisted state | ✅ |
 
