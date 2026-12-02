@@ -6,14 +6,19 @@ The action line sits directly under the title, as a wrapping flex row.
 
 | Chip | Hook | Content | Click |
 |---|---|---|---|
-| Stage | `[data-tp-chip="stage"]` | the stage name in its colour, then ▾ | today's stage menu |
-| Next step | `[data-tp-chip="next"]` | "→ <next stage>" (hidden at the last stage or without edit rights) | today's next-step handler, with the same required-from check |
-| Assignees | `[data-tp-chip="assignees"]` | stacked avatars, lead first; "+" | today's assignee picker |
+| Owner | `[data-tp-owner]` (right of the title) | the owner's avatar with a small ★; name in the tooltip | today's owner picker |
+| Stage | `[data-tp-chip="stage"]` | a plain dropdown: colour dot, current stage name, ▾ | today's stage menu (with the same required-from check) |
+| Assignees | `[data-tp-chip="assignees"]` | stacked avatars only, lead first; names in the tooltip; "+" | today's assignee picker |
 | Due | `[data-tp-chip="due"]` | "Mon 23 Nov"; overdue adds "· N days late" in the danger token | today's due picker, including "Reset to auto" |
 | Priority | `[data-tp-chip="priority"]` | flag and name | today's priority menu; hidden if switched off |
 
-- Every chip has `title` and `aria-label` (`taskPanel.chip.<key>`), and is reachable by keyboard.
-- No chip shows a text label beside it.
+- Every control has `title` and `aria-label` (`taskPanel.chip.<key>`, with the people's names for avatars), and is reachable by keyboard.
+- No control shows a text label beside it.
+- Time estimate is not rendered anywhere in the panel.
+
+## 2b. Shows in, `[data-tp-shows]`
+
+- One muted line under the list: "Also in" and a coloured dot plus name per extra Space. Click opens today's Spaces picker. Hidden when the task is only in its home Space and the person can't edit.
 
 ## 2. Details list, `[data-tp-list]`
 
@@ -44,9 +49,9 @@ The action line sits directly under the title, as a wrapping flex row.
 
 ## Strings (EN and AR)
 
-- `taskPanel.chip.stage`, `chip.next`, `chip.assignees`, `chip.due`, `chip.priority`
+- `taskPanel.chip.stage`, `chip.owner`, `chip.assignees`, `chip.due`, `chip.priority`
 - `taskPanel.add`, `taskPanel.addSearch`, `taskPanel.neededTag`
 - `taskPanel.need`, `taskPanel.needAdd`
 - `taskPanel.facts.since`, `facts.pipeline`, `facts.created`
-- `taskPanel.lateDays`
+- `taskPanel.lateDays`, `taskPanel.alsoIn`
 - `taskPanel.prop.<key>`: reuse the existing labels where they exist.

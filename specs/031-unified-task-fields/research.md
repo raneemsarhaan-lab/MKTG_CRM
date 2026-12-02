@@ -6,12 +6,15 @@
 
 | Today | New place |
 |---|---|
-| Status (stage) + next step | Action line: stage pill ▾ and "→ next stage" |
-| Assignees | Action line: avatar chip, with "+" to add |
+| Status (stage) | Action line: plain dropdown, current stage only (no next-step button) |
+| Assignees | Action line: avatars only, "+" to add |
+| Owner | Avatar with ★ on the right of the title |
 | Due date (auto / manual, overdue) | Action line: date chip, red with "N days late" when overdue |
 | Priority | Action line: flag chip |
-| Brand, Type, Theme, Pillar, Shows in (spaces), Owner, Plan step / linked task, Cover image | Details list, only when filled |
-| Publishing date, Start date, Repeat, Time estimate, Tags | Details list, only when filled |
+| Brand, Type, Theme, Pillar, Plan step / linked task, Cover image | Details list, only when filled |
+| Shows in (spaces) | A quiet grey line under the list |
+| Publishing date, Start date, Repeat, Tags | Details list, only when filled |
+| Time estimate | Not shown in the panel (owner's call); still on the sheets |
 | The Space's own fields (`PanelTopFields`) | Details list, only when filled, in the Space's order, after the built-ins |
 | In this stage since, Pipeline (N stages), Created by / at | Grey facts line |
 | Caption, TOV and other fields above or below the description (`PanelFieldSections`) | Unchanged |

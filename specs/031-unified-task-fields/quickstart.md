@@ -12,15 +12,15 @@ Log in as the lab admin (`access='admin'`, the oldest), then open any Space boar
 
 ## US1: action line
 
-1. Under the title, check for chips for the stage, the next step, the assignees, the due date and the priority, with no labels.
-2. Click "→ next stage": the task moves (or the needed-next note opens a field if one is missing).
+1. Check the owner's avatar (★) on the right of the title; under the title, the stage dropdown (current stage only), assignee avatars (no names), the due date and the priority, with no labels.
+2. Pick the next stage from the dropdown: the task moves (or the needed-next note opens a field if one is missing). Hover the avatars: names show.
 3. Add an assignee, change the due date and the priority. Each takes one click on a chip.
 4. Take an overdue task: the due chip is red and says "N days late".
 5. Switch priorities off for the brand: the priority chip is gone.
 
 ## US2: details list
 
-1. Check that only filled properties show, with no "Empty", no headings and no icons.
+1. Check that only filled properties show, with no "Empty", no headings and no icons; Time estimate never shows; "Shows in" is a grey "Also in …" line.
 2. Click "＋ Add a field", search "pub" and pick Publishing date: the row appears and its picker opens. Set a date and the row stays.
 3. Clear that date and close the panel. On reopen the row is gone and "Publishing date" is back in the menu.
 4. As a viewer (no edit rights), "＋ Add a field" is hidden and the values show no hover effect.
@@ -29,7 +29,7 @@ Log in as the lab admin (`access='admin'`, the oldest), then open any Space boar
 
 1. On a task whose next stage requires an empty Cover image (spec 023), check that the amber note says "Before <stage>: add a Cover image".
 2. Click Add: the Cover image row opens. Fill it and the note disappears.
-3. Clear it again and click "→ next stage": the move is refused, and the note and field open.
+3. Clear it again and pick the next stage: the move is refused, and the note and field open.
 
 ## US4: facts line
 
