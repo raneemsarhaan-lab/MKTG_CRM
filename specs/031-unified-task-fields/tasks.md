@@ -233,3 +233,7 @@ All panel code is in `src/components/kanban/TaskModal.tsx` unless a task says ot
 4. **Polish**, then one PR.
 
 All of TaskModal is one file, so the US1 to US4 edits run in sequence. Total: 30 tasks.
+
+## Phase 8: Convergence
+
+- [ ] T031 When a stage move is refused for an empty required field that sits in the task's field list (placed "top"), make the panel show and open it: in `src/components/kanban/TaskModal.tsx`, listen for `REQUIRED_EVENT` (from `src/components/fields/PanelFields.tsx`) for this task, add each missing list field (`cf:<id>`) to `justAdded`, scroll to and open the first, and keep the amber `[data-tp-need]` note; add a `task-panel-fields.cjs` assertion that sets a list field required from the next stage, refuses the move, and finds `[data-tp-row="cf:<id>"]` shown with its editor open, then restores the field, per 031 US3/AC2 (partial)
