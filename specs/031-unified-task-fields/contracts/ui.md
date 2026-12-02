@@ -8,8 +8,8 @@ The action line sits directly under the title, as a wrapping flex row.
 |---|---|---|---|
 | Stage | `[data-tp-chip="stage"]` | a plain dropdown: colour dot, current stage name, ▾ | today's stage menu (with the same required-from check) |
 | People (next to the title, `[data-tp-title-row]`) | `[data-tp-chip="people"]` | owner avatar with ★ badge (`[data-tp-role="owner"]`), a divider, assignee avatars with the lead's "1" badge (`[data-tp-role="lead"]`, `[data-tp-role="assignee"]`), "+"; each avatar's tooltip gives name and role | a card `[data-tp-people]` with an Owner section (Change → today's owner picker) and an Assignees section (Lead, Make lead, ✕, ＋ Add someone → today's assignee picker) |
-| Due | `[data-tp-chip="due"]` | "Mon 23 Nov"; overdue adds "· N days late" in the danger token | today's due picker, including "Reset to auto" |
-| Priority | `[data-tp-chip="priority"]` | flag and name | today's priority menu; hidden if switched off |
+| Due (under the title, first) | `[data-tp-chip="due"]` | quiet grey text "Due Mon 23 Nov", no border; overdue adds "· N days late" in the danger token; followed by a muted → | today's due picker, including "Reset to auto" |
+| Priority (next to the title, before the people) | `[data-tp-chip="priority"]` | small muted pill: flag and name | today's priority menu; hidden if switched off |
 
 - Every control has `title` and `aria-label` (`taskPanel.chip.<key>`, with the people's names for avatars), and is reachable by keyboard.
 - No control shows a text label beside it.
