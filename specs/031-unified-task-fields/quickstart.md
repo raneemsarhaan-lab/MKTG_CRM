@@ -1,0 +1,49 @@
+# Quickstart: check the simpler task panel
+
+## Prerequisites
+
+```bash
+service postgresql start
+DATABASE_URL=postgresql://momentum:momentum@localhost:5432/momentum npm run build
+NOTIFY_SCHEDULER=0 NEXTAUTH_SECRET=lab-secret DATABASE_URL=postgresql://momentum:momentum@localhost:5432/momentum npx next start -p 3000
+```
+
+Log in as the lab admin (`access='admin'`, the oldest), then open any Space board and click a task.
+
+## US1: action line
+
+1. Under the title, check for chips for the stage, the next step, the assignees, the due date and the priority, with no labels.
+2. Click "→ next stage": the task moves (or the needed-next note opens a field if one is missing).
+3. Add an assignee, change the due date and the priority. Each takes one click on a chip.
+4. Take an overdue task: the due chip is red and says "N days late".
+5. Switch priorities off for the brand: the priority chip is gone.
+
+## US2: details list
+
+1. Check that only filled properties show, with no "Empty", no headings and no icons.
+2. Click "＋ Add a field", search "pub" and pick Publishing date: the row appears and its picker opens. Set a date and the row stays.
+3. Clear that date and close the panel. On reopen the row is gone and "Publishing date" is back in the menu.
+4. As a viewer (no edit rights), "＋ Add a field" is hidden and the values show no hover effect.
+
+## US3: needed next
+
+1. On a task whose next stage requires an empty Cover image (spec 023), check that the amber note says "Before <stage>: add a Cover image".
+2. Click Add: the Cover image row opens. Fill it and the note disappears.
+3. Clear it again and click "→ next stage": the move is refused, and the note and field open.
+
+## US4: facts line
+
+- Check for one grey line, "In <stage> since … · N-stage pipeline · Created … by …", with nothing clickable in it.
+
+## Automated
+
+```bash
+node scripts/spreadsheet-lab/realapp/task-panel-fields.cjs
+```
+
+Expected result: all assertions pass. Then run `npm run lab:sheet` (no new failures beyond the 17 that fail on main) and `realapp/all-sheets-look.cjs` (the panel opened from the sheet).
+
+## Arabic and phone
+
+- Switch to Arabic: the line and the list mirror, and every string is translated.
+- At 390 × 844: chips wrap, there is no sideways scroll, and the Add menu fits the screen.
