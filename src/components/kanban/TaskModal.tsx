@@ -2005,10 +2005,16 @@ export function TaskModal({
                 {(() => {
                   const camp = cardFields?.themes.find(th => th.id === task.project_id)
                   if (!camp?.campaign) return null
-                  return (
-                    <span className="fx-campaign-badge" data-tp-campaign={camp.name} title={tCamp('tip', { name: camp.name })} style={campaignVars(camp.campaign_color)}>
-                      <span aria-hidden="true">★</span>{camp.name}
-                    </span>
+                  const inner = <><span aria-hidden="true">★</span>{camp.name}</>
+                  // Clicking opens the task's theme, as the Theme row's value does (spec 033, contracts/ui.md).
+                  return canEdit ? (
+                    <button type="button" className="fx-campaign-badge" data-tp-campaign={camp.name} title={tCamp('tip', { name: camp.name })} aria-label={tCamp('tip', { name: camp.name })}
+                      style={{ ...campaignVars(camp.campaign_color), border: 'none', cursor: 'pointer', font: 'inherit', fontWeight: 800, fontSize: 12.5 }}
+                      onClick={() => { document.querySelector('[data-tp-row="project"]')?.scrollIntoView({ block: 'nearest' }); setPickerOpen(true) }}>
+                      {inner}
+                    </button>
+                  ) : (
+                    <span className="fx-campaign-badge" data-tp-campaign={camp.name} title={tCamp('tip', { name: camp.name })} style={campaignVars(camp.campaign_color)}>{inner}</span>
                   )
                 })()}
               </div>

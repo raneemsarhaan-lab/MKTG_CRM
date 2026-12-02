@@ -333,7 +333,9 @@ function FieldRow({ f, p, onDone }: { f: TaskFieldDef; p: Props & { locale: stri
           {attached.map(a => {
             const ty = typeOf(a.type_label)
             return (
-              <span key={a.type_label} style={{ ...chip, background: '#fff', border: '1px solid #E4E4DF' }} data-field-attached={a.type_label}>
+              // Spec 033: a link made by "All types" is greyed (it follows the switch); its "Required from" stays editable.
+              <span key={a.type_label} style={a.via_all_types ? { ...chip, background: 'transparent', border: '1px dashed var(--line)', color: 'var(--muted)' } : { ...chip, background: '#fff', border: '1px solid #E4E4DF' }}
+                data-field-attached={a.type_label} data-field-via-all-types={a.via_all_types ? '' : undefined}>
                 <TypeIcon icon={ty?.icon} color={ty?.color} size={12} />
                 {ty ? typeName(ty, p.locale) : a.type_label}
                 {p.canEditFields ? (

@@ -23,6 +23,7 @@ const ADMIN = sql(`select email from members where access='admin' and password_h
 const USER = sql(`select email from members where access='user' and password_hash is not null and role='Graphic Designer' order by created_at limit 1`)
 const MM = sql(`select id from members where role='Marketing Manager' order by name limit 1`)
 const CC = sql(`select id from members where role='Content Creator' order by name limit 1`)
+const CC_EMAIL = sql(`select email from members where id='${CC}'`)
 const CONTENT = sql(`select id from team_spaces where key='content'`)
 // A theme on the Content sheet (not on an added tab), and how it was.
 const THEME = sql(`select t.project_id from content_themes t join projects p on p.id=t.project_id where t.space_id='${CONTENT}' and t.sheet_id is null and p.is_theme order by t.position limit 1`)
@@ -38,7 +39,7 @@ function seedPost(name) {
   sql(`insert into task_field_values (task_id, field_id, value) select '${id}', f.id, '"lab"' from task_fields f where f.name_en in ('Caption','TOV') and f.retired_at is null`)
   return id
 }
-const drop = ids => sql(`delete from notifications where task_id in ('${ids.join("','")}'); delete from content_rows where task_id in ('${ids.join("','")}') or title ~ '^Lab (campaign|hand|need|article) [0-9]+$'; delete from tasks where id in ('${ids.join("','")}')`)
+const drop = ids => sql(`delete from notifications where task_id in ('${ids.join("','")}'); delete from content_rows where task_id in ('${ids.join("','")}') or title ~ '^Lab (campaign|hand|need|article|drag|linked|linked design) [0-9]+$'; delete from tasks where id in ('${ids.join("','")}')`)
 
 async function login(browser, email, viewport = { width: 1440, height: 950 }) {
   const ctx = await browser.newContext({ viewport })
@@ -97,6 +98,9 @@ const via = (task, member) => sql(`select coalesce(via_stage,'(hand)') from task
     await shot(p, 'campaign-card')
     await openTask(p, post)
     ok(await p.$eval('[data-tp-title]', el => !!el.querySelector('[data-tp-campaign]')), 'the panel shows the campaign badge in the title row')
+    await p.click('[data-tp-campaign]')
+    ok(!!(await p.waitForSelector('[data-project-picker]', { timeout: 5000 }).catch(() => null)), 'clicking the badge opens the theme')
+    await p.keyboard.press('Escape')
     await shot(p, 'campaign-panel')
 
     console.log('US2 — the stage owner')
@@ -121,6 +125,45 @@ const via = (task, member) => sql(`select coalesce(via_stage,'(hand)') from task
     await moveTo(p, hand, 'Ready For Design')
     ok(via(hand, MM) === '(hand)', 'and stays after the task moves on')
 
+    console.log('US2 — other move paths')
+    // The board: drag a card one column right with the keyboard (dnd-kit's keyboard sensor).
+    const drag = seedPost(`Lab drag ${rnd()}`); made.push(drag)
+    await p.goto(`${BASE}/spaces/content?view=board`)
+    await p.waitForSelector(`[data-task-card="${drag}"]`, { timeout: 60000 }); await p.waitForTimeout(800)
+    // A mouse drag onto the C-Review column (dnd-kit's mouse sensor starts after 5 px).
+    const head = p.locator('[data-column-head]', { hasText: /C-Review/i }).first()
+    await p.locator(`[data-task-card="${drag}"]`).scrollIntoViewIfNeeded()
+    const from = await p.locator(`[data-task-card="${drag}"]`).boundingBox()
+    const to = await head.boundingBox()
+    await p.mouse.move(from.x + from.width / 2, from.y + 20)
+    await p.mouse.down()
+    await p.mouse.move(from.x + from.width / 2 + 10, from.y + 30, { steps: 4 })
+    await p.mouse.move(to.x + 40, to.y + 120, { steps: 25 })
+    await p.waitForTimeout(250)
+    await p.mouse.move(to.x + 44, to.y + 124, { steps: 2 })
+    await p.waitForTimeout(500)
+    await p.mouse.up(); await p.waitForTimeout(3000)
+    await shot(p, 'board-drag')
+    const dragged = sql(`select status from tasks where id='${drag}'`)
+    ok(dragged === 'c-final', 'a board drag moved the card to C-Review', dragged)
+    ok(via(drag, MM) === 'c-final', 'and the stage owner joined')
+    // Linked media: moving the content task moves its design task (moveThroughMedia → syncContent).
+    const BD = sql(`select id from members where role='Brand Director' order by name limit 1`)
+    const GD = sql(`select id from members where role='Graphic Designer' order by name limit 1`)
+    const DESIGN = sql(`select id from team_spaces where key='design'`)
+    const content = seedPost(`Lab linked ${rnd()}`); made.push(content)
+    sql(`update tasks set status='d-prog' where id='${content}'`)
+    const media = sql(`insert into tasks (id,name,brand_id,content_type_label,task_owner_id,assignee_id,initiator_role,nine_stage,status,stage_date,priority,updated_at,media_board,content_task_id,entry_stage)
+      select gen_random_uuid(), 'Lab linked design ${rnd()}', (select id from brands order by name limit 1), 'Post', '${CC}', '${GD}', 'Content Creator', false, 'd-prog', now(), 'Normal', now(), 'design', '${content}', 'r-design' returning id`).split('\n')[0]
+    made.push(media)
+    sql(`insert into task_spaces (task_id, space_id, added_via) values ('${media}', '${DESIGN}', 'handoff')`)
+    await moveTo(p, content, 'D-Check')
+    ok(sql(`select status from tasks where id='${media}'`) === 'd-check', 'the linked design task followed to D-Check')
+    ok(via(media, BD) === 'd-check', 'its stage owner (Brand Director) joined it')
+    await moveTo(p, content, 'F-Check')
+    ok(sql(`select status from tasks where id='${media}'`) === 'final-check', 'and on to F-Check')
+    ok(via(media, BD) === '', 'the Brand Director left when it moved on')
+
     console.log('US3 — Caption and TOV on every type')
     const art = sql(`insert into tasks (id,name,brand_id,content_type_label,task_owner_id,assignee_id,initiator_role,nine_stage,status,stage_date,priority,updated_at)
       select gen_random_uuid(), 'Lab article ${rnd()}', (select id from brands order by name limit 1), 'Article', '${CC}', '${CC}', 'Content Creator', false, 'c-prog', now(), 'Normal', now() returning id`).split('\n')[0]
@@ -140,6 +183,8 @@ const via = (task, member) => sql(`select coalesce(via_stage,'(hand)') from task
     if (await p.$('[data-types-tab="fields"]')) await p.click('[data-types-tab="fields"]')
     await p.waitForSelector('[data-field-all-types="Caption"]', { timeout: 20000 })
     ok(await p.isChecked('[data-field-all-types="Caption"]') && await p.isChecked('[data-field-all-types="TOV"]'), 'Task types shows "All types" on for Caption and TOV')
+    const greyed = await p.$$eval('[data-field-row="Caption"] [data-field-via-all-types]', els => els.map(e => ({ x: !!e.querySelector('[data-field-detach]'), req: !!e.querySelector('[data-field-required]') })))
+    ok(greyed.length > 0 && greyed.every(g => !g.x && g.req), 'the switch\'s type chips are greyed, with no ✕, and keep "Required from"', `${greyed.length} chips`)
     await shot(p, 'task-types')
     if (await p.$('[data-types-tab="types"]')) await p.click('[data-types-tab="types"]')
     await p.fill('[data-type-new-name]', newType)
@@ -149,21 +194,28 @@ const via = (task, member) => sql(`select coalesce(via_stage,'(hand)') from task
     ok(!errors.length, 'no page errors', errors[0] ?? '')
     await ctx.close()
 
-    console.log('A user (not the theme\'s owner)')
-    const uctx = await login(browser, USER)
-    const u = await uctx.newPage()
-    await u.goto(`${BASE}/spaces/content?view=sheet`)
-    const sheet = await u.waitForSelector('.fx-content-theme-row', { timeout: 30000 }).then(() => true).catch(() => false)
-    if (sheet) {
-      await u.waitForTimeout(1200)
-      await u.locator('.fx-content-theme-row', { hasText: THEME_NAME }).first().locator('.is-title').first().click({ position: { x: 40, y: 10 } })
-      await u.keyboard.press('Enter'); await u.waitForTimeout(600)
-      const e2 = u.locator('[role="menu"] [role="menuitem"], [role="menu"] button', { hasText: /Edit/ }).first()
-      if (await e2.count()) await e2.click()
-      await u.waitForTimeout(600)
+    console.log('A user who doesn\'t own the theme')
+    // The Content Creator can open the Content sheet; the theme is handed to someone else for this step.
+    const ownerBefore = sql(`select coalesce(owner_id::text,'') from projects where id='${THEME}'`)
+    sql(`update projects set owner_id='${MM}' where id='${THEME}'`)
+    try {
+      const uctx = await login(browser, CC_EMAIL)
+      const u = await uctx.newPage()
+      await u.goto(`${BASE}/spaces/content?view=sheet`)
+      const sheet = await u.waitForSelector('.fx-content-theme-row', { timeout: 60000 }).then(() => true).catch(() => false)
+      ok(sheet, 'the Content Creator opens the Content sheet')
+      if (sheet) {
+        await u.waitForTimeout(1200)
+        await u.locator('.fx-content-theme-row', { hasText: THEME_NAME }).first().locator('.is-title').first().click({ position: { x: 40, y: 10 } })
+        await u.keyboard.press('Enter'); await u.waitForTimeout(800)
+        const items = await u.$$eval('[role="menu"] [role="menuitem"], [role="menu"] button', els => els.map(e => e.textContent?.trim()))
+        ok(!items.some(t => /Edit/.test(t ?? '')), 'their theme menu has no Edit details', JSON.stringify(items))
+        ok(!(await u.$('[data-theme-editor]')) && !(await u.$('[data-theme-campaign]')), 'so no campaign switch')
+      }
+      await uctx.close()
+    } finally {
+      sql(`update projects set owner_id=${ownerBefore ? `'${ownerBefore}'` : 'null'} where id='${THEME}'`)
     }
-    ok(!(await u.$('[data-theme-campaign]')), 'but can\'t set a campaign', sheet ? '' : '(no Content sheet for this user)')
-    await uctx.close()
   } finally {
     const [c, col] = themeBefore.split('|')
     sql(`update projects set campaign=${c === 'true'}, campaign_color=${col ? `'${col}'` : 'null'} where id='${THEME}'`)
