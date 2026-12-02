@@ -3,6 +3,7 @@
 **Feature Branch**: `claude/nice-noether-x4rgei` (spec folder `031-unified-task-fields`)
 **Created**: 2026-12-02
 **Status**: Draft
+**Design**: `design/031-unified-task-fields.html` (awaiting approval)
 **Input**: Owner, 2 Dec 2026: "we need to unify the labels and fields section on the tasks." Two screenshots of the task panel: the properties under the title (Status, Assignees, Tags, Publishing date, Start date, Due date, Repeat, Priority, Time estimate, Pipeline) and the "Fields" card further down (Brand, Type, Owner, Shows in, Theme, In this stage since, Pillar, Plan step, Cover image, "Hide 3 empty fields").
 
 ## Context
