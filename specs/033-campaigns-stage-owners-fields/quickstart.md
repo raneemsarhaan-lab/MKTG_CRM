@@ -54,7 +54,8 @@ NOTIFY_SCHEDULER=0 NEXTAUTH_SECRET=lab-secret DATABASE_URL=postgresql://momentum
 1. Open an Article: Caption is above the description and TOV below it, both optional, with no amber note.
 2. Open a Post in C-In Progress with both fields empty: the note still asks for them before C-Review.
 3. In Task types, Caption shows "All types" switched on.
-4. Switch it off: Caption shows only on its listed types again.
+4. Switch it off: Caption shows only on its listed types again. A Post still requires it before C-Review.
+5. Add a new content type in Settings: Caption and TOV show on it (while "All types" is on).
 
 ## Automated
 

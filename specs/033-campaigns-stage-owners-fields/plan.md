@@ -13,7 +13,7 @@ Three small, independent changes:
    - a badge in the task panel's title row (spec 031);
    - a tinted Theme cell on the sheets.
 2. **Stage owners.** After every move into a stage, one shared server helper, `syncStageOwner`, adds the stage's owner to the assignees. It remembers that in `task_assignees.via_stage` and removes such assignees when the task leaves the stage. The owner is the Space's rule (`stageRoles`), else `STAGE_META[stage].owner_role`, resolved to one member with the existing `defaultAssigneeFor` rule.
-3. **Caption and TOV.** Task fields get the option `all_types`. `applies()` returns true for such a field on any type. Requirements still come only from per-type links, so a Post's "required before C-Review" stays. Task types › field gets an "All types" switch. A one-off data change turns it on for Caption and TOV.
+3. **Caption and TOV.** Task fields get the option `all_types`. Switching it on creates one optional link per type, marked `via_all_types`. New content types get these links too, and switching off removes only them. Every existing reader and `applies()` stays unchanged, and a Post's "required before C-Review" link stays. Task types › field gets an "All types" switch. A one-off script turns it on for Caption and TOV.
 
 ## Technical Context
 
@@ -23,15 +23,16 @@ Three small, independent changes:
 
 | Change | Where |
 |---|---|
-| Campaigns | `prisma/schema.prisma` (`Project`); `src/components/content/ThemeEditor.tsx` and its save action in `src/actions/content.ts` (theme owner or admin may edit, line 42); `TaskCard.tsx` (theme at line 191); `TaskModal.tsx` (title row); the sheet Theme cell (`ContentGrid.tsx`, `TaskSheet.tsx`) |
+| Campaigns | `prisma/schema.prisma` (`Project`); `ThemeEditor.tsx` and `saveTheme`/`ThemePatch` in `src/actions/content.ts` (`mayEditTheme`: admin, superuser or owner); `ContentTheme` and `mapTheme` (`src/lib/board-data.ts` line 177); the card context's `themes` (`CardFields.tsx` line 36, today id, name and pillars only); `TaskCard.tsx` (theme at line 191); `TaskModal.tsx` (title row); the sheet Theme cell (`ContentGrid.tsx`, `TaskSheet.tsx`) |
 | Stage owners | `src/actions/tasks.ts` (`moveTask` at line 97, `setTaskStage` at line 170); `src/actions/task-spaces.ts` (hand-off at line 139); `src/lib/space-settings.ts` (`stageRoles`); `src/lib/stage-meta.ts` (`owner_role`); `defaultAssigneeFor`; `setAssignees`' notify path (`notifyAfter`) |
-| Caption and TOV | `src/lib/task-fields.ts` (`applies` at line 159, `fieldsForType`, the required checks); `TaskFieldDef.options`; `src/components/types/TaskTypesPage.tsx`; `PanelFields.tsx` / `CardFields.tsx` (`fieldsHere`) |
+| Caption and TOV | `src/actions/task-fields.ts` (field options; link edits); content-type creation in `src/actions/settings.ts` (line 174) and `src/actions/sheet-columns.ts` (line 439); `src/components/types/TaskTypesPage.tsx`. The 5 link readers and `applies()` stay unchanged (research R6) |
 
 **Storage**:
 - `projects.campaign boolean default false`;
 - `projects.campaign_color text null`;
 - `task_assignees.via_stage text null`;
-- `task_fields.options.all_types` (JSON; no column).
+- `task_fields.options.all_types` (JSON; no column);
+- `task_type_fields.via_all_types boolean default false`.
 
 **Testing**:
 - pure checks in `scripts/sheet-lab/pure.mjs`: `applies` with `all_types`, and the stage-owner sync rules as a pure function;
@@ -49,7 +50,7 @@ Three small, independent changes:
 - Constitution III: only admins, superusers and the theme's owner may set a campaign.
 
 **Scale/Scope**:
-- 3 columns;
+- 4 columns;
 - 1 shared helper on 3 move paths;
 - about 6 UI files;
 - about 12 strings.
@@ -79,14 +80,15 @@ specs/033-campaigns-stage-owners-fields/
 
 ### Source Code (repository root)
 ```text
-prisma/schema.prisma                       # Project.campaign, Project.campaign_color, TaskAssignee.via_stage
+prisma/schema.prisma                       # Project.campaign, Project.campaign_color, TaskAssignee.via_stage, TaskTypeField.via_all_types
 src/lib/stage-owner.ts                     # NEW pure: ownerRoleFor(stage, spaceSettings), syncPlan(assignees, from, to, ownerId)
 src/actions/stage-owner.ts                 # NEW server: syncStageOwner(tx, task, from, to) — resolve, add/remove, notify
 src/actions/tasks.ts, src/actions/task-spaces.ts   # call syncStageOwner after each status write
-src/lib/task-fields.ts                     # applies(): a field with options.all_types applies to every type
 src/components/types/TaskTypesPage.tsx     # "All types" switch per field
-src/actions/task-fields.ts                 # save options.all_types (admin)
-src/components/content/ThemeEditor.tsx, src/actions/content.ts   # campaign switch + colour
+src/actions/task-fields.ts                 # setAllTypes(fieldId, on): options + via_all_types links; hand link edits clear the flag
+src/actions/settings.ts, src/actions/sheet-columns.ts   # a new content type gets the all_types fields' links
+src/components/content/ThemeEditor.tsx, src/actions/content.ts   # campaign switch + colour (ThemePatch.campaign, campaign_color)
+src/lib/board-data.ts, src/components/fields/CardFields.tsx      # carry campaign + colour to cards, panel and sheets
 src/components/kanban/TaskCard.tsx         # campaign strip
 src/components/kanban/TaskModal.tsx        # campaign badge in the title row
 src/components/kanban/TaskPeople.tsx       # "stage" mark on auto-added assignees
