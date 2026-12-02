@@ -15,7 +15,8 @@ There are no database or API changes. The panel builds this model on the page fr
 | `enabled(settings)` | boolean | Brand and Space switch-offs (for example priorities and repeat) |
 | `requiredFrom` | stage id \| null | From spec 023 `required_from` |
 
-**Line** (fixed, always in this order): `stage`, `people` (owner + assignees in one group), `due`, `priority`.
+**Title row**: `people` (owner + assignees in one group, right after the title text).
+**Line** (fixed, always in this order): `stage`, `due`, `priority`.
 **Subtle line**: `spaces` ("Also in …").
 **Hidden in the panel**: `hours` (Time estimate).
 **Facts**: `stageSince`, `pipeline`, `created`.

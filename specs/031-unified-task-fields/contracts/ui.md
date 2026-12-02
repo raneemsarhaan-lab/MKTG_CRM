@@ -7,7 +7,7 @@ The action line sits directly under the title, as a wrapping flex row.
 | Chip | Hook | Content | Click |
 |---|---|---|---|
 | Stage | `[data-tp-chip="stage"]` | a plain dropdown: colour dot, current stage name, ▾ | today's stage menu (with the same required-from check) |
-| People | `[data-tp-chip="people"]` | owner avatar with ★ badge (`[data-tp-role="owner"]`), a divider, assignee avatars with the lead's "1" badge (`[data-tp-role="lead"]`, `[data-tp-role="assignee"]`), "+"; each avatar's tooltip gives name and role | a card `[data-tp-people]` with an Owner section (Change → today's owner picker) and an Assignees section (Lead, Make lead, ✕, ＋ Add someone → today's assignee picker) |
+| People (next to the title, `[data-tp-title-row]`) | `[data-tp-chip="people"]` | owner avatar with ★ badge (`[data-tp-role="owner"]`), a divider, assignee avatars with the lead's "1" badge (`[data-tp-role="lead"]`, `[data-tp-role="assignee"]`), "+"; each avatar's tooltip gives name and role | a card `[data-tp-people]` with an Owner section (Change → today's owner picker) and an Assignees section (Lead, Make lead, ✕, ＋ Add someone → today's assignee picker) |
 | Due | `[data-tp-chip="due"]` | "Mon 23 Nov"; overdue adds "· N days late" in the danger token | today's due picker, including "Reset to auto" |
 | Priority | `[data-tp-chip="priority"]` | flag and name | today's priority menu; hidden if switched off |
 

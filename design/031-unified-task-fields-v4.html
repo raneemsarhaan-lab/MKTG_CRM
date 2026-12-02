@@ -67,7 +67,7 @@
   .num { font-size: 26px; font-weight: 800; letter-spacing: -.02em }
 
   /* v3: title row with owner on the right; stage as a plain dropdown; avatar-only people */
-  .trow { display: flex; align-items: flex-start; gap: 12px } .trow h1.title { flex: 1; margin-bottom: 10px }
+  .trow { display: flex; align-items: flex-start; gap: 12px } .trow h1.title { flex: 0 1 auto; margin-bottom: 10px } .trow .ppl { margin-top: 5px; flex: none } .phone .trow .ppl { margin-top: 0 }
   .owner { margin-top: 10px; position: relative; flex: none }
   .owner .av { width: 30px; height: 30px; font-size: 11px }
   .owner .tag { position: absolute; inset-inline-end: -3px; bottom: -3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: 9px; box-shadow: 0 0 0 1px var(--line) }
@@ -93,25 +93,27 @@
   .card2 .r { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; font-size: 13.5px } .card2 .r:hover { background: var(--hover) }
   .card2 .r .p { position: relative; display: inline-flex } .card2 .r .av { width: 26px; height: 26px; font-size: 9.5px }
   .card2 .r small { margin-inline-start: auto; color: var(--faint); font-size: 12px } .card2 .add { color: var(--blue); font-weight: 600 }
-  .legend { display: flex; gap: 16px; flex-wrap: wrap; color: var(--label); font-size: 13px; margin-top: 12px } .legend span { display: inline-flex; align-items: center; gap: 6px } .legend .bdg { position: static; box-shadow: none; width: 15px; height: 15px; font-size: 9px }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; color: var(--label); font-size: 13px; margin-top: 12px } .legend span { display: inline-flex; align-items: center; gap: 6px } .legend .bdg { display: grid !important; gap: 0 !important; position: static; box-shadow: none; width: 15px; height: 15px; font-size: 9px }
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1 class="page">A task's fields: owner and assignees together</h1>
-  <p class="lead">Spec 031, fourth preview. The owner and the assignees are now one group of avatars on the line under the title. A small badge says who is who: ★ for the owner, 1 for the lead assignee. The rest of the third preview stays: the stage is a plain dropdown showing only the current stage; the due date and priority sit under the title; "Shows in" is a quiet grey line; Time estimate is hidden; assignees are avatars only. Every control works as today.</p>
+  <p class="lead">Spec 031, fourth preview. The owner and the assignees are one group of avatars next to the title. A small badge says who is who: ★ for the owner, 1 for the lead assignee. The rest of the third preview stays: the stage is a plain dropdown showing only the current stage; the due date and priority sit under the title; "Shows in" is a quiet grey line; Time estimate is hidden; assignees are avatars only. Every control works as today.</p>
 
   <h2 class="sec">Desktop: the task panel</h2>
   <div class="panel" role="img" aria-label="Task panel, third pass">
     <div class="main">
       <div class="top"><span class="mark">S</span><b>The Strategy Community</b> / Carousel</div>
 
-            <h1 class="title" style="margin-bottom:10px">Retreat 26 - Carousel 1</h1>
+            <div class="trow">
+        <h1 class="title">Retreat 26 - Carousel 1</h1>
+        <span class="ppl" title="Owner and assignees"><span class="p" title="Owner: Raneem Sarhaan"><span class="av" style="background:#6E8F06">RS</span><span class="bdg own">★</span></span><span class="sep"></span><span class="p" title="Lead assignee: Noran Elsayed"><span class="av" style="background:#2E9E45">NE</span><span class="bdg lead">1</span></span><span class="p" title="Assignee: Mona Adel"><span class="av" style="background:#3563E9">MA</span></span><span class="avadd">+</span></span>
+      </div>
 
-      <!-- stage dropdown · people (owner ★ | assignees, lead 1) · due date · priority -->
+      <!-- stage dropdown · due date · priority (people sit next to the title) -->
       <div class="act">
         <span class="sel" title="Stage"><span class="sd"></span>F-Check <span class="car">▾</span></span>
-        <span class="ppl" title="Owner and assignees"><span class="p" title="Owner: Raneem Sarhaan"><span class="av" style="background:#6E8F06">RS</span><span class="bdg own">★</span></span><span class="sep"></span><span class="p" title="Lead assignee: Noran Elsayed"><span class="av" style="background:#2E9E45">NE</span><span class="bdg lead">1</span></span><span class="p" title="Assignee: Mona Adel"><span class="av" style="background:#3563E9">MA</span></span><span class="avadd">+</span></span>
         <span class="pill" title="Due date">📅 Mon 23 Nov <span class="sub late">· 9 days late</span></span>
         <span class="pill" title="Priority">⚑ Normal</span>
       </div>
@@ -167,10 +169,9 @@
 
   <h2 class="sec">Phone</h2>
   <div class="phone" role="img" aria-label="Phone">
-    <h1 class="title" style="margin-bottom:10px">Retreat 26 - Carousel 1</h1>
+    <div class="trow"><h1 class="title">Retreat 26 - Carousel 1</h1><span class="ppl" title="Owner and assignees"><span class="p" title="Owner: Raneem Sarhaan"><span class="av" style="background:#6E8F06">RS</span><span class="bdg own">★</span></span><span class="sep"></span><span class="p" title="Lead assignee: Noran Elsayed"><span class="av" style="background:#2E9E45">NE</span><span class="bdg lead">1</span></span><span class="avadd">+</span></span></div>
     <div class="act">
       <span class="sel"><span class="sd"></span>F-Check <span class="car">▾</span></span>
-      <span class="ppl" title="Owner and assignees"><span class="p" title="Owner: Raneem Sarhaan"><span class="av" style="background:#6E8F06">RS</span><span class="bdg own">★</span></span><span class="sep"></span><span class="p" title="Lead assignee: Noran Elsayed"><span class="av" style="background:#2E9E45">NE</span><span class="bdg lead">1</span></span><span class="avadd">+</span></span>
       <span class="pill late">📅 23 Nov</span><span class="pill">⚑ Normal</span>
     </div>
     <div class="det">
@@ -185,8 +186,8 @@
   <h2 class="sec">What changed (second → fourth preview)</h2>
   <div class="cmp">
     <div class="card"><b>1. Stage</b><span>A plain dropdown with the current stage only. The "→ next stage" button is gone; moving on is in the dropdown.</span></div>
-    <div class="card"><b>2. Due date + priority</b><span>On the line right under the title, with the stage and the people.</span></div>
-    <div class="card"><b>3 + 6. Owner and assignees</b><span>One group: the owner (★), a thin divider, then the assignees (lead marked 1). Names on hover; one click opens a small card to change any of them.</span></div>
+    <div class="card"><b>2. Due date + priority</b><span>On the line right under the title, with the stage.</span></div>
+    <div class="card"><b>3 + 6. Owner and assignees</b><span>One group next to the title: the owner (★), a thin divider, then the assignees (lead marked 1). Names on hover; one click opens a small card to change any of them.</span></div>
     <div class="card"><b>4. Shows in</b><span>One quiet grey line, "Also in ● Design ● Digital Media", instead of coloured chips in the list.</span></div>
     <div class="card"><b>5. Time estimate</b><span>Hidden from the panel. It stays on the sheets, where it is edited today.</span></div>
     
