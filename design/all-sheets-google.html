@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Google look on every sheet</title>
+<style>
+  :root {
+    --ink:#1B1A13; --muted:#5E6166; --grid:#E2E3E3; --head:#F8F9FA; --gutter:#F8F9FA;
+    --freeze:#C9CBC9; --focus:#1A73E8; --sel-head:#D3E3FD; --sel-fill:#E8F0FE; --link:#1F5FD1;
+    --chip:#F1F3F4; --page:#F5F6F4;
+  }
+  * { box-sizing: border-box }
+  body { margin: 0; font: 14px/1.45 Inter, system-ui, sans-serif; color: var(--ink); background: var(--page) }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 28px 24px 60px }
+  h1 { font-size: 22px; margin: 0 0 4px } h2 { font-size: 16px; margin: 32px 0 10px }
+  p.lead { color: var(--muted); margin: 0 0 18px; max-width: 820px }
+  .frame { background: #fff; border: 1px solid #DADCE0; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.05) }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-bottom: 1px solid var(--grid); font-size: 13px }
+  .namebox { width: 90px; border: 1px solid #DADCE0; border-radius: 4px; padding: 2px 8px; font-size: 12px }
+  .fx { color: var(--muted); font-style: italic }
+  .formula { flex: 1; border-inline-start: 1px solid var(--grid); padding-inline-start: 10px }
+
+  /* the grid */
+  .grid { overflow-x: auto }
+  table { border-collapse: separate; border-spacing: 0; font: 13px/1 Arial, Inter, sans-serif; width: 100%; min-width: 1040px; table-layout: fixed }
+  th, td { height: 25px; padding: 0 6px; border-right: 1px solid var(--grid); border-bottom: 1px solid var(--grid); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle }
+  /* column letters, like Google */
+  thead tr.letters th { background: var(--head); color: var(--muted); font: 500 11px/1 Arial, sans-serif; text-align: center; height: 21px }
+  thead tr.letters th.on { background: var(--sel-head); color: #0B57D0; font-weight: 700 }
+  /* the names row: row 1, frozen, bold */
+  tr.names td { font-weight: 700; background: #fff; position: relative }
+  tr.names td .flt { position: absolute; inset-inline-end: 4px; top: 5px; width: 15px; height: 15px; border-radius: 3px; color: var(--muted); font-size: 10px; text-align: center; line-height: 15px }
+  tr.names { box-shadow: inset 0 -3px 0 var(--freeze) }
+  tr.names td { border-bottom: 3px solid var(--freeze) }
+  /* row numbers and the group gutter */
+  .g { width: 22px; background: var(--gutter); border-right: 1px solid var(--grid); padding: 0; text-align: center; color: var(--muted); font-size: 11px }
+  .g b { display: inline-grid; place-items: center; width: 13px; height: 13px; border: 1px solid #9AA0A6; border-radius: 2px; font: 700 10px/1 Arial; color: #444 }
+  .g i { display: block; margin: 0 auto; width: 1px; height: 25px; background: #9AA0A6 }
+  .n { width: 40px; background: var(--gutter); color: var(--muted); text-align: center; font-size: 11px; padding: 0 }
+  .n.on { background: var(--sel-head); color: #0B57D0; font-weight: 700 }
+  .frozen { border-right: 3px solid var(--freeze) }
+  /* group rows (theme, pillar) */
+  tr.theme td:not(.g):not(.n) { font-weight: 700; background: #F1F3F4 }
+  tr.pillar td:not(.g):not(.n) { font-weight: 700; color: #3C4043 }
+  tr.theme .count, tr.pillar .count { color: var(--muted); font-weight: 400 }
+  tr.pillar td.t { padding-inline-start: 18px }
+  tr.add td { height: 22px; color: #80868B; font-size: 12px }
+  tr.add td.t { padding-inline-start: 18px }
+  td.t.piece { padding-inline-start: 18px }
+  /* the selected cell, as Google draws it */
+  td.cur { box-shadow: inset 0 0 0 2px var(--focus); position: relative; overflow: visible }
+  td.cur::after { content: ''; position: absolute; right: -4px; bottom: -4px; width: 6px; height: 6px; background: var(--focus); border: 1px solid #fff; z-index: 2 }
+  /* chips, like Google's dropdown and smart chips */
+  .dd { display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 6px 0 8px; border-radius: 9px; font: 500 12px/1 Arial, sans-serif; max-width: 100% }
+  .dd::after { content: '▾'; font-size: 9px; opacity: .7 }
+  .person { display: inline-flex; align-items: center; gap: 5px; height: 18px; padding: 0 8px 0 2px; border-radius: 9px; background: var(--chip); font: 12px/1 Arial, sans-serif; max-width: 100% }
+  .person i { width: 14px; height: 14px; border-radius: 50%; background: #3C4043; color: #fff; font: 700 7px/14px Arial; font-style: normal; text-align: center; flex: none }
+  .person.none { background: none; color: #80868B; padding-inline-start: 0 }
+  .lk { display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 7px 0 5px; border-radius: 9px; background: var(--chip); font: 12px/1 Arial, sans-serif; color: #3C4043; max-width: 100% }
+  .lk svg { flex: none }
+  .s-cprog { background: #E3ECFD; color: #1A47B8 } .s-review { background: #FCEFD9; color: #8A5300 } .s-pub { background: #DDF3E4; color: #19713D } .s-todo { background: #ECEDEF; color: #3C4043 }
+  .t-post { background: #E6F0FE; color: #1A56C4 } .t-article { background: #EDEEF0; color: #3C4043 } .t-report { background: #FDE7EA; color: #B0182F } .t-reel { background: #F1E8FD; color: #6B2BBF }
+  .tabs { display: flex; align-items: stretch; gap: 0; border-top: 1px solid var(--grid); background: var(--head); height: 36px; font-size: 13px }
+  .tabs span { display: flex; align-items: center; padding: 0 14px; color: var(--muted) }
+  .tabs .on { background: #fff; color: #0B57D0; font-weight: 600; box-shadow: inset 0 -3px 0 #0B57D0 }
+
+  .notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px }
+  .note { background: #fff; border: 1px solid #DADCE0; border-radius: 10px; padding: 12px 14px }
+  .note b { display: block; margin-bottom: 4px }
+  .note .was { color: var(--muted); font-size: 13px }
+  .keep { color: var(--muted); font-size: 13px }
+</style>
+<style>
+  .hdr { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 12px; border-bottom: 1px solid var(--grid); font-size: 13px; background: #fff }
+  .hdr .crumb { font-weight: 700 } .hdr .div { width: 1px; height: 22px; background: #E3E5EA }
+  .hdr .vt { color: var(--muted) } .hdr .vt.on { color: var(--ink); font-weight: 700; box-shadow: inset 0 -2px 0 var(--ink); padding: 14px 0 }
+  .hdr .gap { flex: 1 } .hdr .saved { color: var(--muted); font-size: 12px } .hdr .saved::before { content: '●'; color: #1E9E5A; margin-inline-end: 4px; font-size: 9px }
+  .hdr .btn { border: 1px solid #DADCE0; border-radius: 16px; padding: 4px 10px; font-size: 12px } .hdr .new { background: #14131A; color: #fff; border-radius: 8px; padding: 6px 12px; font-weight: 700; font-size: 12px }
+  .seg { display: inline-flex; background: #F1F3F4; border-radius: 16px; padding: 2px } .seg span { padding: 3px 10px; border-radius: 14px; font-size: 12px; color: var(--muted) } .seg .on { background: #14131A; color: #fff; font-weight: 600 }
+  .old { height: 34px } .oldrow td { height: 34px }
+  .mine { background: #FFFBEA } .hint { color: var(--muted); font-size: 12px; padding: 6px 12px; border-bottom: 1px solid var(--grid) }
+  tr.grp td:not(.g):not(.n) { font-weight: 700; background: #F1F3F4 } tr.grp .count { color: var(--muted); font-weight: 400 }
+  td.blank { color: transparent }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px } @media (max-width: 900px) { .two { grid-template-columns: 1fr } }
+  .cap { font-size: 12px; color: var(--muted); margin: 6px 2px 0 }
+  .plus { color: #7C3AED; text-align: center; font-weight: 700 }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>The Google Sheets look on every sheet</h1>
+  <p class="lead">Spec 030. The Space sheets (Content, Design, Video, Planning) and brand board tabs already look like this (spec 029). This brings the last two sheets in line, My tasks and blank ＋ tabs, and puts the brand page's Brand · Assets · Settings into the one header row. Nothing a cell does changes: menus, editing, paste, undo, filters and saving stay as they are.</p>
+
+  <h2>1 · My tasks › Sheet (also a brand page's saved view)</h2>
+  <div class="frame" role="img" aria-label="My tasks sheet in the Google look">
+    <div class="hdr"><span class="crumb">My tasks</span><span class="div"></span><span class="vt">List</span><span class="vt">Calendar</span><span class="vt">Board</span><span class="vt on">Sheet</span><span class="vt">+ View</span><span class="gap"></span><span class="saved">Saved</span><span class="btn">Theme</span><span class="btn">Aa</span></div>
+    <div class="bar"><span class="namebox">A1</span><span class="fx">fx</span><span class="formula">AI Pillar SM Campaign – Post 2</span></div>
+    <div class="hint">My notes is yours alone: no one else sees this column.</div>
+    <div class="grid"><table><colgroup><col style="width:22px"><col style="width:40px"><col style="width:300px"><col style="width:190px"><col style="width:150px"><col style="width:180px"><col style="width:110px"><col></colgroup><thead><tr class="letters"><th class="g"></th><th class="n"></th><th class="on">A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr></thead><tbody><tr class="names"><td class="g"></td><td class="n"></td><td class="frozen">Task<span class="flt">▾</span></td><td>Brand<span class="flt">▾</span></td><td>Status<span class="flt">▾</span></td><td>Assignee<span class="flt">▾</span></td><td>Due<span class="flt">▾</span></td><td class="mine">My notes</td></tr><tr class="grp"><td class="g"><b>−</b></td><td class="n"></td><td class="frozen" colspan="6">Working on <span class="count">· 3</span></td></tr><tr><td class="g"><i></i></td><td class="n on">1</td><td class="frozen cur">AI Pillar SM Campaign – Post 2</td><td>Forefront Consulting</td><td><span class="dd s-cprog">C-In Progress</span></td><td><span class="person"><i>R</i>Raneem</span></td><td>Tue 3 Nov</td><td class="mine"></td></tr><tr><td class="g"><i></i></td><td class="n">2</td><td class="frozen">Can Your Team See the Strategy?</td><td>Forefront Consulting</td><td><span class="dd s-review">D-In Progress</span></td><td><span class="person"><i>R</i>Raneem</span></td><td>Mon 9 Nov</td><td class="mine">ask Islam</td></tr><tr><td class="g"><i></i></td><td class="n">3</td><td class="frozen">The Two Anchors of Leadership</td><td>Forefront Consulting</td><td><span class="dd s-cprog">C-In Progress</span></td><td><span class="person"><i>R</i>Raneem</span></td><td></td><td class="mine"></td></tr><tr class="grp"><td class="g"><b>−</b></td><td class="n"></td><td class="frozen" colspan="6">Handed off · I own it <span class="count">· 19</span></td></tr><tr><td class="g"><i></i></td><td class="n">4</td><td class="frozen">A CEO Guide to a Missed Opportunity</td><td></td><td><span class="dd s-todo">To Do</span></td><td><span class="person none">Unassigned</span></td><td>Dec 24</td><td class="mine"></td></tr><tr><td class="g"><i></i></td><td class="n">5</td><td class="frozen">Egypt Price Cuts Report</td><td>Omnisight</td><td><span class="dd s-review">D-Check</span></td><td><span class="person"><i>GD</i>Graphic Designer</span></td><td></td><td class="mine"></td></tr><tr><td class="g"><i></i></td><td class="n">6</td><td class="frozen">AI Pillar SM Campaign – Post 4</td><td>Forefront Consulting</td><td><span class="dd s-pub">Ready to Publish</span></td><td><span class="person"><i>GD</i>Graphic Designer</span></td><td></td><td class="mine"></td></tr><tr class="grp"><td class="g"><b>+</b></td><td class="n"></td><td class="frozen" colspan="6">Done this week <span class="count">· 6</span></td></tr></tbody></table></div>
+  </div>
+  <div class="notes" style="margin-top:12px">
+    <div class="note"><b>Letters and plain names</b><span class="was">Today: no letters, an icon before every name (Aa, B, @, 31…). Icons stay in ⚙ Fields and ＋ Column.</span></div>
+    <div class="note"><b>25 px rows, small chips</b><span class="was">Today: 34 px rows and large stage pills: about 17 rows on a laptop, now about 26.</span></div>
+    <div class="note"><b>Groups fold like themes</b><span class="was">"Working on", "Handed off…" become grey bands with a − / + box beside the row numbers, as the Content sheet's themes.</span></div>
+    <div class="note"><b>Kept</b><span class="was">My notes keeps its note and soft yellow tint; the Task column stays frozen and lines up with the row numbers.</span></div>
+  </div>
+
+  <h2>2 · A blank ＋ tab</h2>
+  <div class="two">
+    <div><div class="frame" role="img" aria-label="Blank tab, grid look"><div class="grid"><table style="min-width:520px"><colgroup><col style="width:40px"><col style="width:150px"><col style="width:110px"><col style="width:90px"><col style="width:110px"><col style="width:34px"></colgroup><thead><tr class="letters"><th class="n"></th><th>A</th><th class="on">B</th><th>C</th><th>D</th><th class="plus">＋</th></tr></thead><tbody><tr><td class="n">1</td><td class="" style="font-weight:700">Title</td><td class="" style="font-weight:700">Channel</td><td class="" style="font-weight:700">Owner</td><td class="" style="font-weight:700">Notes</td><td></td></tr><tr><td class="n on">2</td><td class="" style="">Ramadan teaser</td><td class="cur" style="">Instagram</td><td class="" style="">Lina</td><td class="" style="">draft</td><td></td></tr><tr><td class="n">3</td><td class="" style="">Behind the scenes</td><td class="" style="">TikTok</td><td class="" style="">Mona</td><td class="" style="">shoot Sunday</td><td></td></tr><tr><td class="n">4</td><td class="" style="">Recap</td><td class="" style="">LinkedIn</td><td class="" style="">Sara</td><td class="" style=""></td><td></td></tr><tr><td class="n">5</td><td class="" style=""></td><td class="" style=""></td><td class="" style=""></td><td class="" style=""></td><td></td></tr><tr><td class="n">6</td><td class="" style=""></td><td class="" style=""></td><td class="" style=""></td><td class="" style=""></td><td></td></tr><tr><td class="n">7</td><td class="" style=""></td><td class="" style=""></td><td class="" style=""></td><td class="" style=""></td><td></td></tr><tr><td class="n">8</td><td class="" style=""></td><td class="" style=""></td><td class="" style=""></td><td class="" style=""></td><td></td></tr></tbody></table></div></div><p class="cap">Default (grid look): letters only, row 1 is data, as a new Google Sheet. 25 px rows unless you resized one; resized rows keep their height.</p></div>
+    <div><div class="frame" role="img" aria-label="Blank tab, content look"><div class="grid"><table style="min-width:520px"><colgroup><col style="width:40px"><col style="width:150px"><col style="width:110px"><col style="width:90px"><col style="width:110px"><col style="width:34px"></colgroup><thead><tr class="letters"><th class="n"></th><th>A</th><th class="on">B</th><th>C</th><th>D</th><th class="plus">＋</th></tr></thead><tbody><tr class="names"><td class="n"></td><td>Title<span class="flt">▾</span></td><td>Channel<span class="flt">▾</span></td><td>Owner<span class="flt">▾</span></td><td>Notes<span class="flt">▾</span></td><td></td></tr><tr><td class="n on">1</td><td class="" style="">Ramadan teaser</td><td class="cur" style="">Instagram</td><td class="" style="">Lina</td><td class="" style="">draft</td><td></td></tr><tr><td class="n">2</td><td class="" style="">Behind the scenes</td><td class="" style="">TikTok</td><td class="" style="">Mona</td><td class="" style="">shoot Sunday</td><td></td></tr><tr><td class="n">3</td><td class="" style="">Recap</td><td class="" style="">LinkedIn</td><td class="" style="">Sara</td><td class="" style=""></td><td></td></tr><tr><td class="n">4</td><td class="" style=""></td><td class="" style=""></td><td class="" style=""></td><td class="" style=""></td><td></td></tr><tr><td class="n">5</td><td class="" style=""></td><td class="" style=""></td><td class="" style=""></td><td class="" style=""></td><td></td></tr><tr><td class="n">6</td><td class="" style=""></td><td class="" style=""></td><td class="" style=""></td><td class="" style=""></td><td></td></tr><tr><td class="n">7</td><td class="" style=""></td><td class="" style=""></td><td class="" style=""></td><td class="" style=""></td><td></td></tr></tbody></table></div></div><p class="cap">Content look (⚙ Fields › Look): the letters sit above row 1's names, as on the Content sheet.</p></div>
+  </div>
+  <div class="notes" style="margin-top:12px">
+    <div class="note"><b>Nothing saved changes</b><span class="was">Row heights you set, widths, fills, borders, merges, groups, filters and protection stay exactly as they are.</span></div>
+    <div class="note"><b>Grouped rows</b><span class="was">Data › Group keeps its outline boxes in the row-number gutter; the first column still lines up.</span></div>
+  </div>
+
+  <h2>3 · Brand page header in one row</h2>
+  <div class="frame" role="img" aria-label="Brand page header in one row">
+    <div class="hdr"><span class="crumb">▣ Omnisight</span><span class="seg"><span class="on">Brand</span><span>Assets</span><span>Settings</span></span><span class="div"></span><span class="vt">Board</span><span class="vt on">Sheet</span><span class="vt">Calendar</span><span class="vt">List</span><span class="vt">+ View</span><span class="gap"></span><span class="saved">Saved</span><span class="btn">Theme</span><span class="btn">Filters</span><span class="btn">Aa</span><span class="new">+ New task ▾</span></div>
+  </div>
+  <p class="cap">Today Brand · Assets · Settings sit in a second row under the header. On a phone they wrap with the view tabs, as on Space pages.</p>
+
+  <h2>Not changing</h2>
+  <p class="keep">The right-click menus (already the same everywhere, spec 029), the toolbar, the formula bar, the tabs at the bottom. Board, List, Calendar and Assets are not sheets and keep their own look.</p>
+</div>
+</body>
+</html>
