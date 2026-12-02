@@ -388,5 +388,16 @@ export async function runPure(bundle, root) {
     const { tasks, themes } = h.makeContent()
     eq(h.piecesOf(tasks, 'th-strategy').map(t => t.id).sort(), ['f51f43c9-069d-46af-95c0-04cba2f72efa', 'v1'], 'clips are not pieces')
   })
+  // Spec 032 (B4): fitHeight counts rotated text. A fake measure: 7 px per character.
+  check('fit-rotation', () => {
+    const m = s => s.length * 7, f = (text, st, w = 120) => h.fitHeightWith(m, text, st, w)
+    const plain = f('Hello', {})
+    eq(f('Hello', { rot: 0 }), plain, '0° unchanged')
+    eq(f('Retreat 26 Carousel', { rot: 45 }) > plain, true, '45° with a long word is taller than one line')
+    eq(f('Retreat', { rot: 90 }), 49 + 19 + 10, '90°: the text width and one line, plus padding')
+    eq(f('Abc', { rot: 'vertical' }), 3 * 19 + 10, 'vertical: characters × line')
+    const wrapped = f('one two three four five six seven', { wrap: true })
+    eq(f('one two three four five six seven', { wrap: true, rot: 45 }) > wrapped, true, 'wrapped + 45° is taller than the wrapped block')
+  })
   return results
 }

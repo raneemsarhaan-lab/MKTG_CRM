@@ -13,7 +13,8 @@
  *   team's own text columns only; the built-in columns show what they show.
  * - Undo and redo go through the sheet's own stack (useLinkedEditing).
  */
-import { useCallback, useContext, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
+import { fitHeight } from '@/components/sheets/format/fit'
 import { createElement } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import type { CellStyle, ColFilter, ConditionalRule, SheetFormatRecord } from '@/types/index'
@@ -73,6 +74,8 @@ export function useLinkedFormats<R extends { key: string }>(p: LinkedFormatsInpu
   const ref = useRef(p)
   ref.current = p
   const { formats, setFormats, index } = p.store
+  /** Spec 032 (B1, B4): whether any look on this sheet wraps or turns text (most sheets: none, so rows keep their height for free). */
+  const grows = useMemo(() => [...index.values()].some(st => !!st && (!!st.wrap || !!st.rot)), [index])
   const formatsRef = useRef(formats)
   formatsRef.current = formats
   const rect = useRef<GridRect>({ r0: 0, c0: 0, r1: 0, c1: 0 })
@@ -393,5 +396,22 @@ export function useLinkedFormats<R extends { key: string }>(p: LinkedFormatsInpu
     onAreasNotice: (key: AreasNotice) => p.say(ta(key)),
     /** For undo and redo (useLinkedEditing): put records to the given looks. */
     applyFormats: (items: FormatItem[]) => put(items),
+    /**
+     * Spec 032 (B1, B4): how tall a row must be for its wrapped or turned cells, as blank tabs measure it
+     * (fitHeight); null when it fits the grid's own row height. Up to 400 px.
+     */
+    autoHeight: (row: R, widthOf: (col: GridCol) => number, base: number, leadOf?: (col: GridCol) => number): number | null => {
+      if (!p.enabled || !grows) return null
+      const task = p.taskOf(row)
+      if (!task) return null
+      let h = 0
+      for (const col of p.cols) {
+        if (col === 'rowNo') continue
+        const st = resolveStyle(index, task, col)
+        if (!st || (!st.wrap && !st.rot)) continue
+        h = Math.max(h, fitHeight(p.shownText(row, col), st, widthOf(col), leadOf?.(col) ?? 0))
+      }
+      return h > base ? Math.min(400, h) : null
+    },
   }
 }

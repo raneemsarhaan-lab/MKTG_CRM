@@ -225,6 +225,13 @@ export function Workbook(p: WorkbookProps) {
   const openBlank = open?.kind === 'blank'
   /** Spec 027 (US3): an added tab of rows is open (the page renders it). */
   const openRows = open?.kind === 'rows' && !!p.rowsTabs
+  // Spec 032 (B2): the board tab's own key, for its grid's formatting, view and comments (the comments panel uses the same).
+  const linkedSheetKey = useMemo(() => {
+    const s = sheets.find(x => x.kind === 'linked_tasks' || x.kind === 'linked_video' || x.kind === 'linked_content')
+    if (!s) return undefined
+    return (s.kind === 'linked_tasks' ? s.linkedKey ?? s.id : s.kind === 'linked_video' ? 'linked_video' : 'linked_content') as 'linked_content' | 'linked_video' | `tasks:${string}`
+  }, [sheets])
+  const linkedApi = useMemo(() => ({ ...api, sheetKey: linkedSheetKey }), [api, linkedSheetKey])
 
   const loadDoc = useCallback((id: string) => {
     if (docsRef.current[id] || loading.current.has(id)) return
@@ -1048,7 +1055,7 @@ export function Workbook(p: WorkbookProps) {
       <SheetBarContext.Provider value={sheetBar}>
       <div className={`fx-sh-panel${painter ? ' is-painting' : ''}`} id="fx-sh-panel" role="tabpanel" aria-labelledby={openId ? `sheet-tab-${openId}` : undefined}>
         {/* Spec 027: while an added tab is open the Board tab's sheet is set aside, so one sheet answers the toolbar. */}
-        {p.linked && !openRows && <div className="fx-sh-linkedpane" hidden={openBlank} data-linked-pane=""><LinkedFormatsContext.Provider value={api}>{p.linked}</LinkedFormatsContext.Provider></div>}
+        {p.linked && !openRows && <div className="fx-sh-linkedpane" hidden={openBlank} data-linked-pane=""><LinkedFormatsContext.Provider value={linkedApi}>{p.linked}</LinkedFormatsContext.Provider></div>}
         {openRows && open && <div className="fx-sh-linkedpane" key={open.id} data-rows-tab={open.id} data-rows-linked={open.linked ? 'true' : 'false'}>{p.rowsTabs!.render(open)}</div>}
         {openBlank && (doc
           ? <BlankSheet key={doc.id} doc={doc} name={nameOf(open)} readOnly={readOnly}

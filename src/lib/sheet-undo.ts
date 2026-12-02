@@ -78,6 +78,10 @@ export type LinkedChange =
   | ViewChange
   | RulesChange
   | CommentsChange
+  | ColMoveChange
+
+/** Spec 032 (B5): a board sheet's column moved; before/after name the column it stood in front of (null = last). */
+export type ColMoveChange = { kind: 'colMove'; key: string; before: string | null; after: string | null }
 
 export type Change = BlankChange | LinkedChange
 
@@ -107,6 +111,7 @@ export function invert(ch: Change): Change {
     case 'taskMap': return { kind: 'taskMap', before: ch.after, after: ch.before }
     case 'rowTasks': return { kind: 'rowTasks', rows: ch.rows.map(x => ({ ...x, before: x.after, after: x.before })) }
     case 'taskFields': return { kind: 'taskFields', cells: ch.cells.map(x => ({ ...x, before: x.after, after: x.before })) }
+    case 'colMove': return { kind: 'colMove', key: ch.key, before: ch.after, after: ch.before }
   }
 }
 

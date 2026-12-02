@@ -3951,3 +3951,20 @@ body:has(.fx-pc-scrim) .fx-sheet-toast { z-index: 95; }
 .fx-sh-menu.is-iconed hr { margin: 6px 0; background: #E3E3E3; }
 /* The reason of a greyed line: read by screen readers, shown as the line's tooltip. */
 .fx-sh-why.is-tip { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; padding: 0; }
+
+/* Spec 032 (B1): a wrapped cell's text breaks into lines on every sheet (its row grows to fit, see fitHeight). */
+.fx-sheet-td.is-wrap .fx-sheet-ellipsis:not(.fx-pill-text), .fx-sheet-td.is-wrap .fx-sheet-cell-text { white-space: pre-wrap; overflow-wrap: anywhere; text-overflow: clip; }
+/* Spec 032 (B4): turned text stays inside its cell. Tilted up, it turns from its top-start corner and sits at the
+   bottom; tilted down, from its bottom-start corner at the top. The row is grown to fit (fitHeight). */
+.fx-rot-box { display: flex; flex: 1 1 auto; align-self: stretch; min-width: 0; overflow: hidden; }
+.fx-rot-box.is-up { align-items: flex-end; }
+.fx-rot-box.is-down { align-items: flex-start; }
+.fx-rot-box > span { flex: none; }
+.fx-sheet-td.is-wrap .fx-rot-box > span { flex: 1 1 auto; min-width: 0; }
+.fx-rot-box.is-up > span { transform-origin: 0 0; }
+.fx-rot-box.is-down > span { transform-origin: 0 100%; }
+[dir="rtl"] .fx-rot-box.is-up > span { transform-origin: 100% 0; }
+[dir="rtl"] .fx-rot-box.is-down > span { transform-origin: 100% 100%; }
+/* Spec 032: a row grown for a wrapped or turned cell keeps its chips (people, stage, type) on one line. */
+.fx-sheet-tr.is-tall .fx-person, .fx-sheet-tr.is-tall .fx-person .fx-sheet-ellipsis,
+.fx-sheet-tr.is-tall .fx-sheet-status, .fx-sheet-tr.is-tall .fx-content-type { white-space: nowrap; text-overflow: ellipsis; }

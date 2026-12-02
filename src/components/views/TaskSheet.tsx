@@ -32,7 +32,7 @@ import { createTask } from '@/actions/tasks'
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
-import { GridCore, type ActiveCell, type CellWrite, type GridCol, type GridModel, type WriteResult, type WriteWhy } from '@/components/sheet/GridCore'
+import { GridCore, ROW_H, type ActiveCell, type CellWrite, type GridCol, type GridModel, type WriteResult, type WriteWhy } from '@/components/sheet/GridCore'
 import { ROW_NO_WIDTH } from '@/components/sheet/columns'
 import { useUIStore } from '@/store/useUIStore'
 import type { SheetId, StageId, Task } from '@/types/index'
@@ -573,6 +573,8 @@ export function TaskSheet({ data, tasks, groups, hideBrand = false, showSpace = 
   const le = useLinkedEditing<Row>({
     sheetKey: sheet, applyFormats: lf.applyFormats, styleOf: lf.styleOf, taskOf: row => taskOf(row)?.id ?? null,
     applyExtra: ch => (ch.kind === 'rules' ? lv.store.saveRules(ch.after) : lv.store.saveView(ch.after as LinkedView)),
+    // Spec 032 (B5): undo and redo of a column move go through the same layout as the move.
+    moveCol: (key, before) => cl.move(key, before, { record: false }),
     rows, cols: model.cols, isText: model.isText, textValue: model.textValue,
     commit: (row, col, v) => (row.kind === 'task' ? commit(row.task, col, v) : Promise.resolve(null)),
     readOnlyNote: (row, col) => model.readOnlyNote?.(row, col) ?? null,
@@ -584,10 +586,18 @@ export function TaskSheet({ data, tasks, groups, hideBrand = false, showSpace = 
     bulk.current = w.length > 1
     try { return await le.writeCells(w, why) } finally { bulk.current = false }
   }
+  // Spec 032 (B5): a column move is a step of this sheet's undo.
+  const recordStep = le.record
+  useEffect(() => {
+    cl.onMovedTo((key, was, now) => recordStep('moveCol', [{ kind: 'colMove', key, before: was, after: now }]))
+    return () => cl.onMovedTo(null)
+  })
   const lm = useLinkedMenu<Row>({
     areas: lf.areasNow,
     rows, cols: model.cols, widths: model.widths, columns: cl, removal: 'archive',
     taskOf, canRemove: () => false, insertRow: () => false,
+    // Spec 032 (B1, B4): wrapped and turned cells grow their row.
+    autoHeight: row => lf.autoHeight(row, c => model.widths[c] ?? 120, ROW_H),
     writeCells, dropRows: le.dropRows, say: sayNow,
   })
   leRef.current = { ...le, writeCells }

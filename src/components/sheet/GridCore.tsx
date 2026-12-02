@@ -1578,7 +1578,7 @@ export function GridCore<R extends { key: string }>({ model: m, active: activeIn
                   ref={el => { if (el) cells.current.set(key, el); else cells.current.delete(key) }}
                   role={m.cellRole(row, col)}
                   tabIndex={isActive && !isEditing ? 0 : -1}
-                  className={`${m.cellClass(row, col)}${barHere}${inGhost ? ` is-fg${fgEdges}` : ''}${clearing ? ' is-fclr' : ''}${hasHandle || afoHere || tipHere ? ' has-fill-ui' : ''}${dv ? ' has-dv' : ''}${isActive ? ' is-active' : ''}${isEditing ? ' is-editing' : ''}${selected && !isActive ? ' is-selected' : ''}${selected && isActive ? ' is-anchor' : ''}${cutIn(i, c) ? ' is-cut' : ''}${unselecting ? ' is-unsel' : ''}${isNo && rowOn ? ' is-sel-head' : ''}${note ? ' has-note' : ''}${span ? ' is-span' : ''}${merge ? ' is-merged' : ''}${fx?.cell.backgroundColor ? ' has-fill' : ''}${freezeStyle ? ' is-frozen-cell' : ''}${c === FC - 1 ? ' is-frozen-edge-col' : ''}`}
+                  className={`${m.cellClass(row, col)}${barHere}${inGhost ? ` is-fg${fgEdges}` : ''}${clearing ? ' is-fclr' : ''}${hasHandle || afoHere || tipHere ? ' has-fill-ui' : ''}${dv ? ' has-dv' : ''}${isActive ? ' is-active' : ''}${isEditing ? ' is-editing' : ''}${selected && !isActive ? ' is-selected' : ''}${selected && isActive ? ' is-anchor' : ''}${cutIn(i, c) ? ' is-cut' : ''}${unselecting ? ' is-unsel' : ''}${isNo && rowOn ? ' is-sel-head' : ''}${note ? ' has-note' : ''}${span ? ' is-span' : ''}${merge ? ' is-merged' : ''}${fx?.cell.backgroundColor ? ' has-fill' : ''}${fx?.cell.whiteSpace === 'pre-wrap' ? ' is-wrap' : ''}${freezeStyle ? ' is-frozen-cell' : ''}${c === FC - 1 ? ' is-frozen-edge-col' : ''}`}
                   style={fx || freezeStyle ? { ...spanStyle, ...fx?.cell, ...freezeStyle } : spanStyle}
                   data-cell={key}
                   data-row-key={row.key}
@@ -1748,6 +1748,8 @@ export function GridCore<R extends { key: string }>({ model: m, active: activeIn
                       ))
                     : (isNo && m.rowLabel ? m.rowLabel(row, i)
                       : icon?.only ? icon.node
+                      // Spec 032 (B4): turned text sits in a box that clips it to the cell; it turns from its start corner (CSS).
+                      : fx?.text?.transform ? <span className={`fx-rot-box ${/rotate\(-/.test(String(fx.text.transform)) ? 'is-up' : 'is-down'}`}><span style={fx.text}>{icon?.node}{m.render(row, col, () => cells.current.get(key))}</span></span>
                       : fx?.text ? <span style={fx.text}>{icon?.node}{m.render(row, col, () => cells.current.get(key))}</span>
                       : <>{icon?.node}{m.render(row, col, () => cells.current.get(key))}</>)}
                   {fx?.border && !isEditing && <span className="fx-cell-bd" aria-hidden="true" style={fx.border} />}

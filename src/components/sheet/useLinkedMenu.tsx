@@ -41,6 +41,8 @@ export interface LinkedMenuInput<R extends { key: string }> {
   insertRow(row: R, where?: 'above' | 'below'): boolean
   /** Spec 029: open a row's task in the panel (Open task, Show edit history). */
   openTask?(taskId: string, history?: boolean): void
+  /** Spec 032 (B1, B4): a row's height for its wrapped or turned cells, when it has none set by hand. */
+  autoHeight?(row: R): number | null
   /** Spec 029: a filter is on (Create a filter reads Remove filter). */
   filtered?: boolean
   /** Spec 029: a cell's shown text (Filter by cell value). */
@@ -251,7 +253,7 @@ export function useLinkedMenu<R extends { key: string }>(p: LinkedMenuInput<R>) 
   return {
     contextMenu,
     node,
-    rowHeight: (row: R) => { const id = p.taskOf(row)?.id; return (id && heights[id]) || null },
+    rowHeight: (row: R) => { const id = p.taskOf(row)?.id; return (id && heights[id]) || p.autoHeight?.(row) || null },
     onRowResize: (row: R, h: number | null) => setRowHeights([row.key], h),
   }
 }

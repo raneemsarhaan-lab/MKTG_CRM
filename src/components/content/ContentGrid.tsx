@@ -18,7 +18,7 @@ import { pasteComments as pasteCommentsTo } from '@/components/sheets/format/bus
 import { useLocale, useTranslations } from 'next-intl'
 import type { SpaceStagesApi } from '@/components/spaces/useSpaceStages'
 import type { ContentTheme, Member, Task, TaskAttachment, TaskField, WordField } from '@/types/index'
-import { GridCore, type ActiveCell, type GridCol, type GridModel } from '@/components/sheet/GridCore'
+import { GridCore, G_ROW_H, type ActiveCell, type GridCol, type GridModel } from '@/components/sheet/GridCore'
 import { StatusContent, useStageNames } from '@/components/sheet/StatusCell'
 import type { StageId } from '@/types/index'
 import { EditorContent } from '@/components/sheet/EditorCell'
@@ -42,7 +42,8 @@ import { FieldGlyph } from '@/components/sheet/AddColumnPanel'
 import { gateFeatureCells, gateFeatureStyle, type OffNote } from '@/components/sheet/featureCells'
 import { offFeatureFor } from '@/lib/brand-features'
 import { useLinkedFormats } from '@/components/sheet/useLinkedFormats'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { LinkedFormatsContext } from '@/components/sheets/format/context'
 import { useLinkedMenu } from '@/components/sheet/useLinkedMenu'
 import { dtf } from '@/lib/intl-cache'
 
@@ -225,6 +226,13 @@ export function ContentGrid(p: ContentGridProps) {
   const taskOf = (row: ContentRow): Task | null => (row.kind === 'piece' || row.kind === 'clip' ? row.task : null)
 
   const cl = p.columns
+  /** How many indents a row's Title has (a line, a piece or a clip under its theme and pillar). */
+  const titleDepth = (row: ContentRow): number => {
+    if (row.kind === 'line') return (row.rec.pillar_id ? 2 : 1) + row.depth
+    if (row.kind === 'clip') return 3
+    if (row.kind === 'piece') return (row.task.pillar_id ? 2 : 1) + row.depth
+    return 0
+  }
   const isCustom = (col: GridCol) => cl.custom.is(col)
   /** Owner, 30 Nov 2026: 🗑 at the end of the row's Title, shown when the row is hovered (not by the number, whose click opens the row's menu). */
   const rowDel = (row: ContentRow) => {
@@ -474,7 +482,7 @@ export function ContentGrid(p: ContentGridProps) {
         switch (col) {
           case 'rowNo': return row.n
           case 'title': {
-            const deep = (r.pillar_id ? 2 : 1) + row.depth
+            const deep = titleDepth(row)
             return (
               <span className="fx-sheet-title" data-line={r.id}>
                 {Array.from({ length: deep }, (_, i) => <span key={i} className="fx-sheet-indent" aria-hidden="true" />)}
@@ -520,7 +528,7 @@ export function ContentGrid(p: ContentGridProps) {
         case 'rowNo': return row.n
         case 'media': return isClip ? null : p.media?.render(task) ?? null
         case 'title': {
-          const deep = (isClip ? 3 : task.pillar_id ? 2 : 1) + (row.kind === 'piece' ? row.depth : 0)
+          const deep = titleDepth(row)
           return (
             <span className="fx-sheet-title">
               {Array.from({ length: deep - (row.kind === 'piece' && row.clips.length ? 1 : 0) }, (_, i) => <span key={i} className="fx-sheet-indent" aria-hidden="true" />)}
@@ -644,8 +652,10 @@ export function ContentGrid(p: ContentGridProps) {
     }
     return model.textValue(row, col) || (col === 'rowNo' ? '' : nodeText(model.render(row, col, () => undefined)).trim())
   }
+  // Spec 032 (B2): this board sheet's own key from the workbook (Design, Planning, a brand board, Video…); the Content sheet's outside one.
+  const sheetKey = useContext(LinkedFormatsContext)?.sheetKey ?? 'linked_content'
   const lv = useLinkedView<ContentRow>({
-    enabled: !!p.linked, sheetKey: 'linked_content', rows: p.rows,
+    enabled: !!p.linked, sheetKey, rows: p.rows,
     // Sheet 2b: a child row stays under its parent when sorting and filtering, as a clip does.
     kind: row => (row.kind === 'piece' || row.kind === 'line' ? (row.depth ? 'child' : 'item') : row.kind === 'clip' ? 'child' : 'fixed'),
     taskOf: row => taskOf(row)?.id ?? null, textValue: shownText, say: text => p.linked?.say(text),
@@ -675,7 +685,7 @@ export function ContentGrid(p: ContentGridProps) {
     return task ? `${task.name} · ${colName}` : row.kind === 'line' ? `${row.rec.title} · ${colName}` : colName
   }
   const lf = useLinkedFormats<ContentRow>({
-    enabled: !!p.linked, sheetKey: 'linked_content', rows, cols: model.cols, active: p.active,
+    enabled: !!p.linked, sheetKey, rows, cols: model.cols, active: p.active,
     store: lv.store, ruleLooks: lv.ruleLooks, colName, shownText, rawRows: p.rows, isItem: row => row.kind === 'piece',
     record: (label, changes) => leRef.current?.record(label, changes),
     taskOf: row => taskOf(row)?.id ?? null, cellName, textValue: model.textValue,
@@ -688,13 +698,21 @@ export function ContentGrid(p: ContentGridProps) {
     },
   })
   const le = useLinkedEditing<ContentRow>({
-    sheetKey: 'linked_content', applyFormats: lf.applyFormats, styleOf: lf.styleOf, taskOf: row => taskOf(row)?.id ?? null,
+    sheetKey, applyFormats: lf.applyFormats, styleOf: lf.styleOf, taskOf: row => taskOf(row)?.id ?? null,
     applyExtra: ch => (ch.kind === 'rules' ? lv.store.saveRules(ch.after) : lv.store.saveView(ch.after as LinkedView)),
+    // Spec 032 (B5): undo and redo of a column move go through the same layout as the move.
+    moveCol: (key, before) => cl.move(key, before, { record: false }),
     rows, cols: model.cols, isText: model.isText, textValue: model.textValue, commit: (row, col, v) => commitWord(row, col, v),
     readOnlyNote: (row, col) => model.readOnlyNote?.(row, col) ?? null,
     isCellRow: row => row.kind === 'piece' || row.kind === 'clip' || row.kind === 'line',
     onSkipped: p.onSkipped,
     drop: p.linked?.drop, restore: p.linked?.restore,
+  })
+  // Spec 032 (B5): a column move is a step of this sheet's undo.
+  const recordStep = le.record
+  useEffect(() => {
+    cl.onMovedTo((key, was, now) => recordStep('moveCol', [{ kind: 'colMove', key, before: was, after: now }]))
+    return () => cl.onMovedTo(null)
   })
   const lm = useLinkedMenu<ContentRow>({
     areas: lf.areasNow,
@@ -706,6 +724,9 @@ export function ContentGrid(p: ContentGridProps) {
     ...(p.linked?.openTask ? { openTask: (id: string, history?: boolean) => p.linked!.openTask!(id, history) } : {}),
     shownText: (row, col) => shownText(row, col),
     filtered: !!lv.store.view.filterArea,
+    // Spec 032 (B1, B4): wrapped and turned cells grow their row (25 px rows in the Google look).
+    // A Title's text sits after its indents (14 px + 3 px gap each) and before the row's 🗑 (24 px).
+    autoHeight: row => lf.autoHeight(row, c => model.widths[c] ?? 120, G_ROW_H, c => (c === 'title' ? titleDepth(row) * 17 + 24 : 0)),
     renameCol: (col, anchor) => cl.openRename(String(col), anchor),
     editField: () => setDrawer(true),
     hideCol: col => { if (col !== 'title') void cl.setShown(String(col), false) },
@@ -719,7 +740,7 @@ export function ContentGrid(p: ContentGridProps) {
   leRef.current = le
   // Spec 015 FR-070: number formats show here too, and a copy carries them.
   withNumberFormats(model, lf.styleOf, locale, !!p.linked)
-  withCommentPaste(model, { enabled: !!p.linked, sheet: 'linked_content', keyOf: (row, col) => { const id = taskOf(row)?.id; return id ? { rowKey: id, colKey: String(col) } : null }, paste: pairs => pasteCommentsTo('linked', pairs) })
+  withCommentPaste(model, { enabled: !!p.linked, sheet: sheetKey, keyOf: (row, col) => { const id = taskOf(row)?.id; return id ? { rowKey: id, colKey: String(col) } : null }, paste: pairs => pasteCommentsTo('linked', pairs) })
   if (p.onRowKey) model.onRowKey = p.onRowKey
   if (p.rowDrag) model.rowDrag = p.rowDrag
   Object.assign(model, {
