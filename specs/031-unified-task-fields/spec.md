@@ -3,7 +3,7 @@
 **Feature Branch**: `claude/nice-noether-x4rgei` (spec folder `031-unified-task-fields`)
 **Created**: 2026-12-02 · **Revised**: 2026-12-02 (sixth preview)
 **Status**: Draft
-**Input**: Owner, 2 Dec 2026: "we need to unify the labels and fields section on the tasks", then "it still not easy to use. Simplify the UI/UX and show me a preview.", then six changes to the second preview (stage as a plain dropdown, due date and priority under the title, owner as an avatar right of the title, a subtle "Shows in", Time estimate hidden, assignees as avatars only), then "combine the assignee and owner together with icons showing who is who", then "make them next to titles", then "below title date in subtle way → stage; add next to title the priority", then priority as a flag icon only, then "move group of people above the type; move brand before the title", and "remove arrow between stage and date".
+**Input**: Owner, 2 Dec 2026: "we need to unify the labels and fields section on the tasks", then "it still not easy to use. Simplify the UI/UX and show me a preview.", then six changes to the second preview (stage as a plain dropdown, due date and priority under the title, owner as an avatar right of the title, a subtle "Shows in", Time estimate hidden, assignees as avatars only), then "combine the assignee and owner together with icons showing who is who", then "make them next to titles", then "below title date in subtle way → stage; add next to title the priority", then priority as a flag icon only, then "move group of people above the type; move brand before the title", "remove arrow between stage and date", and "cover image isn't mandatory".
 **Design**: `design/031-unified-task-fields-v6.html` (awaiting approval). It replaces v1–v5, each changed at the owner's request.
 
 ## Context
@@ -47,7 +47,7 @@ When the task's next stage needs a field that is empty (spec 023, "required from
 **Independent test**: On a task whose next stage needs an empty field, the note names it; Add opens it; filling it removes the note.
 
 **Acceptance**
-1. **Given** one or more empty fields required from the next stage, **Then** the note names them ("Before Ready to Publish: add a Cover image").
+1. **Given** one or more empty fields required from the next stage, **Then** the note names them ("Before Content Review: add a Caption and TOV"). Only fields a task type or Space marks as required count; optional fields such as Cover image never trigger the note.
 2. **Given** a refused stage move because of a missing field, **Then** the note is shown and the field opens, as today's "required" prompt does.
 
 ### User Story 4: Facts in one quiet line (Priority: P2)

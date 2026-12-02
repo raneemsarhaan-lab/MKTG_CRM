@@ -27,9 +27,10 @@ Log in as the lab admin (`access='admin'`, the oldest), then open any Space boar
 
 ## US3: needed next
 
-1. On a task whose next stage requires an empty Cover image (spec 023), check that the amber note says "Before <stage>: add a Cover image".
-2. Click Add: the Cover image row opens. Fill it and the note disappears.
-3. Clear it again and pick the next stage: the move is refused, and the note and field open.
+1. On a Post in Writing with an empty Caption and TOV (both required from Content Review in the lab data), check that the amber note says "Before Content Review: add a Caption and TOV".
+2. Click Add: the Caption box above the description opens. Fill Caption and TOV and the note disappears.
+3. Open a Carousel with no Cover image: no note shows (Cover image is optional).
+4. Clear the Caption again and pick the next stage: the move is refused, and the note and field open.
 
 ## US4: facts line
 
