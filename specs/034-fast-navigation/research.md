@@ -279,3 +279,32 @@ On the Board view the click targets are still missed. The time left is the brows
 - The brand Board's full load is dominated by the browser parsing ~1 MB of page data and React drawing it; chunked columns cut the cards drawn, not the data parsed. The same data steps above apply.
 - Going further (the ClickUp model, a browser-side copy of the workspace, R8) needs a constitution §VI change.
 - Not caused by this spec, seen while testing: on a long board the page jumps when a drag starts, so a drop from far down a long column misses (also before spec 034, checked with chunking off).
+
+### Follow-up: draw a screen's worth of cards first (3 Dec 2026, Phase 8)
+
+Profiling a revisited Space click after the merge (420-task copy, 4× CPU) showed where the time goes:
+- The click took 1.8 s, of which 1.4 s was script.
+- Almost all of that script was React building about 180 cards of about 42 elements each, from data already in memory.
+- The app's own code accounted for about 0.5 s, and no single function stood out.
+- Layout and paint took about 0.3 s.
+
+So the fastest fix is to draw fewer cards before the first paint. Each column now draws 8 cards first. 250 ms after the page shows, the rest of its first 30 follow, 4 at a time, while the browser is idle. Next's `cacheComponents` mode (pages kept alive in a hidden `<Activity>`) would avoid the redraw altogether, but it means migrating every page and is left as an option.
+
+```text
+                          merged spec 034              + 8 cards first
+Full loads                server ms   HTML KB          server ms   HTML KB
+  Space content           168–266     2131             168         1388
+  Space design            89–112      1076             89          823
+  Space › brand folder    129–214     1966             129         1378
+  Brand                   115–199     2086             115         1295
+Clicks, 3 rounds          page ready ms                page ready ms
+  Content → Design        1088  1032   916             1079   504   319
+  Design → Content        1786  1545  1266             1010   688   990
+  Content → folder        2060  2212  1709              970   509   664
+  Folder → brand          1935  1599  2162              793   605  1240
+  Brand → Content         1661  1932  1767              660   852  1195
+Brand views, full load    board 2490 · list 1466 · sheet 482 · calendar 887 · workload 770
+                                                       board 830 · list 1561 · sheet 610 · calendar 799 · workload 476
+```
+
+Clicks are about twice as fast again (median about 0.7 s, from 1.7 s). The brand Board now meets SC-003 (0.83 s, target 1 s). The Space click target (0.6 s) is close, but not met on every click.
