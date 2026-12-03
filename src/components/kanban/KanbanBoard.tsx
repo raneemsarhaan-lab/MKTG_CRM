@@ -180,7 +180,7 @@ export function KanbanBoard(props: KanbanBoardProps) {
     <AddLabelProvider value={sheetAddLabel}>
     <CardFieldsProvider fields={props.taskFields} links={props.typeFields} values={props.fieldValues} types={props.contentTypes} members={props.members} taskName={id => names.get(id)} tags={props.tags} spaces={props.spaces} viewSpaceId={props.spaceId ?? null} promoted={props.standardFields} themes={props.themes}>
       {/* Spec 035: the card field menus (outside the board) reach Edit theme… here; the board itself has its own, with its optimistic saves. */}
-      <ThemeEditProvider themes={props.themes ?? []} members={props.members} me={{ id: props.currentUser.id, access: props.currentUser.access }}>
+      <ThemeEditProvider themes={[...(props.themes ?? []), ...(props.tabThemes ?? [])]} members={props.members} me={{ id: props.currentUser.id, access: props.currentUser.access }}>
       <CardEditProvider brands={props.brands ?? []}>
         <CardActionsProvider me={{ id: props.currentUser.id, access: props.currentUser.access }}>
           <KanbanBoardInner {...props} />
@@ -1524,7 +1524,7 @@ function KanbanBoardInner({
     <TaskLinkNames.Provider value={linkNames}>
     <MediaIndexContext.Provider value={mediaIndex}>
     {/* Spec 035: Edit theme… from the board's cards, panel and sheets, with the board's optimistic saves. */}
-    <ThemeEditProvider themes={themes} members={members} me={{ id: currentUser.id, access: currentUser.access }}
+    <ThemeEditProvider themes={[...themes, ...tabThemes]} members={members} me={{ id: currentUser.id, access: currentUser.access }}
                        api={{ saveTheme: sheetApi.saveTheme, savePillar: sheetApi.savePillar }}>
     <div
       className={selected.size > 0 ? 'fx-board-selecting' : undefined}

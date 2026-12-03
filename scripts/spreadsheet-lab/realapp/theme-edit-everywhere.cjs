@@ -89,6 +89,20 @@ async function saveEditor(page, fill) {
 }
 const sheetPath = space => `/spaces/${space}?view=sheet`
 
+BLOCKS.push(['tab-theme', async c => {
+  // A theme placed only on an added tab (not on any Space's Board tab) is a theme too: ✎ in the panel, Edit on its card.
+  const sheet = c.sql(`select id from sheets order by created_at limit 1`)
+  if (!sheet) { await c.ok(null, false, 'tab-only theme', 'no sheet tab in the lab'); return }
+  const id = ids(c.sql(`insert into projects (id, name, is_theme, owner_id, standing) values (gen_random_uuid(), 'Lab tab theme ${rnd()}', true, (select id from members where email='${c.ADMIN}'), true) returning id`))[0]
+  c.seeded.themes.push(id)
+  c.sql(`insert into content_themes (id, project_id, sheet_id, position) values (gen_random_uuid(), '${id}', '${sheet}', 0)`)
+  const task = seedTask(`Lab tab task ${rnd()}`, id, c.DIGITAL); c.seeded.tasks.push(task)
+  const ctx = await c.login(c.browser, c.ADMIN); const p = await ctx.newPage()
+  await go(p, `/spaces/digital-media?task=${task}`, '[data-tp-title]')
+  await c.ok(p, await p.locator('[data-tp-theme-edit]').count() === 1, 'a theme placed only on an added tab has ✎ in the panel')
+  await ctx.close()
+}])
+
 BLOCKS.push(['us1', async c => {
   const ctx = await c.login(c.browser, c.ADMIN); const p = await ctx.newPage()
   c.keep(c.dmTheme)
@@ -304,7 +318,7 @@ BLOCKS.push(['phone-ar', async c => {
     if (userTheme) { seeded.themes.push(userTheme); seeded.tasks.push(seedTask(`Lab user task ${rnd()}`, userTheme, DIGITAL)) }
     // The hours reminder would cover the page: mark it as already asked today.
     sql(`update members set hours_prompted_on = current_date where hours_prompted_on is distinct from current_date`)
-    const ctx = { browser, login, ok, shot, sql, keep, BASE, ADMIN, USER, SUPER, DIGITAL, CONTENT, dmTheme, dmTask, userTheme }
+    const ctx = { browser, login, ok, shot, sql, keep, seeded, BASE, ADMIN, USER, SUPER, DIGITAL, CONTENT, dmTheme, dmTask, userTheme }
 
     for (const [name, block] of BLOCKS) {
       if (!runs(name)) continue

@@ -16,7 +16,7 @@ export function ViewFieldEditing({ data, spaceId = null, children }: { data: Boa
     <CardFieldsProvider fields={data.taskFields} links={data.typeFields} values={data.fieldValues} types={data.contentTypes} members={data.members}
       tags={data.tags} spaces={data.spaces} viewSpaceId={spaceId} promoted={data.standardFields} themes={data.themes}>
       {/* Spec 035: Edit theme… from List and Calendar rows and List headings. */}
-      <ThemeEditProvider themes={data.themes} members={data.members} me={{ id: data.currentUser.id, access: data.currentUser.access }}>
+      <ThemeEditProvider themes={[...data.themes, ...(data.tabThemes ?? [])]} members={data.members} me={{ id: data.currentUser.id, access: data.currentUser.access }}>
         <CardEditProvider brands={data.brands}>{children}</CardEditProvider>
       </ThemeEditProvider>
     </CardFieldsProvider>
