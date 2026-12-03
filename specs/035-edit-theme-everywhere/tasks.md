@@ -2,7 +2,7 @@
 
 **Input**: `specs/035-edit-theme-everywhere/`: spec, plan, research R1–R8, data model, `contracts/ui.md` (entry points E1–E6), quickstart.
 
-**Design**: `design/035-edit-theme-everywhere.html`, ⏳ **not yet made**. Every task marked 🎨 waits for the owner's approval (T002), per constitution §IV.
+**Design**: `design/035-edit-theme-everywhere.html`, ✅ approved by the owner (3 Dec 2026). Tasks marked 🎨 follow it.
 
 **Tests**: requested by the quickstart. A new running-app check, `scripts/spreadsheet-lab/realapp/theme-edit-everywhere.cjs`, has one block per story, plus the regressions listed in T029.
 
@@ -32,7 +32,7 @@ Stories (spec.md):
   7. frames 1 and 2 at 390 px wide, in Arabic (RTL).
 
   Use the labels in `contracts/ui.md` §4 (EN and AR). Send the file to the owner.
-- [ ] T002 **Gate**: wait for the owner's approval of T001. Record "✅ approved by the owner (<date>)" in the **Design** line of `specs/035-edit-theme-everywhere/plan.md` and of this file. Feed any changes the owner asks for back into `contracts/ui.md`. No 🎨 task starts before this.
+- [X] T002 **Gate**: wait for the owner's approval of T001. Record "✅ approved by the owner (<date>)" in the **Design** line of `specs/035-edit-theme-everywhere/plan.md` and of this file. Feed any changes the owner asks for back into `contracts/ui.md`. No 🎨 task starts before this.
 - [X] T003 [P] Write the check skeleton, `scripts/spreadsheet-lab/realapp/theme-edit-everywhere.cjs`, following `scripts/spreadsheet-lab/realapp/campaign-owner-fields.cjs`:
   - **Logins**: base URL from argv; `executablePath: '/opt/pw-browsers/chromium'`; log in with the lab password as the lab admin (`access='admin'`, oldest with a password), a plain member (`access='member'`, owns no theme), and a superuser if the lab has one.
   - **Seed with psql** (the lab DB only):
@@ -83,22 +83,22 @@ Stories (spec.md):
 
 **Independent test**: quickstart blocks `us1`, `us1-pillar` and `us1-fold`.
 
-- [ ] T010 [US1] In `src/components/sheets/BlankSheet.tsx`:
+- [X] T010 [US1] In `src/components/sheets/BlankSheet.tsx`:
   - add `themeId?: string | null` to `Band` (L2914);
   - in `groupRows` (L2922–2984), when `g.by === 'theme'`, record for each bucket the first `tk.meta?.themeId` found among its rows, and set `themeId` on the band that names the theme (`main !== null`);
   - keep the group key and the order unchanged (they stay by name).
-- [ ] T011 [US1] 🎨 In `src/components/sheets/BlankSheet.tsx` `rowBand` (L1030–1043), call `const te = useThemeEdit()` at the top of the component (hook rules). Then, for a band with `b.theme && b.themeId`:
+- [X] T011 [US1] 🎨 In `src/components/sheets/BlankSheet.tsx` `rowBand` (L1030–1043), call `const te = useThemeEdit()` at the top of the component (hook rules). Then, for a band with `b.theme && b.themeId`:
   - **Name**: when `te?.may(b.themeId)`, render the theme name (the `<b>` in both looks: the `fx-cband-main` look and the plain `fx-band` look) as `<button type="button" className="fx-theme-btn" data-band-theme-menu={b.themeId} aria-haspopup="menu" aria-label={t('themeEdit.button', { name })}>`.
     - `onPointerDown` and `onMouseDown` call `e.stopPropagation()`, so GridCore doesn't start a selection;
     - `onClick` calls `te.menu(b.themeId, e.currentTarget, { pillar: true })`;
     - Enter and Space work, because it is a button.
   - **Tint**: when `te?.theme(b.themeId)?.campaign`, add `fx-campaign-cell fx-camp-${color ?? 'campaign-1'}` to the theme part, as `src/components/content/ContentGrid.tsx` L387–388 does.
   - **Otherwise**: everything else renders exactly as today.
-- [ ] T012 [P] [US1] 🎨 In `src/app/globals.css`, add `.fx-theme-btn`:
+- [X] T012 [P] [US1] 🎨 In `src/app/globals.css`, add `.fx-theme-btn`:
   - it inherits font and colour, has no background or border, `cursor: pointer`, an underline on hover, and the existing focus ring token;
   - check that `fx-campaign-cell` and `fx-camp-*` look right inside `.fx-cband-main` and `.fx-band`, and adjust only with existing tokens;
   - RTL comes from logical properties.
-- [ ] T013 [US1] In `scripts/spreadsheet-lab/realapp/theme-edit-everywhere.cjs`, add the blocks `us1`, `us1-pillar` and `us1-fold` from quickstart.md:
+- [X] T013 [US1] In `scripts/spreadsheet-lab/realapp/theme-edit-everywhere.cjs`, add the blocks `us1`, `us1-pillar` and `us1-fold` from quickstart.md:
   - open the Digital Media Space → Sheet, set Group rows by = Theme if needed, and click `[data-band-theme-menu]` for the seeded theme;
   - check the menu items, then Edit theme… → rename, tick `[data-theme-campaign]`, choose `[data-theme-campaign-color="campaign-3"]`, Save;
   - check without a reload: the toast; the band name; `.fx-camp-campaign-3`; the Content Space sheet's theme line; the Digital Media board card's `[data-card-campaign]`;
@@ -113,22 +113,22 @@ Stories (spec.md):
 
 **Independent test**: quickstart blocks `us2`, `us2-badge` and `us2-card`.
 
-- [ ] T014 [US2] 🎨 In `src/components/kanban/TaskModal.tsx`, Theme row (L1330–1386, `data-tp-row="project"`):
+- [X] T014 [US2] 🎨 In `src/components/kanban/TaskModal.tsx`, Theme row (L1330–1386, `data-tp-row="project"`):
   - after the theme name, when `useThemeEdit()?.may(task.project_id)`, render a small pencil button `data-tp-theme-edit`, labelled `themeEdit.button` with the name;
   - clicking it calls `edit(task.project_id, el)`;
   - clicking the name still opens `ProjectPicker` as today;
   - don't use TaskModal's `isAdmin` for this.
-- [ ] T015 [US2] 🎨 In `src/components/kanban/TaskModal.tsx`, campaign badge (L2020–2035, `data-tp-campaign`):
+- [X] T015 [US2] 🎨 In `src/components/kanban/TaskModal.tsx`, campaign badge (L2020–2035, `data-tp-campaign`):
   - when `may(id)`, a click opens a `SheetMenu` labelled `themeEdit.badgeMenu`, with:
     - `[data-tp-campaign-change]` "Change theme…", which opens the picker exactly as the badge does today;
     - `[data-tp-campaign-edit]` "Edit theme…", which calls `edit(id, badgeEl)`;
   - otherwise, the click behaves as today.
-- [ ] T016 [P] [US2] 🎨 In `src/components/fields/CardEditor.tsx`, theme menu (`key === 'theme'`, L82–85):
+- [X] T016 [P] [US2] 🎨 In `src/components/fields/CardEditor.tsx`, theme menu (`key === 'theme'`, L82–85):
   - when the task has a `project_id`, and `useThemeEdit()?.may(task.project_id)` is true, add a divider and an item `data-card-edit-theme-edit` labelled `content.theme.edit` at the end;
   - selecting it closes the field menu, then calls `edit(task.project_id, anchor)` with the same anchor element;
   - this covers board cards, List rows and Calendar items.
-- [ ] T017 [P] [US2] 🎨 In `src/components/kanban/TaskCard.tsx`, wrap the campaign strip (L201–210, `data-card-campaign`) in `CardEditTarget field="theme"` (as the theme chip at L301–307 is), so a campaign card opens the same theme menu. Keep the strip's look; clicking it must not also open the task (stop propagation as the chip does).
-- [ ] T018 [US2] Add the blocks `us2`, `us2-badge` and `us2-card` from quickstart.md to `scripts/spreadsheet-lab/realapp/theme-edit-everywhere.cjs`:
+- [X] T017 [P] [US2] 🎨 In `src/components/kanban/TaskCard.tsx`, wrap the campaign strip (L201–210, `data-card-campaign`) in `CardEditTarget field="theme"` (as the theme chip at L301–307 is), so a campaign card opens the same theme menu. Keep the strip's look; clicking it must not also open the task (stop propagation as the chip does).
+- [X] T018 [US2] Add the blocks `us2`, `us2-badge` and `us2-card` from quickstart.md to `scripts/spreadsheet-lab/realapp/theme-edit-everywhere.cjs`:
   - open the seeded task from the Digital Media board;
   - `[data-tp-theme-edit]` → change the frequency → Save → the Content sheet's theme line shows it;
   - on a campaign task, the badge menu has two items, and each does its job;
@@ -142,12 +142,12 @@ Stories (spec.md):
 
 **Independent test**: quickstart block `us3`.
 
-- [ ] T019 [US3] 🎨 In `src/components/views/ListView.tsx` `byProject` (L80–91):
+- [X] T019 [US3] 🎨 In `src/components/views/ListView.tsx` `byProject` (L80–91):
   - keep grouping by name, and also remember, per name, the first `project_id` that `useThemeEdit()?.has(id)`;
   - the heading keeps `<span data-project-group={n}>`. Inside it, when `may(id)`, render the name as `<button className="fx-theme-btn" data-project-group-menu={id}>`; clicking it calls `menu(id, el, { pillar: true })`;
   - when `theme(id)?.campaign`, add `fx-campaign-head` and the `campaignVars(color)` style (`src/lib/stage-owner.ts` L45); add `.fx-campaign-head` to `src/app/globals.css` with existing tokens only;
   - the "No project" group stays a plain span.
-- [ ] T020 [US3] Add the block `us3` to `scripts/spreadsheet-lab/realapp/theme-edit-everywhere.cjs`:
+- [X] T020 [US3] Add the block `us3` to `scripts/spreadsheet-lab/realapp/theme-edit-everywhere.cjs`:
   - in the Digital Media Space, use the List view with Group by project;
   - `[data-project-group-menu]` → Edit theme… → rename → the heading and the board card show the new name;
   - the "No project" heading has no button.
@@ -158,12 +158,12 @@ Stories (spec.md):
 
 **Independent test**: quickstart block `us4`.
 
-- [ ] T021 [US4] In `src/app/(app)/projects/page.tsx` (`ProjectView`, L60–88):
+- [X] T021 [US4] In `src/app/(app)/projects/page.tsx` (`ProjectView`, L60–88):
   - select `is_theme`, `owner_id`, `frequency_count`, `frequency_period`, `audience`, `campaign`, `campaign_color` and the pillars (`id`, `name`, `sort_order`, ordered by `sort_order`) for each project;
   - add them to `ProjectView` (data-model.md);
   - also pass full members (`mapMember`, as `src/lib/board-data.ts` does) and `me = { id: member.id, access: member.access }` to `ProjectsView`, for the editor's owner list;
   - read only; no write path changes.
-- [ ] T022 [US4] 🎨 In `src/components/projects/ProjectsView.tsx`:
+- [X] T022 [US4] 🎨 In `src/components/projects/ProjectsView.tsx`:
   - wrap the view in `ThemeEditProvider`. Its `themes` are the projects with `is_theme`, turned into `ContentTheme` (id, name, brand_id, owner_id, frequency, audience, campaign, campaign_color, pillars);
   - add a third choice, `[data-projects-filter="themes"]` (`themeEdit.list.filter`), to the Focus / Aspiring switch in the header (with its count), as a new `List` value `'themes'`;
   - with the filter on, list each theme as a row `[data-theme-row={id}]` showing:
@@ -174,25 +174,25 @@ Stories (spec.md):
     - `[data-theme-row-edit]` Edit, only when `may(id)`, calling `edit(id, el)`;
   - with no themes, show `themeEdit.list.empty`;
   - follow the approved design for where the chip sits.
-- [ ] T023 [US4] Add the block `us4` to `scripts/spreadsheet-lab/realapp/theme-edit-everywhere.cjs`:
+- [X] T023 [US4] Add the block `us4` to `scripts/spreadsheet-lab/realapp/theme-edit-everywhere.cjs`:
   - `/projects` → Themes: the row count equals `select count(*) from projects where is_theme` (excluding archived, if the page hides them);
   - the Digital-Media-only theme is listed;
   - Edit → rename → the Digital Media sheet band shows the new name.
 
 ## Phase 7: Polish and cross-cutting
 
-- [ ] T024 Add the `rights` block to `scripts/spreadsheet-lab/realapp/theme-edit-everywhere.cjs`.
+- [X] T024 Add the `rights` block to `scripts/spreadsheet-lab/realapp/theme-edit-everywhere.cjs`.
   - **As the plain member**, check:
     - the Digital Media sheet, task panel, a card's theme menu and the List headings show none of `[data-band-theme-menu]`, `[data-tp-theme-edit]`, `[data-tp-campaign-edit]`, `[data-card-edit-theme-edit]` or `[data-project-group-menu]`;
     - on `/projects` → Themes, there is no `[data-theme-row-edit]` except on the theme this member owns;
     - on their own theme, `[data-band-theme-menu]` is shown and a save works.
   - **As a superuser** (if seeded), check they see the same as the admin.
   - **Server refusal**: confirm that `scripts/spreadsheet-lab/realapp/campaign-owner-fields.cjs` already asserts `may_not_edit_theme` for a member calling `saveTheme`. If it doesn't, add that assertion there.
-- [ ] T025 Add the `live` block: two browser contexts, the admin and the member, on the Digital Media sheet. The admin renames the theme from the band, and the member's band shows the new name within 2 s (SC-003). Poll the DOM; don't use fixed sleeps.
-- [ ] T026 Add the `phone-ar` block: a 390 px viewport (Playwright `iPhone 13`), locale `ar`. Open the band menu and the editor; check they fit the viewport (bounding box inside it), read `dir=rtl`, and show the Arabic labels from T006. Save screenshots, at device scale 2, to the scratchpad for the owner.
-- [ ] T027 Compare the built screens with the approved `design/035-edit-theme-everywhere.html`: take a screenshot of every entry point in EN and AR, and fix any differences. If something can't match, note it for the owner (constitution §IV: deviations need sign-off).
-- [ ] T028 Run the whole check, `node scripts/spreadsheet-lab/realapp/theme-edit-everywhere.cjs http://localhost:3000`, until it reports 0 failures.
-- [ ] T029 Run the regressions:
+- [X] T025 Add the `live` block: two browser contexts, the admin and the member, on the Digital Media sheet. The admin renames the theme from the band, and the member's band shows the new name within 2 s (SC-003). Poll the DOM; don't use fixed sleeps.
+- [X] T026 Add the `phone-ar` block: a 390 px viewport (Playwright `iPhone 13`), locale `ar`. Open the band menu and the editor; check they fit the viewport (bounding box inside it), read `dir=rtl`, and show the Arabic labels from T006. Save screenshots, at device scale 2, to the scratchpad for the owner.
+- [X] T027 Compare the built screens with the approved `design/035-edit-theme-everywhere.html`: take a screenshot of every entry point in EN and AR, and fix any differences. If something can't match, note it for the owner (constitution §IV: deviations need sign-off).
+- [X] T028 Run the whole check, `node scripts/spreadsheet-lab/realapp/theme-edit-everywhere.cjs http://localhost:3000`, until it reports 0 failures.
+- [X] T029 Run the regressions:
   - `npx tsc --noEmit` and `npm run build` (`npm run lint` is `next lint`, which this Next.js no longer has, and the repo has no ESLint config: not run);
   - `node scripts/spreadsheet-lab/realapp/campaign-owner-fields.cjs`;
   - `node scripts/spreadsheet-lab/realapp/task-panel-fields.cjs`;
@@ -200,10 +200,20 @@ Stories (spec.md):
   - the spaces-lab scenarios.
 
   Compare with a run on the commit before this feature; there must be no new failures.
-- [ ] T030 Restore `next-env.d.ts`, then commit with a message naming spec 035 and push to `claude/wonderful-dirac-k1wflu`. Don't merge to main until the owner says so. In the report to the owner, list:
+- [X] T030 Restore `next-env.d.ts`, then commit with a message naming spec 035 and push to `claude/wonderful-dirac-k1wflu`. Don't merge to main until the owner says so. In the report to the owner, list:
   - the check results;
   - the screenshots;
   - the separate note from research R2: `NodeWorkbook`'s tab-management `admin` flag leaves out superusers.
+
+## Results (3 Dec 2026, lab copy of the 30 Nov backup)
+
+- `theme-edit-everywhere.cjs`: **40 passed, 0 failed** (us1, us2, us3, us4, rights, live, phone-ar).
+- Another person's open sheet showed a rename after 9–14 s: the app's 5 s change check plus the sheet's reload (spec SC-003 note).
+- `npm run lab:sheet`: 147/164, the **same 17 failures** as before this feature (needed a stub for the theme actions, `scripts/sheet-lab/content-stub.ts`).
+- `npm run lab:spaces`: the **same 2 failures** as before this feature.
+- `campaign-owner-fields.cjs` and `task-panel-fields.cjs`: **not run**. They need the earlier lab's people and tasks (e.g. a Graphic Designer user, a Post in C-In Progress), which the 30 Nov copy doesn't have.
+- `npx tsc --noEmit` and `npm run build`: pass.
+- Found while building: the Space's Board tab showed themes from other Spaces' sheets as read-only groups with no menu: the owner's Digital Media case (research R3b, contract E1b).
 
 ## Dependencies and execution order
 

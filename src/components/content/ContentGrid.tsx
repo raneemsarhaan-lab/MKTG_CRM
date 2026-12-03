@@ -23,7 +23,8 @@ import { StatusContent, useStageNames } from '@/components/sheet/StatusCell'
 import type { StageId } from '@/types/index'
 import { EditorContent } from '@/components/sheet/EditorCell'
 import { siteName } from '@/lib/content-plan'
-import { isPseudoTheme, regroupContent, type ContentRow } from './rows'
+import { isPseudoTheme, projectOfReadOnly, regroupContent, type ContentRow } from './rows'
+import { useThemeEdit } from './ThemeEditProvider'
 import { STAGE_META } from '@/lib/stage-meta'
 import { matchStage, normTitle, shownWord, wordValue } from '@/lib/sheet-links'
 import { FieldIcon } from '@/components/sheets/links/FieldCells'
@@ -170,6 +171,9 @@ export interface ContentGridProps {
 
 export function ContentGrid(p: ContentGridProps) {
   const t = useTranslations('content')
+  // Spec 035: the campaign colour of a theme shown read only here (placed on another Space's sheet).
+  const themeEdit = useThemeEdit()
+  const campOf = (id: string) => { const th = themeEdit?.theme(projectOfReadOnly(id)); return th?.campaign ? th.campaign_color ?? 'campaign-1' : null }
   const tPri = (k: string) => tPriority(k as 'Normal')
   const tPriority = useTranslations('priority')
   const addRowText = useAddLabel(t('rows.add'))
@@ -386,6 +390,8 @@ export function ContentGrid(p: ContentGridProps) {
         row.kind === 'theme' ? 'is-video fx-content-theme-row' : '',
         // Spec 033: a special campaign's band takes its colour.
         row.kind === 'theme' && row.theme.campaign ? `fx-campaign-cell fx-camp-${row.theme.campaign_color ?? 'campaign-1'}` : '',
+        // Spec 035: a theme of another Space's sheet takes its campaign colour here too.
+        row.kind === 'theme' && !row.theme.campaign && campOf(row.theme.id) ? `fx-campaign-cell fx-camp-${campOf(row.theme.id)}` : '',
         row.kind === 'pillar' || row.kind === 'group' ? 'fx-content-pillar-row' : '',
         row.kind === 'add' ? 'is-add' : '',
         row.kind === 'line' ? 'fx-content-plain' : '',

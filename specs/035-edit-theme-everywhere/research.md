@@ -53,6 +53,12 @@ The provider and `ContentSheet` (L108, L172) use it. The entry points in other v
 
 **Alternative rejected**: look themes up by name. Two projects may share a name (the List view already merges by name), and a rename changes the key while the editor is open.
 
+## R3b. Found while building: the Space's Board tab (3 Dec 2026)
+
+A Space's Sheet view opens on its **Board tab**, which is drawn by `ContentSheet`/`ContentGrid` (as on Content), not by BlankSheet. A theme placed on another Space's sheet (the usual case: themes live on Content) shows on that Board tab as a read-only group, `__none:<project id>` (`rows.ts`), and `ContentSheet.onOpen` returned early for every such group. **This is the owner's Digital Media report.**
+
+**Decision**: for a `__none:<project id>` group, `onOpen` asks the provider: when `may(project id)`, it opens the provider's menu (Edit theme…, + Pillar). Insert/Remove theme stay only for the sheet's own themes. `ContentGrid` tints such a group in its campaign colour (FR-009). BlankSheet's band button (R3) still serves added linked tabs and folder tabs.
+
 ## R4. The task itself: panel, badge, cards, List and Calendar rows
 
 **Findings**:
@@ -63,7 +69,7 @@ The provider and `ContentSheet` (L108, L172) use it. The entry points in other v
 
 **Decision**:
 - **Panel Theme row**: an Edit theme button (pencil, `data-tp-theme-edit`) after the theme name, shown when `may(task.project_id)`. One click opens the editor (SC-001). Clicking the name still opens the picker, as today.
-- **Campaign badge**: when `may(...)`, a click opens a two-item menu: "Change theme…" (the picker, as today) and "Edit theme…". For anyone else, a click opens the picker directly, as today.
+- **Campaign badge**: when `may(...)`, a click opens a two-item menu: "Change theme…" (the picker, as today) and "Edit theme…". For anyone else, a click opens the picker directly, as today. Built (3 Dec): the menu is the provider's theme menu with "Change theme…" put first (`menu(id, el, { before })`); a menu drawn inside the task panel itself didn't show.
 - **CardEditor theme menu**: when the task's current theme is set and `may(id)`, add a divider and then "Edit theme…" at the end. This covers board cards, List rows and Calendar items in one place (FR-004).
 - **Campaign strip**: wrap it in `CardEditTarget field="theme"`, so a campaign card reaches the same menu.
 

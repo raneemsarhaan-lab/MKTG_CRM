@@ -31,8 +31,8 @@ export interface ThemeEditApi {
   theme(themeId: string | null | undefined): ContentTheme | undefined
   /** Admin, superuser or the theme's owner, and a known theme. */
   may(themeId: string | null | undefined): boolean
-  /** The theme menu at the anchor: Edit theme…, and + Pillar when asked. */
-  menu(themeId: string, anchor: HTMLElement, opts?: { pillar?: boolean }): void
+  /** The theme menu at the anchor: Edit theme…, and + Pillar when asked; `before` items come first (the badge's Change theme…). */
+  menu(themeId: string, anchor: HTMLElement, opts?: { pillar?: boolean; before?: MenuItem[]; label?: string }): void
   /** The editor at the anchor. */
   edit(themeId: string, anchor: HTMLElement): void
 }
@@ -46,7 +46,7 @@ const THEME_ERRORS = ['may_not_edit_theme', 'not_a_theme', 'bad_frequency', 'bad
 
 type State =
   | null
-  | { mode: 'menu'; themeId: string; anchor: HTMLElement; pillar: boolean }
+  | { mode: 'menu'; themeId: string; anchor: HTMLElement; pillar: boolean; before: MenuItem[]; label?: string }
   | { mode: 'edit'; themeId: string; anchor: HTMLElement }
   | { mode: 'pillar'; themeId: string; anchor: HTMLElement }
 
@@ -75,8 +75,8 @@ export function ThemeEditProvider({ themes, members, me, api, children }: {
   const theme = useCallback((id: string | null | undefined) => (id ? byId.get(id) : undefined), [byId])
   const may = useCallback((id: string | null | undefined) => !!id && mayEditTheme(byId.get(id), { id: meId, access: meAccess }), [byId, meId, meAccess])
 
-  const menu = useCallback((themeId: string, anchor: HTMLElement, opts?: { pillar?: boolean }) => {
-    if (may(themeId)) setState({ mode: 'menu', themeId, anchor, pillar: !!opts?.pillar })
+  const menu = useCallback((themeId: string, anchor: HTMLElement, opts?: { pillar?: boolean; before?: MenuItem[]; label?: string }) => {
+    if (may(themeId)) setState({ mode: 'menu', themeId, anchor, pillar: !!opts?.pillar, before: opts?.before ?? [], label: opts?.label })
   }, [may])
   const edit = useCallback((themeId: string, anchor: HTMLElement) => {
     if (may(themeId)) setState({ mode: 'edit', themeId, anchor })
@@ -105,10 +105,11 @@ export function ThemeEditProvider({ themes, members, me, api, children }: {
   if (state && open) {
     if (state.mode === 'menu') {
       const items: MenuItem[] = [
+        ...state.before.map(it => ({ ...it, onSelect: () => { setState(null); it.onSelect() } })),
         { key: 'edit', text: t('theme.edit'), label: t('theme.edit'), onSelect: () => setState({ mode: 'edit', themeId: open.id, anchor: state.anchor }) },
       ]
       if (state.pillar) items.push({ key: 'pillar', text: t('theme.addPillar'), label: t('theme.addPillar'), onSelect: () => setState({ mode: 'pillar', themeId: open.id, anchor: state.anchor }) })
-      layer = <SheetMenu anchor={state.anchor} label={t('theme.menu', { name: open.name })} items={items} onClose={close} />
+      layer = <SheetMenu anchor={state.anchor} label={state.label ?? t('theme.menu', { name: open.name })} items={items} onClose={close} />
     } else if (state.mode === 'edit') {
       layer = (
         <SheetPopover anchor={state.anchor} label={t('editor.title', { name: open.name })} onClose={close}>

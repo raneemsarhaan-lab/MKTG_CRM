@@ -179,11 +179,14 @@ export function KanbanBoard(props: KanbanBoardProps) {
   return (
     <AddLabelProvider value={sheetAddLabel}>
     <CardFieldsProvider fields={props.taskFields} links={props.typeFields} values={props.fieldValues} types={props.contentTypes} members={props.members} taskName={id => names.get(id)} tags={props.tags} spaces={props.spaces} viewSpaceId={props.spaceId ?? null} promoted={props.standardFields} themes={props.themes}>
+      {/* Spec 035: the card field menus (outside the board) reach Edit theme… here; the board itself has its own, with its optimistic saves. */}
+      <ThemeEditProvider themes={props.themes ?? []} members={props.members} me={{ id: props.currentUser.id, access: props.currentUser.access }}>
       <CardEditProvider brands={props.brands ?? []}>
         <CardActionsProvider me={{ id: props.currentUser.id, access: props.currentUser.access }}>
           <KanbanBoardInner {...props} />
         </CardActionsProvider>
       </CardEditProvider>
+      </ThemeEditProvider>
     </CardFieldsProvider>
     </AddLabelProvider>
   )

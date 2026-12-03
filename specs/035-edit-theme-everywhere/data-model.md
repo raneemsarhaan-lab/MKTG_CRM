@@ -44,15 +44,12 @@ interface Band { main: string | null; sub: string | null; n: number; themeN?: nu
 - The group key stays the theme name.
 - `themeId` comes from the group's first linked task that has one.
 
-### `ProjectView` (`src/app/(app)/projects/page.tsx`)
+### Projects page props (`src/app/(app)/projects/page.tsx` → `ProjectsView`)
 
-Added, read only:
-- `is_theme: boolean`;
-- for themes:
-  - `owner_id`, `frequency_count`, `frequency_period`, `audience`, `campaign`, `campaign_color`;
-  - `pillars: { id, name, sort_order }[]`.
-
-A theme row can be turned into a `ContentTheme` for the editor.
+`ProjectView` is unchanged. The page loads, read only, and passes alongside it:
+- `themes: ContentTheme[]`: every project with `is_theme`, with its pillars (`mapTheme`);
+- `themeTasks: Record<themeId, number>`: live (not dropped) tasks per theme;
+- `themeMembers: Member[]` (the editor's owner list) and `me = { id, access }`.
 
 ### `ThemeEditState` (component state inside `ThemeEditProvider`; not stored anywhere)
 

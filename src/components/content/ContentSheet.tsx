@@ -32,7 +32,8 @@ import { looksLikeRows, cellsFromText, type PastedCell } from '@/components/shee
 import { useSkipText } from '@/components/sheet/skip-text'
 import type { ActiveCell, GridCol } from '@/components/sheet/GridCore'
 import { isWebLink } from '@/lib/content-plan'
-import { TAB_ROWS_ID, buildContentRows, isPseudoTheme, isReadOnlyTheme, piecesIn, type ContentRow } from './rows'
+import { TAB_ROWS_ID, buildContentRows, isPseudoTheme, isReadOnlyTheme, piecesIn, projectOfReadOnly, type ContentRow } from './rows'
+import { useThemeEdit } from './ThemeEditProvider'
 import { ContentGrid, LINK_COLS, pieceLink } from './ContentGrid'
 import { ThemeEditor, NamePrompt } from './ThemeEditor'
 import { PlanPreview } from './PlanPreview'
@@ -107,6 +108,7 @@ export function ContentSheet(p: ContentSheetProps) {
   const videoNames = useStageNames('sheet')
   const me = p.me
   const admin = isLead(me.access)
+  const themeEdit = useThemeEdit()
 
   // ── view state ──────────────────────────────────────────────────────────
   const [mine, setMine] = useState(false)
@@ -544,7 +546,13 @@ export function ContentSheet(p: ContentSheetProps) {
     const menu = (label: string, items: MenuItem[]) => { if (items.length) setPopup({ kind: 'menu', label, anchor, items }) }
     const pick = (fn: () => void) => () => { closePopup(true); fn() }
     // Spec 027: the Board tab's "No theme" group is not a project: no menu.
-    if (row.kind === 'theme' && isPseudoTheme(row.theme.id)) return
+    // Spec 035: a theme placed on another Space's sheet (shown here as a read-only group) still opens
+    // Edit theme… and + Pillar for admins, superusers and its owner.
+    if (row.kind === 'theme' && isPseudoTheme(row.theme.id)) {
+      const pid = projectOfReadOnly(row.theme.id)
+      if (pid && themeEdit?.may(pid)) themeEdit.menu(pid, anchor, { pillar: true })
+      return
+    }
     if (row.kind === 'theme') {
       const th = row.theme
       const items: MenuItem[] = []

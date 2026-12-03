@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { photoUrl } from '@/lib/photo'
+import { mapMember, mapTheme } from '@/lib/mappers'
 import { prisma } from '@/lib/prisma'
 import { getSessionMember } from '@/lib/authz'
 import { ProjectsView } from '@/components/projects/ProjectsView'
@@ -16,7 +17,7 @@ export default async function ProjectsPage() {
   const member = await getSessionMember()
   if (!member) redirect('/login')
 
-  const [rows, brands, members, ws, levelRows] = await Promise.all([
+  const [rows, brands, members, ws, levelRows, themeRows, fullMembers, themeTasks] = await Promise.all([
     prisma.project.findMany({
       orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
       include: {
@@ -42,6 +43,15 @@ export default async function ProjectsPage() {
     }),
     prisma.workspaceSettings.findUnique({ where: { id: 1 } }),
     prisma.seniorityLevel.findMany({ orderBy: { sort_order: 'asc' } }),
+    // Spec 035: every theme, for the Themes list (read only; edits go through saveTheme).
+    prisma.project.findMany({
+      where: { is_theme: true },
+      orderBy: { name: 'asc' },
+      select: { id: true, name: true, brand_id: true, owner_id: true, frequency_count: true, frequency_period: true, audience: true, campaign: true, campaign_color: true,
+        pillars: { select: { id: true, name: true, sort_order: true }, orderBy: { sort_order: 'asc' } } },
+    }),
+    prisma.member.findMany({ orderBy: { name: 'asc' } }),
+    prisma.task.groupBy({ by: ['project_id'], where: { project: { is_theme: true }, dropped_at: null }, _count: { _all: true } }),
   ])
 
   // Decimal columns arrive as Prisma Decimal. Convert once, here at the
@@ -104,6 +114,10 @@ export default async function ProjectsPage() {
         isAdmin={member.access === 'admin'}
         canManage={member.access === 'admin' || member.access === 'superuser'}
         viewerId={member.id}
+        themes={themeRows.map(mapTheme)}
+        themeTasks={Object.fromEntries(themeTasks.filter(t => t.project_id).map(t => [t.project_id as string, t._count._all]))}
+        themeMembers={fullMembers.map(mapMember)}
+        me={{ id: member.id, access: member.access }}
       />
     </div>
   )

@@ -1613,7 +1613,7 @@ body:has(.fx-sheet-menu, .fx-sheet-pop) .fx-sheet-tip { display: none !important
 .fx-content-behind { color: var(--sheet-missing); font-weight: 700; }
 .fx-content-pillar-row > .fx-sheet-td:not(.is-frozen-no) { background: var(--sheet-header-bg); font-weight: 600; font-size: 11.5px; }
 .fx-content-pillar { display: inline-flex; align-items: center; gap: 2px; }
-.fx-content-editor { width: 300px; }
+.fx-content-editor { width: 300px; max-width: 100%; }
 .fx-content-editor select, .fx-content-freq input, .fx-content-freq select {
   font: inherit; font-weight: 400; border: 1px solid var(--sheet-grid); border-radius: 5px; padding: 4px 6px;
   background: var(--sheet-panel); color: var(--sheet-ink);
@@ -4093,3 +4093,14 @@ body:has(.fx-pc-scrim) .fx-sheet-toast { z-index: 95; }
 .fx-camp-campaign-4 { --campaign: var(--campaign-4); --campaign-tint: var(--campaign-4-tint); }
 .fx-camp-campaign-5 { --campaign: var(--campaign-5); --campaign-tint: var(--campaign-5-tint); }
 .fx-camp-campaign-6 { --campaign: var(--campaign-6); --campaign-tint: var(--campaign-6-tint); }
+
+/* Spec 035: a theme's name on a sheet's theme line, a List heading or the Themes list opens Edit theme… */
+.fx-theme-btn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; cursor: pointer; border-radius: 4px; padding: 0 2px; margin: 0 -2px; text-decoration: underline transparent; text-underline-offset: 3px; transition: text-decoration-color .12s ease, background-color .12s ease; }
+.fx-theme-btn:hover { text-decoration-color: currentColor; background: color-mix(in srgb, currentColor 8%, transparent); }
+.fx-theme-btn:focus-visible { outline: 2px solid var(--sheet-next, #3563E9); outline-offset: 1px; }
+.fx-theme-btn b { font-weight: inherit; }
+.fx-band b, .fx-band .fx-theme-btn { font-weight: 800; }
+.fx-band.fx-campaign-cell { border-radius: 6px; padding-block: 2px; }
+.fx-band.fx-campaign-cell .fx-band-sub, .fx-band.fx-campaign-cell .fx-band-n, .fx-cband-main.fx-campaign-cell .fx-sheet-muted { color: inherit; opacity: .75; }
+.fx-sheet-menu-sep { height: 1px; background: var(--sheet-grid); margin: 4px 6px; }
+.fx-campaign-head { display: inline-flex; align-items: center; gap: 2px; padding: 2px 10px; border-radius: 13px; background: var(--campaign-tint, var(--campaign-1-tint)); color: var(--campaign, var(--campaign-1)); font-weight: 800; }

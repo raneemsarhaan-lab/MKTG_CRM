@@ -2,7 +2,7 @@
 
 **Branch**: `claude/wonderful-dirac-k1wflu` (spec folder `035-edit-theme-everywhere`) | **Date**: 2026-12-03 | **Spec**: [spec.md](./spec.md)
 **Input**: Feature specification from `specs/035-edit-theme-everywhere/spec.md`
-**Design**: `design/035-edit-theme-everywhere.html`, ⏳ **to be made and approved by the owner before any UI task** (constitution §IV).
+**Design**: `design/035-edit-theme-everywhere.html`, ✅ approved by the owner (3 Dec 2026), as shown: theme name on every sheet, ✎ in the task panel, Themes as a third choice beside Focus / Aspiring.
 
 ## Summary
 
@@ -86,7 +86,7 @@ No table or column changes (FR-011). Remove theme and Insert theme stay on the C
 | I. Design System Fidelity | The menu, editor and popover are the existing `SheetMenu`, `SheetPopover` and `ThemeEditor`. Band buttons and tints use the existing tokens and `fx-campaign-cell` / `campaignVars`. No new colour literals. | ✅ planned |
 | II. Workflow Integrity | No stage, move or field rule changes. A theme's fields are not part of the pipeline. | ✅ |
 | III. Role-Based Access | The server rule is unchanged: `mayEditTheme` in `content.ts` L49 (admin, superuser or owner). The client hides the entry points with the same rule (`theme-rights.ts`). Every save still goes through the server action. | ✅ |
-| IV. Design-Driven Development | New entry points (band button, panel button, badge menu, card menu item, List heading, Themes list) → `design/035-edit-theme-everywhere.html`, approved before the UI tasks. | ⏳ design pending (T001–T002) |
+| IV. Design-Driven Development | New entry points (band button, panel button, badge menu, card menu item, List heading, Themes list) → `design/035-edit-theme-everywhere.html`, approved before the UI tasks. | ✅ approved 3 Dec 2026 |
 | V. Cultural UX | Every new label is in EN and AR. Menus and the editor follow RTL. The phone layout is checked at 390 px. | ✅ planned |
 | VI. State Architecture | Themes come from server-loaded `BoardData` and the projects page. Saves go through server actions, then `router.refresh()` and the change signal. Nothing goes into Zustand or localStorage. | ✅ |
 

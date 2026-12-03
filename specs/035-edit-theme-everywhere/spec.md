@@ -107,6 +107,7 @@ Admins and superusers can see every theme in one place (with its owner, frequenc
 - **SC-001**: From any Space's sheet, board task or panel, an allowed person reaches Edit theme… in at most 2 clicks.
 - **SC-002**: 100% of themes (including those used in one Space only) can be edited without visiting the Content sheet.
 - **SC-003**: A change saved in one place is visible on another open page within 2 s.
+  - *Measured 3 Dec 2026 (lab copy):* the editor's own page updates at once; another person's open sheet took 9–14 s. That is the app's existing change check (every 5 s, speed fix SPD-05) plus reloading the sheet's data. Reaching 2 s needs a faster change check, which this feature doesn't change; the owner decides.
 - **SC-004**: No member without the right sees Edit theme… anywhere, and every server attempt by them is refused.
 
 ## Assumptions
