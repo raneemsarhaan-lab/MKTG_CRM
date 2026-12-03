@@ -1,5 +1,13 @@
 // Spec 023 Stage B: priorities, tags, several assignees.
 module.exports = (EMAIL, psql, ok) => {
+  // Spec 031: an empty Tags row waits behind "＋ Add a field"; picking Tags shows it with its picker open.
+  const openTags = async page => {
+    await page.waitForSelector('[data-tag-add], [data-tp-add]', { timeout: 60000 })
+    if (await page.$('[data-tag-add]')) { await page.click('[data-tag-add]'); return }
+    await page.click('[data-tp-add]')
+    await page.click('[data-tp-add-item="tags"]')
+    await page.waitForSelector('[data-tag-search]', { timeout: 10000 }).catch(async () => { await page.click('[data-tag-add]') })
+  }
   const rnd = () => String(Math.floor(1e5 + Math.random() * 9e5))
   const brand = () => psql(`select id from brands order by name limit 1`)
   const space = key => psql(`select id from team_spaces where key='${key}'`)
@@ -51,7 +59,7 @@ module.exports = (EMAIL, psql, ok) => {
         const n = rnd(), a = task(`Lab tag a ${n}`), b = task(`Lab tag b ${n}`)
         try {
           await panel(go, a)
-          await page.click('[data-tag-add]')
+          await openTags(page)
           await page.fill('[data-tag-search]', `Eid ${n}`)
           await page.click('[data-tag-create]')
           await page.waitForTimeout(1500)
@@ -59,7 +67,7 @@ module.exports = (EMAIL, psql, ok) => {
           ok(!!eid, 'created while tagging')
           ok(psql(`select count(*) from task_tags where task_id='${a}' and tag_id='${eid}'`) === '1', 'the task is tagged')
           await panel(go, b)
-          await page.click('[data-tag-add]')
+          await openTags(page)
           await page.fill('[data-tag-search]', `eid ${n}`)
           ok(!(await page.$('[data-tag-create]')), 'no duplicate offered (case ignored)')
           await page.click(`[data-tag-option="Eid ${n}"]`)

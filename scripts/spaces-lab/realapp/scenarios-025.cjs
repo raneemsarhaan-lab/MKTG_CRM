@@ -76,7 +76,8 @@ module.exports = (EMAIL, psql, ok) => {
           const tabs = await page.$$eval('[role="toolbar"] [data-view-tab]', els => els.map(e => e.getAttribute('data-view-tab')))
           ok(tabs.join(',') === 'board,sheet,calendar', `Board, Sheet, Calendar: ${tabs}`)
           // An edit in the folder shows in the Space and on the brand page.
-          await page.click(`[data-task-card="${mine}"]`)
+          // The card's name: the middle of a card holds clickable chips (Caption / TOV missing) that edit in place.
+          await page.locator(`[data-task-card="${mine}"]`).getByText(`Lab folder one ${n}`, { exact: true }).click()
           await page.waitForSelector('button[aria-label^="Stage:"]')
           await page.locator('button[aria-label^="Stage:"]').first().click()
           await page.locator('[role="listbox"][aria-label="Move to a stage"] [role="option"]', { hasText: 'To Do' }).first().click()

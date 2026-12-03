@@ -199,3 +199,51 @@ Clicks (40 ms / 9 Mbps, CPU 4x): page ready ms / frame ms / KB page data receive
 Brand page views, full load (ms)
   board 2117 · list 2304 · sheet 1182 · calendar 1490 · workload 1188
 ```
+
+## After spec 034 (3 Dec 2026)
+
+Same tool and setup as the baseline, on the final build.
+
+```text
+Full loads (server time, HTML size)
+┌─────────┬────────────────────────┬──────────┬────────┐
+│ (index) │ page                   │ serverMs │ htmlKB │
+├─────────┼────────────────────────┼──────────┼────────┤
+│ 0       │ 'Space content'        │ 179      │ 1334   │
+│ 1       │ 'Space design'         │ 92       │ 692    │
+│ 2       │ 'Space › brand folder' │ 131      │ 1000   │
+│ 3       │ 'Brand'                │ 102      │ 939    │
+│ 4       │ 'My tasks'             │ 125      │ 1318   │
+└─────────┴────────────────────────┴──────────┴────────┘
+Clicks (40 ms / 9 Mbps, CPU 4x): page ready ms / frame ms / KB page data received
+  Content → Design   562 / 152 / 42KB   117 / 87 / 0KB   105 / 64 / 0KB
+  Design → Content   677 / 116 / 0KB   730 / 667 / 0KB   1177 / 1146 / 0KB
+  Content → folder   472 / 140 / 52KB   117 / 99 / 0KB   412 / 92 / 0KB
+  Folder → brand     1044 / 618 / 94KB   706 / 675 / 0KB   190 / 174 / 0KB
+  Brand → Content    371 / 277 / 0KB   339 / 292 / 0KB   452 / 397 / 0KB
+Brand page views, full load (ms)
+  board 2088 · list 1304 · sheet 956 · calendar 999 · workload 496
+Targets missed:
+  SC-001 cards 677 ms > 600
+  SC-001 frame 152 ms > 100
+  SC-002 Space content HTML 1334 KB > 600
+  SC-002 Space design HTML 692 KB > 600
+  SC-002 Space › brand folder HTML 1000 KB > 600
+  SC-003 brand Board 2088 ms > 1000
+```
+
+| Measure | Before | After | Target |
+|---|---|---|---|
+| Content Space page (HTML) | 2.9 MB | 1.33 MB | ≤ 0.6 MB ✗ |
+| Design Space page (HTML) | 2.6 MB | 0.69 MB | ≤ 0.6 MB ✗ (close) |
+| Server time, Space page | 280–330 ms | 92–179 ms | ≤ 120 ms (Design ✓, Content ✗) |
+| Space click, first visit | 0.85–2.6 s | 0.47–1.2 s | ≤ 0.6 s (mostly) |
+| Revisit within 60 s | 0.4–2.4 s | 0.1–0.4 s | ≤ 0.15 s (mostly ✓) |
+| Frame on click | none | 0.06–0.15 s typical | ≤ 0.1 s (mostly) |
+| Brand Board, full load | 2.1–2.3 s | 2.1 s | ≤ 1 s ✗ |
+
+**What is left, and why** (T038, raised with the owner):
+- The Content Space holds 355 of the 420 tasks, so loading only its own tasks barely shrinks it; what remains is about 1.5 KB per task spread over ~52 small fields (attachments 14 %, then ids and dates). Next steps that stay within the plan: leave out empty fields (restored in the browser, as brands are), send Space memberships compactly, and load Published work only when shown (Published is hidden by default, and was 349 of 452 Content cards in the 1 Dec audit).
+- The brand Board's full load is dominated by the browser parsing ~1 MB of page data and React drawing it; chunked columns cut the cards drawn, not the data parsed. The same data steps above apply.
+- Going further (the ClickUp model, a browser-side copy of the workspace, R8) needs a constitution §VI change.
+- Not caused by this spec, seen while testing: on a long board the page jumps when a drag starts, so a drop from far down a long column misses (also before spec 034, checked with chunking off).

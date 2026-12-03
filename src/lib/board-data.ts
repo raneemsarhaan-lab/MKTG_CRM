@@ -151,11 +151,12 @@ type ViewCtx = {
 function toViewTasks(tasks: Parameters<typeof mapTask>[0][], c: ViewCtx) {
   return tasks.map(mapTask).map(x => {
     const home = homeSpace(x, c.liveSpaces, c.madeIn.get(x.id))
+    // Spec 034 (R3): the description is the panel's (TaskDetail); brand, owner and lead come back in the browser from
+    // `brands` and `members`. Left out entirely (an `undefined` would still travel, as "$undefined").
+    const { description: _description, brand: _brand, task_owner: _owner, assignee: _lead, ...card } = x
+    void _description; void _brand; void _owner; void _lead
     return {
-      ...x,
-      // Spec 034 (R3): the description is the panel's (TaskDetail); the brand comes back in the browser from `brands`.
-      description: undefined,
-      brand: undefined,
+      ...card,
       home_space_id: home?.id ?? null,
       stage_roles: home ? c.rolesBySpace.get(home.id) ?? null : null,
       space_sla_days: slaFor(home?.settings, x.status),
@@ -322,7 +323,8 @@ export async function loadBoardData(member: SessionMember, opts: { withTasks?: b
     today,
     // Spec 034 (T004): which tasks this page carries; with a scope, every task's short index row (T011).
     scope,
-    taskIndex: index as TaskIndexRow[] | null,
+    // Only the tasks this page didn't load (it has the rest in full).
+    taskIndex: index ? (() => { const have = new Set(ids ?? []); return (index as TaskIndexRow[]).filter(r => !have.has(r.id)) })() : null,
     changeVersion: builtAt,
   }
 }
