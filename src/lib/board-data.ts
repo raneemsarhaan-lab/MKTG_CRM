@@ -11,7 +11,7 @@ import { syncContentSheet } from '@/lib/content-rows-server'
 import { prisma } from '@/lib/prisma'
 import type { Prisma } from '@prisma/client'
 import { freshMemo, versionNow } from '@/lib/fresh-memo'
-import { stripBlanks } from '@/lib/board-hydrate'
+import { packTaskSpaces, stripBlanks } from '@/lib/board-hydrate'
 import { cleanFeatures, withResolvedFeatures } from '@/lib/brand-features'
 import { cairoToday, dayDate, ruleFromSettings } from '@/lib/due-dates'
 import { cleanFavourites } from '@/lib/favourites'
@@ -314,7 +314,8 @@ export async function loadBoardData(member: SessionMember, opts: { withTasks?: b
     standardFields: (ws?.standard_fields ?? []) as string[],
     myLayouts: ((prefs?.sheet_layouts ?? {}) as Record<string, { cols: string[]; widths?: Record<string, number> }>),
     spaceMembers,
-    taskSpaces: taskSpaces as import('@/types/index').TaskSpace[],
+    // Spec 034 follow-up: packed for the page; useWithOpenTask and hydrateBoard unpack it before anything reads it.
+    taskSpaces: packTaskSpaces(taskSpaces) as unknown as import('@/types/index').TaskSpace[],
     inbox: {
       readIds:  reads.map(r => r.comment_id),
       snoozes:  Object.fromEntries(snoozes.map(z => [z.task_id, z.until.toISOString()])),

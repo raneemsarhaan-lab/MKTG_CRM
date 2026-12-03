@@ -506,6 +506,32 @@ export async function runPure(bundle, root) {
     eq(back.subtasks !== two.initialTasks[1].subtasks && back.tag_ids !== two.initialTasks[1].tag_ids && back.assignee_hours !== two.initialTasks[1].assignee_hours, true, 'restored arrays and objects are fresh for each task')
     eq(two.initialTasks[1].brand === brand && two.initialTasks[1].brand_id === 'b1', true, 'a kept brand id brings its brand from the list')
     eq(back.brand === undefined && back.brand_id === '', true, 'an empty brand stays empty')
+
+    // Attachments travel without their task id and empty fields, and come back whole.
+    const file = { id: 'a1', task_id: 't7', filename: 'cover.png', url: 'https://x/cover.png', data: undefined, size_bytes: null, content_type: null, link_role: null, uploaded_by: undefined, uploaded_at: '2026-12-01T10:00:00.000Z' }
+    const doc = { id: 'a2', task_id: 't7', filename: 'Brief', url: 'https://docs/x', size_bytes: 120, content_type: 'text/uri-list', link_role: 'working_doc', uploaded_by: 'm1', uploaded_at: '2026-12-02T10:00:00.000Z' }
+    const withFiles = h.hy.stripBlanks({ id: 't7', name: 'F', status: 'todo', task_owner_id: 'm1', attachments: [file, doc] })
+    eq(JSON.stringify(withFiles.attachments), JSON.stringify([{ id: 'a1', filename: 'cover.png', url: 'https://x/cover.png', uploaded_at: file.uploaded_at }, { id: 'a2', filename: 'Brief', url: 'https://docs/x', size_bytes: 120, content_type: 'text/uri-list', link_role: 'working_doc', uploaded_by: 'm1', uploaded_at: doc.uploaded_at }]), 'an attachment travels without its task id and empty fields')
+    const files = h.hy.hydrateBoard({ brands: [], members: [own], initialTasks: [withFiles] }).initialTasks[0].attachments
+    const { data: _d, uploaded_by: _u, ...fileBack } = file
+    void _d; void _u
+    eq(JSON.stringify(files.map(a => Object.fromEntries(Object.keys(a).sort().map(k => [k, a[k]])))), JSON.stringify([fileBack, doc].map(a => Object.fromEntries(Object.keys(a).sort().map(k => [k, a[k]])))), 'hydrate gives each attachment back its task id and empty fields')
+    const other = h.hy.stripBlanks({ id: 't8', name: 'G', status: 'todo', task_owner_id: 'm1', attachments: [{ ...doc, task_id: 't9' }] })
+    eq(other.attachments[0].task_id, 't9', "an attachment carrying another task's id keeps it")
+
+    // Shows in rows travel packed and come back as the same rows, in the same order.
+    const rows = [
+      { task_id: 't1', space_id: 'sB', added_via: 'migration' }, { task_id: 't1', space_id: 'sA', added_via: 'created' },
+      { task_id: 't2', space_id: 'sB', added_via: 'manual' }, { task_id: 't3', space_id: 'sA', added_via: 'migration' },
+    ]
+    const packed = h.hy.packTaskSpaces(rows)
+    eq(JSON.stringify(h.hy.unpackTaskSpaces(packed)), JSON.stringify(rows), 'packed Space rows unpack to the same rows, in order')
+    eq(JSON.stringify(packed).length < JSON.stringify(rows).length, true, 'packed rows are shorter')
+    eq(h.hy.unpackTaskSpaces(packed) === h.hy.unpackTaskSpaces(packed), true, 'unpacking the same data gives the same list (memoised)')
+    eq(h.hy.unpackTaskSpaces(rows) === rows, true, 'rows already unpacked come back as they are')
+    eq(JSON.stringify(h.hy.unpackTaskSpaces(h.hy.packTaskSpaces([]))), '[]', 'no rows stay no rows')
+    const board = h.hy.hydrateBoard({ brands: [], members: [], initialTasks: [], taskSpaces: packed })
+    eq(board.taskSpaces === h.hy.unpackTaskSpaces(packed), true, 'hydrateBoard unpacks the Space rows')
   })
   return results
 }
