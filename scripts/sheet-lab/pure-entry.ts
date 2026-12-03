@@ -19,3 +19,4 @@ export { columnFixtures, customPlanText, customClipText } from './column-fixture
 export { fitHeightWith } from '@/components/sheets/format/fit'
 export * as tp from '@/components/kanban/taskProps'
 export * as so from '@/lib/stage-owner'
+export * as hy from '@/lib/board-hydrate'

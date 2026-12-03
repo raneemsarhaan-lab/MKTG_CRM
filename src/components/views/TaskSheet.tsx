@@ -21,6 +21,7 @@
  * Its formats, rules and view live on the workbook's Tasks sheet ('tasks:<node>');
  * its columns are that sheet's (spec 010 records keyed by the same id).
  */
+import { pickableTasks } from '@/lib/board-hydrate'
 import { setTaskTags } from '@/actions/tags'
 import { useAddColumn } from '@/components/fields/useAddColumn'
 import { setMyColumns } from '@/actions/fields'
@@ -182,7 +183,8 @@ export function TaskSheet({ data, tasks, groups, hideBrand = false, showSpace = 
     onNote: (k, n) => setCellNotes(c => ({ ...c, [k]: n ?? undefined })),
     // Spec 021: Task link fields pick from every task, and create in a Space.
     taskLinks: {
-      tasks: viewTasks(data), spaces: data.spaces, brands: data.brands, me, workspaceNineStage: data.workspaceNineStage, spaceStages: data.spaceStages,
+      // Spec 034 (T011): links reach every task, not only this page's.
+      tasks: pickableTasks({ initialTasks: viewTasks(data), taskIndex: data.taskIndex, brands: data.brands }), spaces: data.spaces, brands: data.brands, me, workspaceNineStage: data.workspaceNineStage, spaceStages: data.spaceStages,
       defaultSpaceId: /^tasks:space:/.test(sheet) ? sheet.slice('tasks:space:'.length) : null,
       openTask: id => selectTask(id), onCreated: () => router.refresh(), create: createTask,
     },
@@ -205,7 +207,7 @@ export function TaskSheet({ data, tasks, groups, hideBrand = false, showSpace = 
   const fieldApplies = (x: ViewTask, col: GridCol) => applies(x.content_type_label, String(col).slice(2), data.typeFields) && fieldOn(x.brand, fieldOf(col))
   // Spec 022 (R19): Link task is on content-side sheets, not on the Design and Video boards' own sheets.
   const mediaSpace = /^tasks:space:/.test(sheet) && !!data.spaces.find(sp => `tasks:space:${sp.id}` === sheet)?.media_board
-  const ml = useMediaLinks({ tasks: viewTasks(data), onOpenTask: id => selectTask(id), say: sayNow })
+  const ml = useMediaLinks({ tasks: pickableTasks({ initialTasks: viewTasks(data), taskIndex: data.taskIndex, brands: data.brands }), onOpenTask: id => selectTask(id), say: sayNow })
   const cols: GridCol[] = [
     // A saved view's own fields decide, until the person shapes their own columns here.
     ...cl.cols.filter(c => !(hideBrand && c === 'brand') && !(!showSpace && c === 'space') && !(c === 'media' && mediaSpace) && !ac.offHere(c)

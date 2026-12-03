@@ -77,6 +77,14 @@ const nextConfig: NextConfig = {
     }]
   },
   experimental: {
+    /**
+     * Spec 034 (R7): a page visited in the last 60 seconds opens from the browser's memory instead of
+     * being fetched again (going back to the Space you just left is the most common move). It never
+     * stays stale: the boards' change number, checked every 5 s (SPD-05), refreshes the open page as
+     * soon as anything changed, and a save that revalidates clears this memory.
+     * Guide: node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/staleTimes.md
+     */
+    staleTimes: { dynamic: 60 },
     serverActions: {
       allowedOrigins,
       /**

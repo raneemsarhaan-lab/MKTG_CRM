@@ -7,6 +7,7 @@ import { MyTasks } from '@/components/me/MyTasks'
 export default async function MePage() {
   const member = await getSessionMember()
   if (!member) redirect('/login')
-  const data = await loadBoardData(member)
+  // Spec 034 (T017): only this member's tasks (and the tasks they link to).
+  const data = await loadBoardData(member, { scope: { me: true } })
   return <MyTasks data={data} />
 }

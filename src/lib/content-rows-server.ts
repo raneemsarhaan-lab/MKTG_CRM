@@ -10,12 +10,23 @@
  * It writes only when something is out of step.
  */
 import { prisma } from '@/lib/prisma'
+import { oncePerChange } from '@/lib/fresh-memo'
 
 type Db = typeof prisma
 
 const datePart = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null)
 
+/**
+ * Spec 034 (T007, R10): the board loader calls this before every page; it now does its work at most once
+ * per change (src/lib/fresh-memo.ts): when no write happened since the last run, the sheet is still whole.
+ * A call with another client (a transaction) always runs.
+ */
 export async function syncContentSheet(db: Db = prisma): Promise<void> {
+  if (db !== prisma) return syncContentSheetNow(db)
+  return oncePerChange('content-sheet-sync', () => syncContentSheetNow(db))
+}
+
+async function syncContentSheetNow(db: Db): Promise<void> {
   // Spec 026: this keeps the Content Space's sheet whole. Other Spaces' sheets hold what was put on them.
   const sid = (await db.teamSpace.findUnique({ where: { key: 'content' }, select: { id: true } }))?.id ?? null
   if (!sid) return

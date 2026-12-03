@@ -4759,6 +4759,11 @@
       "campaign-6": "Green"
     }
   },
+  "loading": {
+    "page": "Loading {name}…",
+    "comments": "Loading comments…",
+    "more": "Loading more…"
+  },
   "themeEdit": {
     "button": "Edit theme {name}",
     "badgeMenu": "Campaign menu for {name}",

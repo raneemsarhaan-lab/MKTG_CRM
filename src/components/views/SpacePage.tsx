@@ -8,6 +8,9 @@
  * The Content and Video Spaces' Sheet tab is today's Content sheet and Video
  * sheet, unchanged (FR-012). Other Spaces get the task Sheet (TaskSheet).
  */
+import { hydrateBoard, pickableTasks } from '@/lib/board-hydrate'
+import { useWithOpenTask } from '@/components/views/useWithOpenTask'
+import { useFreshOnShow } from '@/components/views/useFreshOnShow'
 import { ViewFieldEditing } from '@/components/fields/ViewFieldEditing'
 import { isMine, useMineScope } from './mine-scope'
 import { setWorkWeekend } from '@/lib/utils'
@@ -35,11 +38,15 @@ import { CalendarView, ListView, TaskPanel, TaskSheet, NodeWorkbook, TaskForm, S
 
 const brandShort = (b: { name: string; short_name?: string | null }) => b.short_name?.trim() || b.name
 
-export function SpacePage({ data, spaceId, brandId = null }: {
+export function SpacePage({ data: rawData, spaceId, brandId = null }: {
   data: BoardData; spaceId: string
   /** Spec 025: a Space › Brand folder — only this brand's tasks in the Space. */
   brandId?: string | null
 }) {
+  // Spec 034: a task opened from elsewhere joins the page's data (T011); brand and people objects back on each task (T009).
+  const data = hydrateBoard(useWithOpenTask(rawData))
+  // Spec 034 (R7): a copy from the browser's memory refreshes if anything changed since it was built.
+  useFreshOnShow(rawData)
   setWorkWeekend(data.dueRule?.weekend)
   const t = useTranslations('spaces')
   const tv = useTranslations('views')
@@ -167,7 +174,7 @@ export function SpacePage({ data, spaceId, brandId = null }: {
         </>)
         const body = <CalendarView tasks={shownTasks} brands={data.brands} colorBy={folderBrand ? 'stage' : 'brand'} statusName={statusName} onOpen={open}
               milestones={{ list: data.milestones, brandIds: [...new Set(shownTasks.map(x => x.brand_id).filter(Boolean))] as string[], canEdit: data.currentUser.access !== 'user' }}
-              link={board ? undefined : { spaceId, media: viewTasks(data) }} />
+              link={board ? undefined : { spaceId, media: pickableTasks({ initialTasks: viewTasks(data), taskIndex: data.taskIndex, brands: data.brands }) }} />
         return <><ViewFieldEditing data={data} spaceId={spaceId}>{body}</ViewFieldEditing><TaskPanel data={data} spaceId={spaceId} />{taskForm}</>
       }}
     />

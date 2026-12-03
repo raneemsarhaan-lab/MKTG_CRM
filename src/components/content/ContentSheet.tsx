@@ -183,7 +183,7 @@ export function ContentSheet(p: ContentSheetProps) {
     toastTimer.current = setTimeout(() => setToast(null), undo ? 10000 : 3000)
   }, [])
   // Spec 022 (R19): the Link task cell — the piece's Design and Video tasks.
-  const ml = useMediaLinks({ tasks: p.tasks, onOpenTask: id => p.onOpenTask(id), say })
+  const ml = useMediaLinks({ tasks: (p.linkTasks ?? p.tasks) as typeof p.tasks, onOpenTask: id => p.onOpenTask(id), say })
   const [notes, setNotes] = useState<Record<string, string | undefined>>({})
   const onNote = useCallback((key: string, note: string | null) => {
     setNotes(prev => ({ ...prev, [key]: note ?? undefined }))

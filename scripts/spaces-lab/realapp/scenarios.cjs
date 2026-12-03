@@ -62,6 +62,9 @@ module.exports = (EMAIL, psql, ok) => {
       async run({ page, go }) {
         const task = psql(`select t.id from tasks t where not exists (select 1 from task_spaces ts where ts.task_id=t.id and ts.space_id='${spaceId('planning')}') and t.dropped_at is null limit 1`)
         await go(`/spaces/content?task=${task}`)
+        // Spec 031: "Shows in" is the quiet "Also in" line; its editor opens from it.
+        await page.waitForSelector('[data-tp-shows], [data-shows-in]', { timeout: 60000 })
+        if (!(await page.$('[data-shows-in]'))) await page.click('[data-tp-shows] button')
         await page.waitForSelector('[data-shows-in]')
         await page.selectOption('[data-shows-in] select', spaceId('planning'))
         await page.waitForTimeout(1500)

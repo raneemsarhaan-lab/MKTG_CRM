@@ -76,6 +76,12 @@ module.exports = (EMAIL, psql, ok) => {
         psql(`insert into task_spaces (task_id, space_id, added_via) values ('${t}', '${space('content')}', 'created')`)
         const r = row(th, 'content', `Lab linked ${n}`, { pillar: a, task: t })
         const cap = f('Caption')
+        // The Pillar column is hidden by default; show it for this check and put the lab back after.
+        const pillarWas = psql(`select coalesce((select shown_default::text || '|' || shown_in::text from sheet_columns where sheet='content' and key='pillar' and deleted_at is null), '')`)
+        if (pillarWas) psql(`update sheet_columns set shown_default=false, shown_in='{all}' where sheet='content' and key='pillar' and deleted_at is null`)
+        // A person's own column layout (saved by other scenarios) can hide Pillar too; set it aside for this run.
+        const layoutWas = psql(`select coalesce(sheet_layouts->'content', 'null'::jsonb)::text from members where id='${who('admin')}'`)
+        psql(`update members set sheet_layouts = jsonb_strip_nulls(jsonb_set(sheet_layouts, '{content}', 'null'::jsonb)) where id='${who('admin')}'`)
         try {
           await openSheet(page, go, 'content', th)
           // Edit Caption in the sheet → the task has it.
@@ -102,7 +108,11 @@ module.exports = (EMAIL, psql, ok) => {
           await page.waitForSelector('[role="menuitem"]', { timeout: 10000 })
           ok(!(await page.locator('[role="menuitem"]').allTextContents()).some(x => /Unlink task/.test(x)), 'no Unlink task in the Board tab')
           await page.keyboard.press('Escape')
-        } finally { cleanup([th]) }
+        } finally {
+          cleanup([th])
+          if (pillarWas) { const [d, sin] = pillarWas.split('|'); psql(`update sheet_columns set shown_default=${d === 'true'}, shown_in='${sin}' where sheet='content' and key='pillar' and deleted_at is null`) }
+          if (layoutWas && layoutWas !== 'null') psql(`update members set sheet_layouts = jsonb_set(sheet_layouts, '{content}', $$${layoutWas}$$::jsonb) where id='${who('admin')}'`)
+        }
       },
     },
     {

@@ -4759,6 +4759,11 @@
       "campaign-6": "أخضر"
     }
   },
+  "loading": {
+    "page": "جارٍ تحميل {name}…",
+    "comments": "جارٍ تحميل التعليقات…",
+    "more": "جارٍ تحميل المزيد…"
+  },
   "themeEdit": {
     "button": "تعديل المحور {name}",
     "badgeMenu": "قائمة الحملة {name}",

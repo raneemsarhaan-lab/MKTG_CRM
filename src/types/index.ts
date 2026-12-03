@@ -304,6 +304,14 @@ export interface SLAConfig {
   }
 }
 
+/** Spec 034 (R5): what the task panel loads when it opens (`loadTaskDetail`); board data leaves it out. */
+export interface TaskDetail {
+  id: string
+  description: string | null
+  description_mentions: string[]
+  comments: (TaskComment & { author?: Member })[]
+}
+
 export interface Task {
   id: string
   name: string
@@ -371,6 +379,8 @@ export interface Task {
   parent?: { id: string; name: string } | null
   subtasks?: { id: string; name: string; status: StageId; dropped_at?: string | null }[]
   comments?: TaskComment[]
+  /** Spec 034 (R3): how many comments the task has. Board data carries this instead of the comments; the panel loads them (TaskDetail). */
+  comment_count?: number
   attachments?: TaskAttachment[]
   /** The live post's link (spec 008). */
   published_url?: string | null
