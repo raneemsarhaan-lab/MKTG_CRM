@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useUIStore } from '@/store/useUIStore'
 import { loadBoardTasks, type BoardTasksExtra } from '@/actions/board-tasks'
+import { unpackTaskSpaces } from '@/lib/board-hydrate'
 import type { BoardData } from './types'
 
 type Fetched = { from: BoardData; id: string; extra: BoardTasksExtra }
@@ -41,7 +42,7 @@ export function useWithOpenTask(data: BoardData): BoardData {
     return {
       ...data,
       initialTasks: [...data.initialTasks, ...add],
-      taskSpaces: [...data.taskSpaces, ...got.extra.taskSpaces.filter(r => ids.has(r.task_id))],
+      taskSpaces: [...unpackTaskSpaces<BoardData['taskSpaces'][number]>(data.taskSpaces), ...got.extra.taskSpaces.filter(r => ids.has(r.task_id))],
       taskSpaceStages: [...data.taskSpaceStages, ...got.extra.taskSpaceStages.filter(r => ids.has(r.task_id))],
       fieldValues: [...data.fieldValues, ...got.extra.fieldValues.filter(r => ids.has(r.task_id))],
       sheetValues,

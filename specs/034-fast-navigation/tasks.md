@@ -294,7 +294,7 @@ Stories (spec.md):
 
 Each step is measured with `nav-speed.cjs` and noted in `research.md`. If US4 ends with a target still missed, stop and raise R8 with the owner.
 
-Total: 42 tasks, plus 3 and 3 in the follow-up phases below.
+Total: 42 tasks, plus 3, 3 and 3 in the follow-up phases below.
 
 ## Phase 8: Follow-up — draw a screen's worth of cards first
 
@@ -312,3 +312,11 @@ After Phase 8, the Content Space page still carried 680 KB of page data. 510 KB 
 - [X] T046 [US3] In `src/lib/board-hydrate.ts`, list each task field's empty value (`TASK_BLANKS`). `stripBlanks` leaves out a field that holds exactly that value, and any field set to `undefined`; `toViewTasks` in `src/lib/board-data.ts` applies it to every task it sends, including tasks fetched for the panel (`loadTasksByIds`). `hydrateTask` puts each missing field back in the browser (a fresh `[]` or `{}` for each task), so every reader sees the same task as before. A value in another empty form (`brand_id: null`, `due_date: ''`) still travels as it is.
 - [X] T047 Add round-trip checks to `board-hydrate` in `scripts/sheet-lab/pure.mjs`: an empty task travels with only its id, name, status and owner; hydrating restores every field as it was; restored arrays are fresh for each task; a brand comes from the list, and an empty brand stays empty.
 - [X] T048 Re-run `fast-nav.cjs`, `task-panel-fields.cjs`, `context-menu.cjs` and the spaces-lab subset (`board speed dates 022 027`), compare page sizes and clicks with main on the same data, and record the numbers in `research.md`.
+
+## Phase 10: Follow-up — slimmer attachments and packed Space rows
+
+After Phase 9, attachments were 60% of a Space page's task data (314 of 521 KB), and `taskSpaces` was the next largest item (80 KB). Nothing changes on screen, so no new design is needed.
+
+- [X] T049 [US3] In `src/lib/board-hydrate.ts`, each attachment leaves out its `task_id` (always its own task's id) and its `size_bytes`, `content_type` and `link_role` when they hold null (`ATTACHMENT_BLANKS`); `hydrateTask` puts them back.
+- [X] T050 [US1] `taskSpaces` travels packed: the task ids in order, with indexes into short lists of Spaces and of how each row was added (`packTaskSpaces` in `loadBoardData`). `useWithOpenTask` and `hydrateBoard` unpack it before anything reads it (`unpackTaskSpaces`), giving back the same rows in the same order.
+- [X] T051 Add round-trip checks for both to `board-hydrate` in `scripts/sheet-lab/pure.mjs`. Re-run `fast-nav.cjs`, `task-panel-fields.cjs`, `context-menu.cjs` and the spaces-lab scenarios `board speed dates 021 022 024 026 027`, check a task's files on its card and in its panel, and record the sizes in `research.md`.

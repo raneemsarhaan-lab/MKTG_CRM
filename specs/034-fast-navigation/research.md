@@ -326,3 +326,20 @@ Full page (HTML)
 ```
 
 Click times are the same within noise on this smaller database (about 0.3–0.7 s on both, 40 ms / 9 Mbps, 4× CPU). The gain is in what each first load downloads and parses, which matters most on slow connections. The Space HTML target (600 KB) is still missed.
+
+### Follow-up: slimmer attachments and packed Space rows (3 Dec 2026, Phase 10)
+
+Attachments were 60% of a Space page's task data: imported files carry a long link, and every attachment repeated its task's id and three empty fields. Each attachment now leaves those out and the browser puts them back. The Shows in rows (`taskSpaces`, about 125 bytes each) travel packed, as task ids with small indexes into the lists of Spaces and of how each row was added.
+
+Page data, measured from the loader on the lab database (343 tasks on the Content Space), main and this change on the same data:
+
+```text
+                         main        + this change
+Content Space total      659 KB      514 KB   (−22%)
+  tasks                  529 KB      438 KB
+    of which attachments 314 KB      223 KB
+  taskSpaces              82 KB       29 KB
+Design Space total       669 KB      522 KB   (−22%)
+```
+
+Served, the Content Space page is now 982 KB of HTML (1156 KB after Phase 9, 1391 KB before it) and 675 KB of page data. What is left in attachments is mostly the links themselves.
