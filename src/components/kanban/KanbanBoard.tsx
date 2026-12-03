@@ -997,6 +997,7 @@ function KanbanBoardInner({
         // A theme added in a Space › Brand folder, or on a brand's page, belongs to that brand.
         addSheetTheme: run((input: { name: string; anchor?: { projectId: string; where: 'above' | 'below' } | null }) => contentRows.addSheetTheme({ ...input, spaceId: sheetSpaceRef.current, brandId: sheetBrandId, sheetId: tabSheet?.id ?? null })),
         themeNames: () => contentRows.themeNames(sheetSpaceRef.current, sheetBrandId, tabSheet?.id ?? null).catch(() => []),
+        makeProjectTheme: run((projectId: string) => contentRows.makeProjectTheme(projectId, sheetSpaceRef.current, tabSheet?.id ?? null)),
         ...(tabSheet ? {
           removeTabRow: run((id: string, mode: 'tab' | 'archive') => sheetTabs.removeTabRow(id, mode)),
           addExistingTasks: run((ids: string[]) => sheetTabs.addExistingTasks(tabSheet.id, ids)),

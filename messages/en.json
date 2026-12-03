@@ -735,7 +735,11 @@
       "expand": "Expand",
       "saved": "Theme saved",
       "newName": "New theme name",
-      "added": "Theme added"
+      "added": "Theme added",
+      "make": "Make it a theme…",
+      "makeAsk": "Make {name} a theme? It gets an owner, a frequency and pillars, and shows on this sheet as a theme. Its tasks stay as they are.",
+      "makeOk": "Make it a theme",
+      "made": "{name} is now a theme"
     },
     "pillar": {
       "none": "No pillar",

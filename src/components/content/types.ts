@@ -39,6 +39,8 @@ export interface ContentApi extends SheetApi {
   addExistingTasks?(taskIds: string[]): Promise<Result & { added?: number }>
   /** + Theme: the brand's projects that aren't themes of this sheet yet. */
   themeNames?(): Promise<string[]>
+  /** Spec 035: a project used like a theme becomes a theme on this sheet. */
+  makeProjectTheme?(projectId: string): Promise<Result>
   addSheetTheme?(input: { name: string; anchor?: { projectId: string; where: 'above' | 'below' } | null }): Promise<Result & { projectId?: string }>
   reorderThemes?(projectId: string, target: string, where: 'before' | 'after'): Promise<Result>
   removeSheetTheme?(projectId: string, dest: { projectId: string; pillarId?: string | null } | null): Promise<Result>

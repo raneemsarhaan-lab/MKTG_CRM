@@ -103,6 +103,33 @@ BLOCKS.push(['tab-theme', async c => {
   await ctx.close()
 }])
 
+BLOCKS.push(['make-theme', async c => {
+  // A project the tasks use like a theme, but that isn't one: an admin makes it a theme from the sheet.
+  const pid = ids(c.sql(`insert into projects (id, name, is_theme, standing) values (gen_random_uuid(), 'Lab project ${rnd()}', false, true) returning id`))[0]
+  c.seeded.themes.push(pid)
+  const task = seedTask(`Lab project task ${rnd()}`, pid, c.DIGITAL); c.seeded.tasks.push(task)
+  const key = `t:__none:${pid}`
+  if (c.USER) {
+    const uc = await c.login(c.browser, c.USER); const up = await uc.newPage()
+    await go(up, sheetPath('digital-media'), '.fx-content-theme-row')
+    const opened = await openRowMenu(up, key)
+    await c.ok(up, !opened || await up.locator('[role="menu"] [data-menu-item="make"]').count() === 0, 'a member is not offered Make it a theme…')
+    await uc.close()
+  }
+  const ctx = await c.login(c.browser, c.ADMIN); const p = await ctx.newPage()
+  await go(p, sheetPath('digital-media'), '.fx-content-theme-row')
+  await c.ok(p, await openRowMenu(p, key) && await p.locator('[role="menu"] [data-menu-item="make"]').count() === 1, 'an admin is offered Make it a theme…')
+  await c.shot(p, '035-make-menu')
+  await p.locator('[role="menu"] [data-menu-item="make"]').click()
+  await p.locator('[data-make-theme-ok]').click()
+  await p.waitForTimeout(2500)
+  await c.ok(p, c.sql(`select is_theme from projects where id='${pid}'`) === 't', 'the project is now a theme')
+  await c.ok(p, c.sql(`select count(*) from content_themes where project_id='${pid}' and space_id='${c.DIGITAL}' and sheet_id is null`) === '1', 'it is placed on the Digital Media sheet')
+  await go(p, sheetPath('digital-media'), '.fx-content-theme-row')
+  await c.ok(p, await openRowMenu(p, `t:${pid}`) && await p.locator('[role="menu"] [data-menu-item="edit"]').count() === 1, 'it now has Edit theme…')
+  await ctx.close()
+}])
+
 BLOCKS.push(['us1', async c => {
   const ctx = await c.login(c.browser, c.ADMIN); const p = await ctx.newPage()
   c.keep(c.dmTheme)

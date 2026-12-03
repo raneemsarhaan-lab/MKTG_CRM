@@ -215,6 +215,12 @@ Stories (spec.md):
 - `npx tsc --noEmit` and `npm run build`: pass.
 - Found while building: the Space's Board tab showed themes from other Spaces' sheets as read-only groups with no menu: the owner's Digital Media case (research R3b, contract E1b).
 
+## Follow-up (owner, 3 Dec 2026: "it doesn't work on all themes")
+
+- Fixed: themes placed only on an added tab weren't known to the app-wide editor (no ✎, card item or heading menu).
+- Added (owner approved): **Make it a theme…** on a sheet's line for a project the tasks use like a theme but that isn't one. Admins and superusers; a confirm first; the same project is marked a theme and placed on that sheet (`makeProjectTheme` in `src/actions/content-rows.ts`). Nothing is deleted.
+- Check: 46/46; sheet suite: the same 17 failures as before.
+
 ## Dependencies and execution order
 
 ```text

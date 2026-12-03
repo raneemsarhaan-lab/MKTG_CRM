@@ -59,6 +59,7 @@ type Popup =
   | { kind: 'archive'; anchor: HTMLElement; task: Task }
   | { kind: 'removePillar'; anchor: HTMLElement; theme: ContentTheme; pillar: ContentTheme['pillars'][number] }
   | { kind: 'theme'; anchor: HTMLElement; theme: ContentTheme }
+  | { kind: 'makeTheme'; anchor: HTMLElement; projectId: string; name: string }
   | { kind: 'name'; anchor: HTMLElement; title: string; initial?: string; save(name: string): Promise<string | null> }
   // Sheet 2b
   | { kind: 'themeAdd'; anchor: HTMLElement; at?: { projectId: string; where: 'above' | 'below' } | null; names: string[] }
@@ -551,6 +552,11 @@ export function ContentSheet(p: ContentSheetProps) {
     if (row.kind === 'theme' && isPseudoTheme(row.theme.id)) {
       const pid = projectOfReadOnly(row.theme.id)
       if (pid && themeEdit?.may(pid)) themeEdit.menu(pid, anchor, { pillar: true })
+      // Owner, 3 Dec 2026: a project the tasks use like a theme, but that isn't one: admins and superusers can make it one.
+      else if (pid && !themeEdit?.has(pid) && admin && p.api.makeProjectTheme) {
+        const name = row.theme.name
+        menu(t('theme.menu', { name }), [{ key: 'make', text: t('theme.make'), label: t('theme.make'), onSelect: () => setPopup({ kind: 'makeTheme', anchor, projectId: pid, name }) }])
+      }
       return
     }
     if (row.kind === 'theme') {
@@ -1090,6 +1096,18 @@ export function ContentSheet(p: ContentSheetProps) {
             <span className="fx-sheet-pop-row">
               <button type="button" className="fx-sheet-btn" onClick={() => closePopup(true)}>{t('archive.cancel')}</button>
               <button type="button" className="fx-sheet-btn is-danger" data-autofocus="" onClick={() => void removePillar(popup.theme, popup.pillar)}>{t('pillar.removeOk')}</button>
+            </span>
+          </div>
+        </SheetPopover>
+      )}
+      {popup?.kind === 'makeTheme' && (
+        <SheetPopover anchor={popup.anchor} label={t('theme.make')} onClose={closePopup}>
+          <div className="fx-sheet-pop-form" data-make-theme="">
+            <span>{t('theme.makeAsk', { name: popup.name })}</span>
+            <span className="fx-sheet-pop-row">
+              <button type="button" className="fx-sheet-btn" onClick={() => closePopup(true)}>{t('editor.cancel')}</button>
+              <button type="button" className="fx-sheet-btn is-primary" data-autofocus="" data-make-theme-ok=""
+                onClick={() => { const { projectId, name } = popup; void p.api.makeProjectTheme!(projectId).then(r => { if (!r.success) { say(why(r.error)); return } closePopup(true); say(t('theme.made', { name })) }) }}>{t('theme.makeOk')}</button>
             </span>
           </div>
         </SheetPopover>

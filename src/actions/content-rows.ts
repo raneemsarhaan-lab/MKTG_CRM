@@ -532,6 +532,29 @@ export async function addSheetTheme(input: {
   return { success: true, projectId }
 }
 
+/**
+ * Spec 035 (owner, 3 Dec 2026): a project that tasks use like a theme, but isn't one, becomes a theme on this
+ * sheet ("Make it a theme…"). The same project (not one found by name); nothing else about it changes.
+ * Admins and superusers.
+ */
+export async function makeProjectTheme(projectId: string, spaceId?: string | null, sheetId?: string | null): Promise<{ success: true } | Fail> {
+  const m = await me()
+  if (!m) return { success: false, error: 'not_authenticated' }
+  if (!isAdmin(m)) return { success: false, error: 'may_not_edit_theme' }
+  if (!UUID.test(projectId)) return { success: false, error: 'not_found' }
+  if (sheetId && !(await tabOf(sheetId, m))) return { success: false, error: 'not_found' }
+  const project = await prisma.project.findUnique({ where: { id: projectId }, select: { id: true } })
+  if (!project) return { success: false, error: 'not_found' }
+  const sid = await scopeFrom(spaceId, sheetId)
+  await prisma.project.update({ where: { id: projectId }, data: { is_theme: true } })
+  if (!(await prisma.contentSheetTheme.findFirst({ where: { project_id: projectId, ...inScope(sid) }, select: { id: true } }))) {
+    const last = await prisma.contentSheetTheme.findFirst({ where: inScope(sid), orderBy: { position: 'desc' }, select: { position: true } })
+    await prisma.contentSheetTheme.create({ data: { project_id: projectId, ...('sheetId' in sid ? { sheet_id: sid.sheetId } : { space_id: sid.spaceId }), position: between(last?.position ?? null, null), created_by: m.id } })
+  }
+  done()
+  return { success: true }
+}
+
 /** Drag a theme: the sheet's order only. */
 export async function reorderThemes(projectId: string, target: string, where: 'before' | 'after', spaceId?: string | null, sheetId?: string | null): Promise<{ success: true } | Fail> {
   const m = await me()
