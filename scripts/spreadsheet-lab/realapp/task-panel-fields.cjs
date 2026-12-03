@@ -157,6 +157,8 @@ const panel = page => page.evaluate(() => {
     // so a refused move must bring its row back with its picker open.
     if (CHANNELS) {
       sql(`update task_type_fields set required_from='c-final' where type_label='Post' and field_id='${CHANNELS}'`)
+      // Spec 034: pages keep the field rules in memory until the app's change counter moves; a raw edit moves it as the app would.
+      sql(`select nextval('momentum_changes')`)
       await openTask(p, POST)
       ok(!(await p.$(`[data-tp-row="cf:${CHANNELS}"]`)), 'a required, empty list field is hidden before the move')
       await p.click('[data-tp-stage]')
@@ -168,6 +170,7 @@ const panel = page => page.evaluate(() => {
       ok(/Channels/.test(await p.$eval('[data-tp-need]', e => e.textContent).catch(() => '')), 'and the note still names it')
       await p.keyboard.press('Escape')
       sql(`update task_type_fields set required_from=${channelsReq ? `'${channelsReq}'` : 'null'} where type_label='Post' and field_id='${CHANNELS}'`)
+      sql(`select nextval('momentum_changes')`)
     } else ok(true, 'no Channels field in the lab data (skipped)')
     await openTask(p, ARTICLE)
     s = await panel(p)

@@ -246,10 +246,11 @@ Stories (spec.md):
 - [X] T039 (Done: 92–179 ms per Space page, from about 300 ms; the Content Space, 355 of 420 tasks, stays above 120 ms.) Server time: run `loadBoardData` with the query-log probe on the copy (the approach in research R1) for the Space, folder, brand and me scopes.
   - Confirm about 10 queries per click once `sharedLists()` is warm, and a Space build of 120 ms or less (SC-004).
   - Note the numbers in `research.md`.
-- [ ] T040 Type check, then build with `DATABASE_URL=… npm run build`, then run:
+- [X] T040 Type check, then build with `DATABASE_URL=… npm run build`, then run:
   - `npm run lab:sheet`: no new failures beyond the 17 on main;
   - spaces-lab `run.cjs`: all pass except `023b-assignees` (lab data);
   - the running-app checks `fast-nav.cjs`, `task-panel-fields.cjs`, `campaign-owner-fields.cjs`, `format-audit.cjs`, `all-sheets-look.cjs` and `context-menu.cjs`.
+  - **Done 3 Dec 2026.** Type check and build pass. `lab:sheet` 148/165 (the same 17 as main). spaces-lab 190/195; the 5 failures are lab data (`tasklink` ×2, `023b-assignees`), the filter menu covered by the button row, and the spec 028 / QA F29 Make-task conflict, all also on main. fast-nav 51/51, task-panel-fields 33/33, context-menu 22/22, format-audit passes. campaign-owner-fields (board drag) and all-sheets-look (group fold) fail the same way on a main build against the same lab data.
 - [X] T041 Take before and after screenshots at 1440 × 900 and 390 × 844, in English and Arabic:
   - the Design frame mid-click;
   - a brand Board with "Loading more…";
