@@ -294,4 +294,13 @@ Stories (spec.md):
 
 Each step is measured with `nav-speed.cjs` and noted in `research.md`. If US4 ends with a target still missed, stop and raise R8 with the owner.
 
-Total: 42 tasks.
+Total: 42 tasks, plus 3 in the follow-up phase below.
+
+## Phase 8: Follow-up — draw a screen's worth of cards first
+
+Profiling after the merge (3 Dec 2026) showed that what remains of a Space click is React drawing the Board, even when nothing is downloaded: at 4× CPU, 1.4 s of a 1.8 s click is script, mostly building ~180 cards (about 42 elements each). Layout and paint take about 0.3 s. Nothing changes on screen, so no new design is needed: the cards below the fold arrive a moment later, and "Loading more…" is already in the approved design.
+
+- [X] T043 [US2] In `src/components/kanban/KanbanColumn.tsx`, draw `FIRST` (8) cards before the first paint instead of 30. 250 ms later, the rest of the first chunk follows `STEP` (4) cards at a time, while the browser is idle (`requestIdleCallback`), so a click never waits behind more than one small step. After that, 30 more cards are drawn each time the end of the column scrolls into view.
+  - Tried first: a `startTransition` update to 30. It runs at the same priority as Next's own navigation, so the next click waited behind it.
+- [X] T044 Re-measure with `nav-speed.cjs` on the 420-task copy and record the numbers in `research.md`.
+- [X] T045 Re-run `fast-nav.cjs`, `campaign-owner-fields.cjs`, `context-menu.cjs` and the spaces-lab Board scenarios, and add the rule to the HANDOVER §7.zj table.
