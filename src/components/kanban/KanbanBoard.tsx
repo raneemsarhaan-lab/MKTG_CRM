@@ -77,6 +77,7 @@ import { BulkBar, type BulkPatch } from './BulkBar'
 import { TaskLinkNames, TaskLinksSection, linkNamesByTask, taskLinkFields } from './TaskLinks'
 import { handoffRequest } from '@/components/handoff/request'
 import { useMoveError } from '@/components/fields/moveErrors'
+import { ThemeEditProvider } from '@/components/content/ThemeEditProvider'
 import { CardFieldsProvider, useCardFields } from '@/components/fields/CardFields'
 import { ContentSheet, TaskModal, ListView, TaskForm, warmTaskPanel } from '@/components/views/lazy'
 
@@ -1519,6 +1520,9 @@ function KanbanBoardInner({
   return (
     <TaskLinkNames.Provider value={linkNames}>
     <MediaIndexContext.Provider value={mediaIndex}>
+    {/* Spec 035: Edit theme… from the board's cards, panel and sheets, with the board's optimistic saves. */}
+    <ThemeEditProvider themes={themes} members={members} me={{ id: currentUser.id, access: currentUser.access }}
+                       api={{ saveTheme: sheetApi.saveTheme, savePillar: sheetApi.savePillar }}>
     <div
       className={selected.size > 0 ? 'fx-board-selecting' : undefined}
       style={{
@@ -1728,6 +1732,7 @@ function KanbanBoardInner({
       {/* Task creation form */}
       {taskForm}
     </div>
+    </ThemeEditProvider>
     </MediaIndexContext.Provider>
     </TaskLinkNames.Provider>
   )

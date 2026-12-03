@@ -4758,5 +4758,20 @@
       "campaign-5": "أزرق مخضر",
       "campaign-6": "أخضر"
     }
+  },
+  "themeEdit": {
+    "button": "تعديل المحور {name}",
+    "badgeMenu": "قائمة الحملة {name}",
+    "change": "تغيير المحور…",
+    "list": {
+      "filter": "المحاور",
+      "subtitle": "كل المحاور، في كل المساحات.",
+      "owner": "المالك",
+      "frequency": "الوتيرة",
+      "campaign": "حملة",
+      "tasks": "المهام",
+      "edit": "تعديل",
+      "empty": "لا توجد محاور بعد"
+    }
   }
 }

@@ -30,7 +30,7 @@ Same rights as the theme.
 ### `LinkedTask.meta` (`src/types/index.ts` L937)
 
 ```ts
-meta?: { theme: string; themeId: string | null /* NEW: t.project_id */; pillar: string; stage: string; assignee: string; assigneeId: string | null; type: string; ownerId?: string }
+meta?: { theme: string; themeId?: string | null /* NEW: t.project_id when that project is a theme */; pillar: string; stage: string; assignee: string; assigneeId: string | null; type: string; ownerId?: string }
 ```
 
 It is filled in `src/lib/sheet-links-server.ts` (L102).

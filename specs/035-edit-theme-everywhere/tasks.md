@@ -22,7 +22,7 @@ Stories (spec.md):
 
 ## Phase 1: Setup
 
-- [ ] T001 Make the design preview, `design/035-edit-theme-everywhere.html`: one standalone HTML file using the tokens from constitution §I, and the existing sheet, menu and panel look (copy the classes from `design/` files already in use, e.g. the spec 033 campaign frames). It must show these frames:
+- [X] T001 Make the design preview, `design/035-edit-theme-everywhere.html`: one standalone HTML file using the tokens from constitution §I, and the existing sheet, menu and panel look (copy the classes from `design/` files already in use, e.g. the spec 033 campaign frames). It must show these frames:
   1. the Digital Media Sheet view grouped by theme, in the Content look and the plain look, with the theme name as a button (E1), the menu open (Edit theme…, + Pillar), and the editor open with Special campaign ticked and a colour chosen; the campaign tint on the band (E1t);
   2. the task panel's Theme row with the Edit theme button (E2), and the campaign badge's two-item menu (E3);
   3. a board card's theme menu ending with "Edit theme…", for a normal card and a campaign card (E4, E4c);
@@ -33,7 +33,7 @@ Stories (spec.md):
 
   Use the labels in `contracts/ui.md` §4 (EN and AR). Send the file to the owner.
 - [ ] T002 **Gate**: wait for the owner's approval of T001. Record "✅ approved by the owner (<date>)" in the **Design** line of `specs/035-edit-theme-everywhere/plan.md` and of this file. Feed any changes the owner asks for back into `contracts/ui.md`. No 🎨 task starts before this.
-- [ ] T003 [P] Write the check skeleton, `scripts/spreadsheet-lab/realapp/theme-edit-everywhere.cjs`, following `scripts/spreadsheet-lab/realapp/campaign-owner-fields.cjs`:
+- [X] T003 [P] Write the check skeleton, `scripts/spreadsheet-lab/realapp/theme-edit-everywhere.cjs`, following `scripts/spreadsheet-lab/realapp/campaign-owner-fields.cjs`:
   - **Logins**: base URL from argv; `executablePath: '/opt/pw-browsers/chromium'`; log in with the lab password as the lab admin (`access='admin'`, oldest with a password), a plain member (`access='member'`, owns no theme), and a superuser if the lab has one.
   - **Seed with psql** (the lab DB only):
     - a theme project used only on the Digital Media sheet, i.e. one `content_sheet_themes` row on that Space's sheet, named `Lab DM theme <ts>` and owned by the admin;
@@ -45,31 +45,31 @@ Stories (spec.md):
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T004 [P] Create `src/lib/theme-rights.ts`:
+- [X] T004 [P] Create `src/lib/theme-rights.ts`:
   - `export const isLead = (access?: string | null) => access === 'admin' || access === 'superuser'`;
   - `export const mayEditTheme = (theme: { owner_id: string | null } | null | undefined, me: { id: string; access?: string | null } | null | undefined) => !!theme && !!me && (isLead(me.access) || theme.owner_id === me.id)`.
 
   Add a header comment saying it mirrors `mayEditTheme` in `src/actions/content.ts` L49, which stays the source of truth.
-- [ ] T005 [P] Add the theme id to linked tasks:
+- [X] T005 [P] Add the theme id to linked tasks:
   - in `src/types/index.ts`, `LinkedTask.meta` (L937): add `themeId: string | null`;
   - in `src/lib/sheet-links-server.ts` (L102): set `themeId: t.project_id ?? null`;
   - make sure the query selects `project_id`;
   - fix any other place that builds a `meta` object (`grep -rn "meta: { theme" src`), so `tsc` passes.
-- [ ] T006 [P] Add the strings in `contracts/ui.md` §4 to `messages/en.json` and `messages/ar.json`, under a new top-level `themeEdit` object, keeping both files in the same order. Before writing the Arabic, read the word `ar.json` uses in `content.theme.edit` and `content.editor.title`, and use that same word for "theme".
-- [ ] T007 Create `src/components/content/ThemeEditProvider.tsx` ('use client') to `contracts/ui.md` §1 and the data-model state machine:
+- [X] T006 [P] Add the strings in `contracts/ui.md` §4 to `messages/en.json` and `messages/ar.json`, under a new top-level `themeEdit` object, keeping both files in the same order. Before writing the Arabic, read the word `ar.json` uses in `content.theme.edit` and `content.editor.title`, and use that same word for "theme".
+- [X] T007 Create `src/components/content/ThemeEditProvider.tsx` ('use client') to `contracts/ui.md` §1 and the data-model state machine:
   - **Context**: `ThemeEditProvider({ themes, members, me, api?, children })` and `useThemeEdit()` (`null` outside a provider).
   - **Theme list**: de-duplicate `themes` by `id`, first wins (R8). `has`, `theme` and `may` use that list and `mayEditTheme` from T004.
   - **State**: `menu` opens `SheetMenu` (`src/components/sheet/SheetMenu.tsx`) at the anchor, with items `content.theme.edit`, plus `content.theme.addPillar` when `pillar`, labelled `content.theme.menu`. `edit` opens `SheetPopover` with the existing `ThemeEditor` (`src/components/content/ThemeEditor.tsx`). The pillar mode opens `NamePrompt` from the same file.
   - **Save**:
     - with `api`, use `api.saveTheme` and `api.savePillar`;
     - otherwise import `saveTheme` and `savePillar` from `src/actions/content.ts` and call `router.refresh()` on success;
-    - map error codes exactly like `why()` in `src/components/content/ContentSheet.tsx` L194; move `why` into the provider file and export it, so ContentSheet imports the same function;
+    - map the theme and pillar error codes to `content.err.<code>` (else `content.err.generic`), the same words ContentSheet's `why()` gives for them. ContentSheet's `why()` stays where it is: it also maps move and media refusals the provider never sees;
     - success closes the popover and shows the toast `content.theme.saved` (use the toast ContentSheet uses);
     - errors keep it open.
   - **Esc** closes and returns focus to the anchor.
   - `menu`, `edit` and the pillar prompt do nothing when `may(id)` is false.
-- [ ] T008 In `src/components/content/ContentSheet.tsx`, replace the inline rights checks (L108 `admin`, L172 `mayEditTheme`) with `isLead` and `mayEditTheme` from T004, and import `why` from T007. No visible change. The Content sheet keeps its own menu (Insert theme and Remove theme stay there).
-- [ ] T009 Mount `ThemeEditProvider` (R1), each time with `themes={data.themes}`, `members={data.members}` and `me={{ id: data.currentUser.id, access: data.currentUser.access }}`:
+- [X] T008 In `src/components/content/ContentSheet.tsx`, replace the inline rights checks (L108 `admin`, L172 `mayEditTheme`) with `isLead` and `mayEditTheme` from T004. No visible change. The Content sheet keeps its own menu (Insert theme and Remove theme stay there).
+- [X] T009 Mount `ThemeEditProvider` (R1), each time with `themes={data.themes}`, `members={data.members}` and `me={{ id: data.currentUser.id, access: data.currentUser.access }}`:
   - `src/components/kanban/KanbanBoard.tsx`: in the wrapper at L178–188, use the board's local `themes` state, `currentUser`, and `api={{ saveTheme, savePillar }}`, the optimistic functions at L946–967;
   - `src/components/fields/ViewFieldEditing.tsx`: inside `CardFieldsProvider`, around `CardEditProvider`;
   - `src/components/views/TaskPanel.tsx`: inside `CardFieldsProvider` (L33);
@@ -165,7 +165,7 @@ Stories (spec.md):
   - read only; no write path changes.
 - [ ] T022 [US4] 🎨 In `src/components/projects/ProjectsView.tsx`:
   - wrap the view in `ThemeEditProvider`. Its `themes` are the projects with `is_theme`, turned into `ContentTheme` (id, name, brand_id, owner_id, frequency, audience, campaign, campaign_color, pillars);
-  - add the filter chip `[data-projects-filter="themes"]` (`themeEdit.list.filter`) next to the existing filters;
+  - add a third choice, `[data-projects-filter="themes"]` (`themeEdit.list.filter`), to the Focus / Aspiring switch in the header (with its count), as a new `List` value `'themes'`;
   - with the filter on, list each theme as a row `[data-theme-row={id}]` showing:
     - the name, with the campaign colour dot when it is a campaign;
     - the owner;
@@ -193,7 +193,7 @@ Stories (spec.md):
 - [ ] T027 Compare the built screens with the approved `design/035-edit-theme-everywhere.html`: take a screenshot of every entry point in EN and AR, and fix any differences. If something can't match, note it for the owner (constitution §IV: deviations need sign-off).
 - [ ] T028 Run the whole check, `node scripts/spreadsheet-lab/realapp/theme-edit-everywhere.cjs http://localhost:3000`, until it reports 0 failures.
 - [ ] T029 Run the regressions:
-  - `npx tsc --noEmit`, `npm run lint` and `npm run build`;
+  - `npx tsc --noEmit` and `npm run build` (`npm run lint` is `next lint`, which this Next.js no longer has, and the repo has no ESLint config: not run);
   - `node scripts/spreadsheet-lab/realapp/campaign-owner-fields.cjs`;
   - `node scripts/spreadsheet-lab/realapp/task-panel-fields.cjs`;
   - `npm run lab:sheet`;

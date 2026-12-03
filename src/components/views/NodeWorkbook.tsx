@@ -18,6 +18,7 @@ const OPEN_LIMIT_MS = 10_000
 import { useTranslations } from 'next-intl'
 import { useSearchParams } from 'next/navigation'
 import { Workbook } from '@/components/sheets/Workbook'
+import { ThemeEditProvider } from '@/components/content/ThemeEditProvider'
 import { sheetsApi } from '@/components/sheets/api'
 import { createSheet, openFolderWorkbook, openNodeWorkbook } from '@/actions/sheets'
 import { deleteTab, duplicateTab, unlinkTab } from '@/actions/sheet-tabs'
@@ -120,6 +121,8 @@ export function NodeWorkbook({ data, node, folder, linked, brandId = null, space
   )
   if (!loaded) return <p data-node-workbook-loading style={{ padding: '18px 38px', color: PIPE.textMuted, fontSize: 13 }}>{t('workbookLoading')}</p>
   return (
+    // Spec 035: a sheet tab's theme lines open Edit theme… (BlankSheet asks this provider).
+    <ThemeEditProvider themes={data.themes} members={data.members} me={{ id: data.currentUser.id, access: data.currentUser.access }}>
     <div data-node-workbook={node ?? folder} style={{ minWidth: 0 }}>
       <Workbook
         api={api}
@@ -137,5 +140,6 @@ export function NodeWorkbook({ data, node, folder, linked, brandId = null, space
         rowsTabs={rowsTabs}
       />
     </div>
+    </ThemeEditProvider>
   )
 }

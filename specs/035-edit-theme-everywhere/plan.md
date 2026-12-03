@@ -55,7 +55,7 @@ No table or column changes (FR-011). Remove theme and Insert theme stay on the C
   - `task-panel-fields.cjs`;
   - `npm run lab:sheet` (no new failures);
   - spaces-lab scenarios;
-- `npx tsc --noEmit`, `npm run lint` and `npm run build`.
+- `npx tsc --noEmit` and `npm run build` (the repo has no ESLint config, so `npm run lint` doesn't run).
 
 **Target Platform**: web, on desktop and phone (390 px), in English and Arabic (RTL).
 

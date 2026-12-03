@@ -6,6 +6,7 @@
  * pillars group pieces; every row is a task, moved by the board's own rules.
  * Paste plan brings the Content Library Google Sheet in.
  */
+import { isLead, mayEditTheme as mayEditThemeFor } from '@/lib/theme-rights'
 import { useShowPublished } from '@/lib/use-show-published'
 import { ConfirmDialog } from '@/components/sheets/Dialogs'
 import type { Priority } from '@/types/index'
@@ -105,7 +106,7 @@ export function ContentSheet(p: ContentSheetProps) {
   const names = useStageNames('content')
   const videoNames = useStageNames('sheet')
   const me = p.me
-  const admin = me.access === 'admin' || me.access === 'superuser'
+  const admin = isLead(me.access)
 
   // ── view state ──────────────────────────────────────────────────────────
   const [mine, setMine] = useState(false)
@@ -169,7 +170,7 @@ export function ContentSheet(p: ContentSheetProps) {
   const tPriority = useTranslations('priority')
   const ctx = useMemo(() => ({ tasks: p.tasks, themes: p.themes, members: p.members, me, types: planTypes }), [p.tasks, p.themes, p.members, me, planTypes])
   const mayAdd = (theme: ContentTheme) => mayAddTo(theme, ctx)
-  const mayEditTheme = (theme: ContentTheme) => admin || theme.owner_id === me.id
+  const mayEditTheme = (theme: ContentTheme) => mayEditThemeFor(theme, me)
 
   // ── messages ────────────────────────────────────────────────────────────
   const [toast, setToast] = useState<{ text: string; undo?: () => void; n: number } | null>(null)

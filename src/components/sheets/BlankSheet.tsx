@@ -2835,7 +2835,7 @@ export function BlankSheet(p: BlankSheetProps) {
         const tk = lk.taskOfRow(fieldEd.rowId) ?? (own ? {
           id: '', name: '', stage: own.raw, dropped: false, editable: true, applies: [],
           values: { [fieldEd.field]: own.raw }, moves: ALL_STAGES.filter(x => x !== own.raw),
-          meta: { theme: themeCol ? value(fieldEd.rowId, themeCol) : '', pillar: '', stage: own.raw, assignee: '', assigneeId: null, type: '' },
+          meta: { theme: themeCol ? value(fieldEd.rowId, themeCol) : '', themeId: null, pillar: '', stage: own.raw, assignee: '', assigneeId: null, type: '' },
         } : null)
         if (!tk) return null
         const ch = lk.choices

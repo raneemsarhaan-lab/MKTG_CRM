@@ -45,7 +45,7 @@ export async function linkedTasks(taskIds: string[], map: SheetTaskMap | null, m
       where: { id: { in: ids } },
       select: {
         id: true, name: true, status: true, due_date: true, assignee_id: true, task_owner_id: true, priority: true, platform: true, nine_stage: true,
-        content_type_label: true, parent_task_id: true, dropped_at: true, post_url: true, published_url: true,
+        content_type_label: true, parent_task_id: true, dropped_at: true, post_url: true, published_url: true, project_id: true,
         project: { select: { name: true, is_theme: true } }, pillar: { select: { name: true } },
         parent: { select: { content_type_label: true, parent_task_id: true } },
         attachments: fields.has('link:doc') || fields.has('link:design') ? { where: { link_role: { in: ['working_doc', 'design'] } }, select: { link_role: true, url: true } } : false,
@@ -99,7 +99,7 @@ export async function linkedTasks(taskIds: string[], map: SheetTaskMap | null, m
       ],
       // Spec 019: the stage menu's choices, and what rows group by.
       moves: me.role ? allowedStages({ status: t.status, nine_stage: t.nine_stage, task_owner_id: t.task_owner_id, assignee_id: t.assignee_id, dropped_at: t.dropped_at }, { id: me.id, role: me.role, access: me.access }) : undefined,
-      meta: { theme: t.project?.name ?? '', pillar: t.pillar?.name ?? '', stage: t.status, assignee: t.assignee_id ? name.get(t.assignee_id) ?? '' : '', assigneeId: t.assignee_id, type: t.content_type_label ?? '', ownerId: t.task_owner_id },
+      meta: { theme: t.project?.name ?? '', themeId: t.project?.is_theme ? t.project_id : null, pillar: t.pillar?.name ?? '', stage: t.status, assignee: t.assignee_id ? name.get(t.assignee_id) ?? '' : '', assigneeId: t.assignee_id, type: t.content_type_label ?? '', ownerId: t.task_owner_id },
     }
   }
   return out

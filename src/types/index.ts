@@ -934,7 +934,8 @@ export interface LinkedTask {
   applies: TaskField[]
   /** Spec 019: the stages this member may move it to (the stage menu), and its theme, pillar, stage, assignee and type for grouping. */
   moves?: string[]
-  meta?: { theme: string; pillar: string; stage: string; assignee: string; assigneeId: string | null; type: string; ownerId?: string }
+  /** Spec 035: themeId is the theme's project id (null when the task's project isn't a theme), for the band's theme menu. */
+  meta?: { theme: string; themeId?: string | null; pillar: string; stage: string; assignee: string; assigneeId: string | null; type: string; ownerId?: string }
 }
 export interface TaskFieldWrite { rowId: string; field: TaskField; value: string }
 export interface TaskFieldResult { rowId: string; field: TaskField; ok: boolean; reason?: string; shown?: string; celebrate?: boolean; stageLabel?: string }

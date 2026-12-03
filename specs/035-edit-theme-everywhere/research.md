@@ -91,7 +91,7 @@ The provider and `ContentSheet` (L108, L172) use it. The entry points in other v
 
 **Decision**:
 - the projects page loads the theme fields for projects with `is_theme`, plus their pillars, and the task count it already has;
-- `ProjectsView` gets a **Themes** filter chip, `data-projects-filter="themes"`, beside the existing filters;
+- `ProjectsView`'s Focus / Aspiring switch gets a third choice, **Themes** (`data-projects-filter="themes"`);
 - with the filter on, each theme row shows owner, frequency, campaign colour and task count, with an **Edit** button for those allowed (`may`);
 - the page mounts `ThemeEditProvider` with these themes;
 - anyone who can open the page sees the list, and only allowed people see Edit (spec US4, scenario 2).

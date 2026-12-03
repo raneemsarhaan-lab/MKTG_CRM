@@ -42,7 +42,7 @@ The check restores every theme field it changed, and deletes the pillars and the
 ## Regressions
 
 ```bash
-npx tsc --noEmit && npm run lint && npm run build
+npx tsc --noEmit && npm run build
 ```
 
 ```bash

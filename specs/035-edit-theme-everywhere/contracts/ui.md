@@ -73,18 +73,18 @@ Rules:
 
 | Key | EN | AR |
 |---|---|---|
-| `themeEdit.button` | Edit theme {name} | تعديل الموضوع {name} |
+| `themeEdit.button` | Edit theme {name} | تعديل المحور {name} |
 | `themeEdit.badgeMenu` | Campaign menu for {name} | قائمة الحملة {name} |
-| `themeEdit.change` | Change theme… | تغيير الموضوع… |
-| `themeEdit.list.filter` | Themes | المواضيع |
-| `themeEdit.list.owner` | Owner | المسؤول |
-| `themeEdit.list.frequency` | Frequency | التكرار |
+| `themeEdit.change` | Change theme… | تغيير المحور… |
+| `themeEdit.list.filter` | Themes | المحاور |
+| `themeEdit.list.owner` | Owner | المالك |
+| `themeEdit.list.frequency` | Frequency | الوتيرة |
 | `themeEdit.list.campaign` | Campaign | حملة |
 | `themeEdit.list.tasks` | Tasks | المهام |
 | `themeEdit.list.edit` | Edit | تعديل |
-| `themeEdit.list.empty` | No themes yet | لا توجد مواضيع بعد |
-| `themeEdit.list.perTimes` | {count} a {period} | {count} في {period} |
+| `themeEdit.list.empty` | No themes yet | لا توجد محاور بعد |
+| `themeEdit.list.subtitle` | Every theme, in every Space. | كل المحاور، في كل المساحات. |
 
-Existing keys are reused: `content.theme.*`, `content.editor.*`, `content.err.*`, `content.pillar.*` and `campaign.*`.
+Existing keys are reused (the frequency reads `content.theme.perWeek` / `perMonth` / `noFrequency`): `content.theme.*`, `content.editor.*`, `content.err.*`, `content.pillar.*` and `campaign.*`.
 
-**Arabic note**: the Arabic word for theme must match the one `content.theme.*` already uses in `messages/ar.json`. Task T006 checks this before adding the strings.
+**Arabic note**: theme is «المحور» and owner «المالك», as `content.theme.*` and `content.editor.*` already say in `messages/ar.json`.

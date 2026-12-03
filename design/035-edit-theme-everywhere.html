@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edit theme everywhere</title>
+<style>
+  :root { --ink:#18233F; --label:#68738D; --faint:#929CB0; --line:#E9EDF4; --hover:#F3F6FD; --chip:#F3F6FD; --blue:#3563E9; --page:#EEF1F6; --red:#D22040; --grid:#E2E3E3; --band:#F2F8D9; --bandInk:#3B5B0B;
+    --campaign-1:#C8102E; --campaign-2:#C2410C; --campaign-3:#7C3AED; --campaign-4:#1D4ED8; --campaign-5:#0F766E; --campaign-6:#15803D }
+  * { box-sizing: border-box } body { margin: 0; font: 14px/1.45 Inter, system-ui, sans-serif; color: var(--ink); background: var(--page) }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 24px 60px }
+  h1.page { font-size: 22px; margin: 0 0 4px } p.intro { color: var(--label); margin: 0 0 18px; max-width: 860px }
+  h2.sec { font-size: 16px; margin: 30px 0 4px } p.sub { color: var(--label); margin: 0 0 12px; font-size: 13.5px; max-width: 860px }
+  .num { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 12px; margin-inline-end: 8px }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start }
+  .box { background: #fff; border-radius: 14px; padding: 16px; box-shadow: 0 6px 20px rgba(24,35,63,.08); position: relative } .box > b { display: block; margin-bottom: 10px }
+  .muted { color: var(--label); font-size: 12.5px }
+  /* Sheet */
+  .sheet { border: 1px solid var(--grid); border-radius: 8px; overflow: hidden; font-size: 12.5px }
+  .row { display: grid; grid-template-columns: 34px 1.6fr 1fr .8fr; border-top: 1px solid var(--grid) } .row > span { padding: 5px 8px; border-inline-start: 1px solid var(--grid); white-space: nowrap; overflow: hidden; text-overflow: ellipsis } .row > span:first-child { border: 0; color: var(--faint); text-align: center; background: #F8F9FA }
+  .row.head > span { background: #F8F9FA; color: var(--label); font-weight: 600 } .row.head { border: 0 }
+  .bandC { border-top: 1px solid var(--grid); background: var(--band); color: var(--bandInk); padding: 6px 10px; display: flex; gap: 6px; align-items: center }
+  .bandC.sub { background: #FAFCF2; padding-inline-start: 26px; color: #4D6A1A; font-weight: 500 }
+  .bandC.camp { background: color-mix(in srgb, var(--c) 12%, #fff); color: var(--c) }
+  .bandP { border-top: 1px solid var(--grid); background: #F3F6FD; padding: 6px 10px; display: flex; gap: 6px; align-items: center; color: var(--ink) }
+  .bandP.camp { background: color-mix(in srgb, var(--c) 12%, #fff); color: var(--c) }
+  .n { color: var(--faint); font-weight: 500 }
+  .tbtn { all: unset; font-weight: 800; cursor: pointer; border-radius: 4px; padding: 0 2px; text-decoration: underline transparent; text-underline-offset: 3px }
+  .tbtn:hover, .tbtn.hov { text-decoration-color: currentColor; background: rgba(255,255,255,.6) } .tbtn:focus-visible { outline: 2px solid var(--blue) }
+  .caret { font-size: 10px; opacity: .7 }
+  .plain { font-weight: 800 }
+  /* Menu, popover */
+  .menu { position: absolute; background: #fff; border-radius: 10px; box-shadow: 0 10px 30px rgba(24,35,63,.18); padding: 6px; min-width: 190px; z-index: 2; font-size: 13.5px }
+  .menu .h { font-size: 11px; color: var(--faint); padding: 4px 8px; letter-spacing: .04em; text-transform: uppercase }
+  .menu .i { padding: 7px 10px; border-radius: 7px; display: flex; gap: 8px; align-items: center } .menu .i.on { background: var(--hover) } .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0 }
+  .pop { background: #fff; border-radius: 12px; box-shadow: 0 10px 30px rgba(24,35,63,.18); padding: 14px; width: 300px; font-size: 13px; display: grid; gap: 9px }
+  .pop .t { font-weight: 800; font-size: 14px } .pop label { display: grid; gap: 3px; color: var(--label) } .inp { border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; color: var(--ink); background: #fff }
+  .pop .r { display: flex; gap: 6px; align-items: center; color: var(--ink) } .chk { width: 14px; height: 14px; border: 1.5px solid #8A94AA; border-radius: 3px; display: inline-grid; place-items: center; font-size: 10px } .chk.on { background: var(--blue); border-color: var(--blue); color: #fff }
+  .sw { display: flex; gap: 8px } .sw span { width: 22px; height: 22px; border-radius: 50%; display: inline-block } .sw span.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink) }
+  .btns { display: flex; justify-content: flex-end; gap: 8px } .b { border: 1px solid var(--line); border-radius: 8px; padding: 5px 12px; font-weight: 600; background: #fff } .b.p { background: var(--blue); color: #fff; border-color: var(--blue) }
+  /* Panel, card */
+  .trow { display: flex; align-items: flex-start; gap: 8px } .trow h3 { margin: 0; font-size: 21px; line-height: 1.25 } .bm { width: 26px; height: 26px; border-radius: 7px; background: #1B2A5A; color: #fff; display: grid; place-items: center; font: 800 12px/1 Inter; margin-top: 2px; flex: none }
+  .badge { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 13px; color: #fff; font-weight: 800; font-size: 12.5px; margin-top: 2px; flex: none; position: relative }
+  .field { display: grid; grid-template-columns: 96px 1fr; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line) } .field label { color: var(--label) }
+  .val { display: inline-flex; align-items: center; gap: 6px } .pill { background: var(--band); color: var(--bandInk); font-weight: 700; border-radius: 6px; padding: 2px 8px }
+  .pen { width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--line); display: inline-grid; place-items: center; color: var(--label); font-size: 13px; background: #fff } .pen.hov { border-color: var(--blue); color: var(--blue) }
+  .card { background: #fff; border-radius: 10px; box-shadow: 0 1px 3px rgba(24,35,63,.15); overflow: hidden; width: 260px }
+  .card .in { padding: 10px 12px; display: grid; gap: 6px } .card .br { font-size: 12px; color: var(--label); display: flex; gap: 6px; align-items: center }
+  .mark { width: 16px; height: 16px; border-radius: 4px; background: #1B2A5A; color: #fff; display: inline-grid; place-items: center; font: 800 9px/1 Inter }
+  .card .t { font-weight: 700 } .tags { display: flex; gap: 6px; flex-wrap: wrap } .tg { font-size: 11.5px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: var(--chip) } .tg.th { background: var(--band); color: var(--bandInk); outline: 2px solid var(--blue); outline-offset: 1px }
+  .strip { color: #fff; font-weight: 800; font-size: 12.5px; padding: 6px 12px; display: flex; gap: 6px; align-items: center }
+  .strip.hov { box-shadow: inset 0 -2px 0 rgba(255,255,255,.7) }
+  /* List */
+  .lh { display: flex; align-items: center; gap: 8px; padding: 8px 10px; font-weight: 800; border-bottom: 1px solid var(--line) } .lh.camp { color: var(--c); background: color-mix(in srgb, var(--c) 9%, #fff); border-inline-start: 3px solid var(--c) }
+  .lr { display: grid; grid-template-columns: 1fr 120px 90px; padding: 7px 10px 7px 22px; border-bottom: 1px solid var(--line); font-size: 13px } .lr span:not(:first-child) { color: var(--label) }
+  /* Projects */
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px } .fc { border: 1px solid var(--line); border-radius: 15px; padding: 4px 12px; font-weight: 600; font-size: 12.5px; color: var(--label) } .fc.on { background: var(--ink); color: #fff; border-color: var(--ink) }
+  table.tl { border-collapse: collapse; width: 100%; font-size: 13px } .tl th { text-align: start; color: var(--faint); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; font-weight: 700; padding: 6px 8px; border-bottom: 1px solid var(--line) } .tl td { padding: 8px; border-bottom: 1px solid var(--line) }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-inline-end: 6px } .eb { border: 1px solid var(--line); border-radius: 7px; padding: 3px 10px; font-weight: 600; font-size: 12px; background: #fff }
+  /* Phone */
+  .phone { width: 390px; max-width: 100%; border: 10px solid #1B2133; border-radius: 34px; background: #fff; overflow: hidden; position: relative; padding: 14px 12px 20px; min-height: 560px; font-size: 13px }
+  .phone .top { font-weight: 800; font-size: 15px; margin-bottom: 8px } .sheetM { position: absolute; inset-inline: 0; bottom: 0; background: #fff; border-radius: 18px 18px 0 0; box-shadow: 0 -10px 30px rgba(24,35,63,.2); padding: 14px; display: grid; gap: 9px }
+  .grab { width: 40px; height: 4px; border-radius: 2px; background: #D5DAE5; margin: 0 auto 4px }
+  .note { background: #E8F0FE; border-radius: 10px; padding: 9px 12px; font-size: 12.5px; color: #1E3A8A; margin-top: 10px }
+  .ask { background: #FDF3E1; border-radius: 12px; padding: 12px 14px; color: #8A5300; margin-top: 22px } .ask b { color: #5C3800 } .ask ol { margin: 6px 0 0; padding-inline-start: 20px }
+  @media (max-width: 700px) { .wrap { padding: 20px 16px 40px } .row { grid-template-columns: 28px 1.4fr 1fr .8fr } .lr { grid-template-columns: 1fr 80px 60px } table.tl { font-size: 12px } .box { overflow-x: auto } .menu { position: static; margin-top: 8px } .pop { width: 100% } .card { width: 100% } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="page">Edit a theme from anywhere it shows</h1>
+  <p class="intro">Spec 035, preview for the owner. Today <b>Edit theme…</b> opens only from the Content sheet. After this, every place that shows a theme leads to the same menu and editor (name, owner, frequency, audience, Special campaign and colour). Only admins, superusers and the theme's owner see these. Nothing changes in the app until you approve this preview.</p>
+
+  <!-- 1 -->
+  <h2 class="sec"><span class="num">1</span>Every Space's sheet: click the theme's name</h2>
+  <p class="sub">On Digital Media, Design, Video, brand folders, brand pages and added linked tabs, the theme's name becomes clickable (underlined on hover). A click opens the same menu as the Content sheet: <b>Edit theme…</b> and <b>+ Pillar</b>. Insert theme and Remove theme stay on the Content sheet only. A campaign theme's line takes its colour on every sheet.</p>
+  <div class="grid">
+    <div class="box" style="min-height:330px"><b>Digital Media › Sheet (the Content look)</b>
+      <div class="sheet">
+        <div class="row head"><span></span><span>Title</span><span>Stage</span><span>Assignee</span></div>
+        <div class="bandC"><button class="tbtn hov">Strategy Talks <span class="caret">▾</span></button><span class="n">· 4</span></div>
+        <div class="bandC sub">Leadership <span class="n">· 2</span></div>
+        <div class="row"><span>1</span><span>Leading in uncertainty</span><span>C-Review</span><span>Noran</span></div>
+        <div class="row"><span>2</span><span>The 3 questions every CEO asks</span><span>Design</span><span>Omar</span></div>
+        <div class="bandC camp" style="--c:var(--campaign-1)"><button class="tbtn">★ Ramadan 26 <span class="caret">▾</span></button><span class="n">· 3</span></div>
+        <div class="row"><span>3</span><span>Ramadan teaser reel</span><span>C-Review</span><span>Noran</span></div>
+      </div>
+      <div class="menu" style="top:100px;inset-inline-start:150px">
+        <div class="h">Strategy Talks</div>
+        <div class="i on">✎ Edit theme…</div>
+        <div class="i">+ Pillar</div>
+      </div>
+      <p class="muted" style="margin:10px 0 0">Bottom line: a Special campaign, tinted in its colour (today only the Content sheet does this).</p>
+    </div>
+    <div class="box"><b>Edit theme… (the same editor as on Content)</b>
+      <div class="pop">
+        <span class="t">Edit Strategy Talks</span>
+        <label>Theme name<span class="inp">Strategy Talks</span></label>
+        <label>Owner<span class="inp">Raneem ▾</span></label>
+        <label>Frequency<span class="r"><span class="inp" style="width:52px">2</span> Per <span class="inp">week ▾</span></span></label>
+        <label>Target audience<span class="r"><span class="chk on">✓</span>Leaders <span class="chk">&nbsp;</span>Managers <span class="chk on">✓</span>Young professionals</span></label>
+        <label>Campaign<span class="r"><span class="chk on">✓</span>Special campaign</span>
+          <span class="sw"><span style="background:var(--campaign-1)"></span><span style="background:var(--campaign-2)"></span><span class="on" style="background:var(--campaign-3)"></span><span style="background:var(--campaign-4)"></span><span style="background:var(--campaign-5)"></span><span style="background:var(--campaign-6)"></span></span></label>
+        <span class="btns"><span class="b">Cancel</span><span class="b p">Save</span></span>
+      </div>
+      <p class="muted" style="margin:10px 0 0">Saving updates the theme everywhere: every sheet, board card, task panel and list, without a reload. “Theme saved” shows at the bottom.</p>
+    </div>
+    <div class="box"><b>Other tabs (the plain look)</b>
+      <div class="sheet">
+        <div class="row head"><span></span><span>Title</span><span>Stage</span><span>Assignee</span></div>
+        <div class="bandP"><button class="tbtn">Strategy Talks</button><span class="n">› Leadership · 2</span></div>
+        <div class="row"><span>1</span><span>Leading in uncertainty</span><span>C-Review</span><span>Noran</span></div>
+        <div class="bandP camp" style="--c:var(--campaign-1)"><button class="tbtn">★ Ramadan 26</button><span class="n">· 3</span></div>
+        <div class="row"><span>2</span><span>Ramadan teaser reel</span><span>C-Review</span><span>Noran</span></div>
+      </div>
+      <p class="muted" style="margin:10px 0 0">Same click, same menu. Plain rows that aren't tasks, and tabs grouped by a column, have no theme menu.</p>
+    </div>
+  </div>
+
+  <!-- 2 -->
+  <h2 class="sec"><span class="num">2</span>From the task panel</h2>
+  <p class="sub">The Theme row gets a small <b>✎</b> button: one click opens the editor. Clicking the theme's name still lets you choose a different theme, as today. On a campaign task, the badge beside the title opens a two-item menu.</p>
+  <div class="grid">
+    <div class="box"><b>Theme row</b>
+      <div class="trow"><span class="bm">S</span><h3>Leading in uncertainty</h3></div>
+      <div style="margin-top:10px">
+        <div class="field"><label>Stage</label><span>● C-Review ▾</span></div>
+        <div class="field"><label>Theme</label><span class="val"><span class="pill">Strategy Talks</span><span class="pen hov" title="Edit theme Strategy Talks">✎</span></span></div>
+        <div class="field"><label>Pillar</label><span>Leadership</span></div>
+      </div>
+    </div>
+    <div class="box" style="min-height:220px"><b>Campaign badge</b>
+      <div class="trow"><span class="bm">S</span><h3>Ramadan teaser reel</h3><span class="badge" style="background:var(--campaign-1)">★ Ramadan 26 ▾</span></div>
+      <div class="menu" style="top:86px;inset-inline-end:16px">
+        <div class="i">⇄ Change theme…</div>
+        <div class="i on">✎ Edit theme…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3 -->
+  <h2 class="sec"><span class="num">3</span>From a board card (and List rows, Calendar)</h2>
+  <p class="sub">The card's theme label already opens a menu to choose a theme. It now ends with <b>Edit theme…</b>. On a campaign card the coloured strip opens the same menu. List rows and Calendar items use the same menu.</p>
+  <div class="grid">
+    <div class="box" style="min-height:360px"><b>An everyday theme</b>
+      <div class="card"><div class="in"><span class="br"><span class="mark">S</span>The Strategy Community</span><span class="t">Leading in uncertainty</span>
+        <span class="tags"><span class="tg">▤ Post</span><span class="tg th">Strategy Talks</span></span></div></div>
+      <div class="menu" style="top:130px;inset-inline-start:30px">
+        <div class="h">Theme</div>
+        <div class="i">No theme</div>
+        <div class="i on">✓ Strategy Talks</div>
+        <div class="i">Ramadan 26</div>
+        <div class="i">Founders' Notes</div>
+        <hr><div class="i">✎ Edit theme…</div>
+      </div>
+    </div>
+    <div class="box" style="min-height:360px"><b>A campaign card</b>
+      <div class="card"><div class="strip hov" style="background:var(--campaign-1)">★ Ramadan 26</div>
+        <div class="in"><span class="br"><span class="mark">S</span>The Strategy Community</span><span class="t">Ramadan teaser reel</span>
+          <span class="tags"><span class="tg">▤ Reel</span></span></div></div>
+      <div class="menu" style="top:100px;inset-inline-start:30px">
+        <div class="h">Theme</div>
+        <div class="i">No theme</div>
+        <div class="i">Strategy Talks</div>
+        <div class="i on">✓ Ramadan 26</div>
+        <hr><div class="i">✎ Edit theme…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4 -->
+  <h2 class="sec"><span class="num">4</span>From List headings</h2>
+  <p class="sub">In List view, grouped by project, a theme's heading is clickable and opens the same menu (Edit theme…, + Pillar). A campaign heading carries its colour. "No project" has no menu.</p>
+  <div class="grid">
+    <div class="box" style="min-height:260px"><b>Digital Media › List</b>
+      <div class="lh"><button class="tbtn hov">Strategy Talks</button><span class="n">4</span></div>
+      <div class="lr"><span>Leading in uncertainty</span><span>C-Review</span><span>Noran</span></div>
+      <div class="lr"><span>The 3 questions every CEO asks</span><span>Design</span><span>Omar</span></div>
+      <div class="lh camp" style="--c:var(--campaign-1)"><button class="tbtn">★ Ramadan 26</button><span class="n">3</span></div>
+      <div class="lr"><span>Ramadan teaser reel</span><span>C-Review</span><span>Noran</span></div>
+      <div class="lh" style="color:var(--label)">No project <span class="n">2</span></div>
+      <div class="menu" style="top:76px;inset-inline-start:150px">
+        <div class="h">Strategy Talks</div><div class="i on">✎ Edit theme…</div><div class="i">+ Pillar</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5 -->
+  <h2 class="sec"><span class="num">5</span>Every theme in one list</h2>
+  <p class="sub">The Projects page's Focus / Aspiring switch gets a third choice, <b>Themes</b>. It lists every theme, including ones used in only one Space or with no tasks yet, with its owner, frequency, campaign and task count. Admins and superusers can edit any theme; a theme's owner can edit only their own; everyone else just sees the list.</p>
+  <div class="box">
+    <div class="chips" style="background:#F3F6FD;border-radius:999px;padding:4px;display:inline-flex"><span class="fc" style="border:0">Focus · 5</span><span class="fc" style="border:0">Aspiring · 12</span><span class="fc on" style="background:#C6F432;color:var(--ink)">Themes · 9</span></div>
+    <table class="tl">
+      <tr><th>Theme</th><th>Owner</th><th>Frequency</th><th>Tasks</th><th></th></tr>
+      <tr><td><span class="dot" style="background:var(--campaign-1)"></span><b>Ramadan 26</b> <span class="muted">· campaign</span></td><td>Raneem</td><td>3 per week</td><td>18</td><td><span class="eb">Edit</span></td></tr>
+      <tr><td><b>Strategy Talks</b></td><td>Raneem</td><td>2 per week</td><td>24</td><td><span class="eb">Edit</span></td></tr>
+      <tr><td><b>Digital Ads Q1</b> <span class="muted">· Digital Media only</span></td><td>Omar</td><td>1 per month</td><td>6</td><td><span class="eb">Edit</span></td></tr>
+      <tr><td><b>Founders' Notes</b></td><td>No owner</td><td>No frequency</td><td>0</td><td><span class="eb">Edit</span></td></tr>
+    </table>
+    <p class="muted" style="margin:10px 0 0">Edit opens the same editor as in section 1.</p>
+  </div>
+
+  <!-- 6 -->
+  <h2 class="sec"><span class="num">6</span>What someone without the right sees</h2>
+  <p class="sub">A member who isn't an admin, a superuser or the theme's owner sees theme names as plain labels: no underline, no ✎, no "Edit theme…" item, no Edit button. Choosing a theme for a task they may edit works as today. If someone tries anyway, the server refuses, as it does today.</p>
+  <div class="grid">
+    <div class="box"><b>Same sheet, as a member</b>
+      <div class="sheet">
+        <div class="row head"><span></span><span>Title</span><span>Stage</span><span>Assignee</span></div>
+        <div class="bandC"><span class="plain">Strategy Talks</span><span class="n">· 4</span></div>
+        <div class="row"><span>1</span><span>Leading in uncertainty</span><span>C-Review</span><span>Noran</span></div>
+        <div class="bandC camp" style="--c:var(--campaign-1)"><span class="plain">★ Ramadan 26</span><span class="n">· 3</span></div>
+        <div class="row"><span>2</span><span>Ramadan teaser reel</span><span>C-Review</span><span>Noran</span></div>
+      </div>
+    </div>
+    <div class="box"><b>Task panel, as a member</b>
+      <div class="field"><label>Theme</label><span class="val"><span class="pill">Strategy Talks</span></span></div>
+      <p class="muted" style="margin:10px 0 0">No ✎. The campaign badge opens the theme picker, as today.</p>
+    </div>
+  </div>
+
+  <!-- 7 -->
+  <h2 class="sec"><span class="num">7</span>Phone and Arabic</h2>
+  <p class="sub">On a phone the menu and the editor open as a sheet from the bottom, as other sheet menus do. In Arabic everything reads right to left with the app's existing words (المحور، الركيزة، المالك).</p>
+  <div class="grid">
+    <div class="phone" dir="rtl" lang="ar">
+      <div class="top">الإعلام الرقمي › الجدول</div>
+      <div class="sheet">
+        <div class="bandC"><button class="tbtn hov">حوارات الاستراتيجية <span class="caret">▾</span></button><span class="n">· ٤</span></div>
+        <div class="row"><span>١</span><span>القيادة في زمن الغموض</span><span>مراجعة</span><span>نوران</span></div>
+        <div class="row"><span>٢</span><span>ثلاثة أسئلة يطرحها كل مدير</span><span>تصميم</span><span>عمر</span></div>
+      </div>
+      <div class="sheetM">
+        <div class="grab"></div>
+        <div class="menu" style="position:static;box-shadow:none;padding:0">
+          <div class="h">حوارات الاستراتيجية</div>
+          <div class="i on">✎ تعديل المحور…</div>
+          <div class="i">+ ركيزة</div>
+        </div>
+      </div>
+    </div>
+    <div class="phone" dir="rtl" lang="ar">
+      <div class="top">القيادة في زمن الغموض</div>
+      <div class="field"><label>المحور</label><span class="val"><span class="pill">حوارات الاستراتيجية</span><span class="pen">✎</span></span></div>
+      <div class="sheetM">
+        <div class="grab"></div>
+        <span class="t" style="font-weight:800">تعديل حوارات الاستراتيجية</span>
+        <label style="display:grid;gap:3px;color:var(--label)">اسم المحور<span class="inp">حوارات الاستراتيجية</span></label>
+        <label style="display:grid;gap:3px;color:var(--label)">المالك<span class="inp">رنيم ▾</span></label>
+        <label style="display:grid;gap:3px;color:var(--label)">الوتيرة<span style="display:flex;gap:6px;align-items:center;color:var(--ink)"><span class="inp" style="width:52px">٢</span> كل <span class="inp">أسبوع ▾</span></span></label>
+        <span style="display:flex;gap:6px;align-items:center"><span class="chk on">✓</span>حملة خاصة</span>
+        <span class="sw"><span class="on" style="background:var(--campaign-1)"></span><span style="background:var(--campaign-2)"></span><span style="background:var(--campaign-3)"></span><span style="background:var(--campaign-4)"></span><span style="background:var(--campaign-5)"></span><span style="background:var(--campaign-6)"></span></span>
+        <span class="btns"><span class="b">إلغاء</span><span class="b p">حفظ</span></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="ask"><b>To confirm before building:</b>
+    <ol>
+      <li>Is clicking the theme's <b>name</b> on every sheet the right way in (as on Content today)?</li>
+      <li>In the task panel: a small <b>✎</b> beside the theme, rather than adding Edit theme… to the theme picker?</li>
+      <li>The list of every theme as a <b>Themes</b> filter on the Projects page (rather than a section in Settings)?</li>
+    </ol>
+  </div>
+</div>
+</body>
+</html>
