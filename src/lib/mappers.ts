@@ -109,7 +109,7 @@ export function mapTaskField(f: any): import('@/types/index').TaskFieldDef {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function mapTypeField(x: any): import('@/types/index').TaskTypeFieldLink {
-  return { type_label: x.type_label, field_id: x.field_id, required_from: x.required_from ?? null, default_value: x.default_value ?? null, position: x.position ?? 0 }
+  return { type_label: x.type_label, field_id: x.field_id, required_from: x.required_from ?? null, default_value: x.default_value ?? null, position: x.position ?? 0, ...(x.via_all_types ? { via_all_types: true } : {}) }
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -180,6 +180,8 @@ export function mapTask(t: any): Task & { brand?: Brand; task_owner?: Member; co
     assignee_ids:       assigneeIds(t.assignee_id ?? null, t.assignees),
     tag_ids:            (t.tags ?? []).map((x: { tag_id: string }) => x.tag_id) as string[],
     assignee_hours:     Object.fromEntries((t.assignees ?? []).filter((r: { hours: number | null }) => r.hours != null).map((r: { member_id: string; hours: number }) => [r.member_id, r.hours])) as Record<string, number>,
+    // Spec 033: who a stage's owner rule added, by stage.
+    assignee_via:       Object.fromEntries((t.assignees ?? []).filter((r: { via_stage?: string | null }) => !!r.via_stage).map((r: { member_id: string; via_stage: string }) => [r.member_id, r.via_stage])) as Record<string, string>,
     initiator_role:     t.initiator_role,
     nine_stage:         t.nine_stage,
     status:             t.status,
@@ -259,6 +261,8 @@ export function mapTheme(p: any): import('@/types/index').ContentTheme {
     frequency_count: p.frequency_count ?? null,
     frequency_period: p.frequency_period === 'week' || p.frequency_period === 'month' ? p.frequency_period : null,
     audience: (p.audience ?? []) as import('@/types/index').AudienceKey[],
+    campaign: !!p.campaign,
+    campaign_color: p.campaign_color ?? null,
     // Sheet 2b: the sheet's own pillar order first, then the project's.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     pillars: orderPillars((p.pillars ?? []).map((x: any) => ({ id: x.id, name: x.name, sort_order: x.sort_order })), p.pillar_order ?? []),

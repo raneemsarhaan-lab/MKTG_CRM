@@ -85,6 +85,8 @@ export interface ContentSheetProps {
   columns: ColumnsBundle
   /** Spec 013: saved row heights by task id. */
   rowHeights?: Record<string, number>
+  /** Spec 032 (T029): every board sheet's saved heights, by its key (the workbook's board sheet picks its own). */
+  rowHeightsByKey?: Record<string, Record<string, number>>
   /** Sheet 2b: the sheet's rows. Without them, every piece is a row in date order. */
   rows?: ContentRowRec[]
   /** Spec 026: where this sheet keeps its columns (`content`, or `rows:<spaceId>`). */

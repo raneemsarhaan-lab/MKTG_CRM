@@ -17,3 +17,5 @@ export { referenceText, makeContent, CONTENT_MEMBERS, LINKED } from './content-f
 export * as cols from '@/lib/sheet-columns'
 export { columnFixtures, customPlanText, customClipText } from './column-fixtures'
 export { fitHeightWith } from '@/components/sheets/format/fit'
+export * as tp from '@/components/kanban/taskProps'
+export * as so from '@/lib/stage-owner'

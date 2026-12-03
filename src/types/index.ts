@@ -259,7 +259,7 @@ export interface TaskFieldDef {
   kind: FieldKind
   /** place: where the task panel shows it — the top rows, or above / below the Description (default above). */
   /** default_on: false for a field made from a Space's "+ New field": it is on only where a Space turns it on. */
-  options: { choices?: FieldOption[]; currency?: string; max?: number; place?: 'top' | 'above' | 'below'; hint?: { en: string; ar?: string | null }; default_on?: boolean
+  options: { choices?: FieldOption[]; currency?: string; max?: number; place?: 'top' | 'above' | 'below'; hint?: { en: string; ar?: string | null }; default_on?: boolean; /** Spec 033: applies to every task type. */ all_types?: boolean
     /** QA 30 Nov 2026 (QF-09): every option id this field has ever had, so a new option never takes a removed one's id. */
     used_ids?: string[] }
   on_card: boolean
@@ -267,7 +267,7 @@ export interface TaskFieldDef {
   position: number
   retired: boolean
 }
-export interface TaskTypeFieldLink { type_label: string; field_id: string; required_from: StageId | null; default_value: unknown; position: number }
+export interface TaskTypeFieldLink { type_label: string; field_id: string; required_from: StageId | null; default_value: unknown; position: number; /** Spec 033: made by the field's "All types" switch. */ via_all_types?: boolean }
 export interface TaskFieldValueRow { task_id: string; field_id: string; value: unknown }
 /** Spec 023 (R8): a workspace tag. */
 export interface Tag { id: string; name: string; color: string }
@@ -322,6 +322,8 @@ export interface Task {
   assignee_ids?: string[]
   /** Spec 023: hours set per person; others share the rest evenly. */
   assignee_hours?: Record<string, number>
+  /** Spec 033: assignees a stage's owner rule added, with that stage. */
+  assignee_via?: Record<string, string>
   /** Spec 023 (R8): the task's tags. */
   tag_ids?: string[]
   assignee?: Member
@@ -397,6 +399,9 @@ export interface ContentTheme {
   frequency_count: number | null
   frequency_period: FrequencyPeriod | null
   audience: AudienceKey[]
+  /** Spec 033: a special campaign, and its colour (campaign-1 … campaign-6). */
+  campaign?: boolean
+  campaign_color?: string | null
   pillars: { id: string; name: string; sort_order: number }[]
   /** Spec 027 (US3): the added tab this theme is placed on (absent on a Board tab's theme). */
   sheet_id?: string | null

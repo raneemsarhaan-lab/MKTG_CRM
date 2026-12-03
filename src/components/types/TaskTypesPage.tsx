@@ -19,7 +19,7 @@ import { FIELD_KINDS, fieldName, newChoiceId } from '@/lib/task-fields'
 import { ALL_STAGES, STAGE_META } from '@/lib/stage-meta'
 import { saveTaskType } from '@/actions/task-types'
 import { createContentType } from '@/actions/settings'
-import { attachField, createField, detachField, optionUsage, retireField, updateField } from '@/actions/task-fields'
+import { attachField, createField, detachField, optionUsage, retireField, setAllTypes, updateField } from '@/actions/task-fields'
 import { deleteTag, mergeTags, recolorTag, renameTag } from '@/actions/tags'
 import { TAG_COLORS } from '@/lib/tags'
 import { TypeIcon } from './TypeIcon'
@@ -319,12 +319,23 @@ function FieldRow({ f, p, onDone }: { f: TaskFieldDef; p: Props & { locale: stri
         </div>
       )}
       {editing && <FieldEditorForm field={f} onDone={m => { setEditing(false); onDone(m) }} />}
+      {/* Spec 033: "All types" — the field shows on every task type, now and later; required only where a type says. */}
+      {!f.retired && (p.canEditFields || f.options.all_types) && (
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '0.82rem', color: 'var(--ink)' }} title={tf('allTypesHint')}>
+          <input type="checkbox" role="switch" data-field-all-types={f.name_en} checked={!!f.options.all_types} disabled={!p.canEditFields || pending}
+            onChange={e => run(() => setAllTypes(f.id, e.target.checked), tf('savedAttach'))} />
+          <strong>{tf('allTypes')}</strong>
+          <span style={{ color: 'var(--muted)' }}>{tf('allTypesHint')}</span>
+        </label>
+      )}
       {!f.retired && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           {attached.map(a => {
             const ty = typeOf(a.type_label)
             return (
-              <span key={a.type_label} style={{ ...chip, background: '#fff', border: '1px solid #E4E4DF' }} data-field-attached={a.type_label}>
+              // Spec 033: a link made by "All types" is greyed (it follows the switch); its "Required from" stays editable.
+              <span key={a.type_label} style={a.via_all_types ? { ...chip, background: 'transparent', border: '1px dashed var(--line)', color: 'var(--muted)' } : { ...chip, background: '#fff', border: '1px solid #E4E4DF' }}
+                data-field-attached={a.type_label} data-field-via-all-types={a.via_all_types ? '' : undefined}>
                 <TypeIcon icon={ty?.icon} color={ty?.color} size={12} />
                 {ty ? typeName(ty, p.locale) : a.type_label}
                 {p.canEditFields ? (
@@ -337,7 +348,7 @@ function FieldRow({ f, p, onDone }: { f: TaskFieldDef; p: Props & { locale: stri
                 ) : (
                   <span style={{ color: a.required_from ? '#B42318' : 'var(--muted)' }}>· {a.required_from ? tf('requiredFrom', { stage: stageLabel(a.required_from, p.locale) }) : tf('optional')}</span>
                 )}
-                {p.canEditFields && (
+                {p.canEditFields && !a.via_all_types && (
                   <button aria-label={tf('detach', { type: a.type_label })} data-field-detach={a.type_label} onClick={() => run(() => detachField(a.type_label, f.id))}
                     style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--muted)', fontSize: '0.9rem', lineHeight: 1, padding: 0 }}>×</button>
                 )}

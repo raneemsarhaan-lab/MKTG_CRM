@@ -14,6 +14,7 @@ import { allowedStages } from '@/lib/stage-moves'
 import { isEmpty } from '@/lib/task-fields'
 import { requiredForMove } from '@/lib/space-settings'
 import { homeSpaceOf } from '@/lib/space-settings-server'
+import { syncStageOwners } from '@/lib/stage-owner-server'
 import { assigneeIds, mapTaskField, mapTypeField } from '@/lib/mappers'
 import { notify, notifyAfter } from '@/lib/notify/notify'
 
@@ -113,6 +114,8 @@ export async function syncContent(contentTaskId: string, actorId: string): Promi
     await prisma.task.updateMany({ where: { id: { in: following.map(m => m.id) } }, data: { status: stage, stage_date: new Date(), updated_at: new Date() } })
   }
   await dropStaleSubStages([content.id, ...media.map(m => m.id)])
+  // Spec 033 (US2): each task's stage owner is on it while it's in their stage.
+  await syncStageOwners([content.id, ...media.map(m => m.id)], actorId)
 }
 
 /**
@@ -166,6 +169,8 @@ export async function afterMove(task: { id: string; media_board: string | null; 
   if (task.media_board && task.content_task_id) await syncContent(task.content_task_id, actorId)
   else if (!task.media_board) await syncContent(task.id, actorId)
   await dropStaleSubStages([task.id])
+  // Spec 033 (US2): the stage owner joins the task (and whoever the last stage added leaves).
+  await syncStageOwners([task.id], actorId)
 }
 
 /**

@@ -59,7 +59,7 @@ export async function loadBoardData(member: SessionMember, opts: { withTasks?: b
         },
         parent:     { select: { id: true, name: true } },
         // Spec 023 (R9): the other assignees and each person's hours (the lead stays in assignee_id).
-        assignees:  { select: { member_id: true, position: true, hours: true }, orderBy: { position: 'asc' } },
+        assignees:  { select: { member_id: true, position: true, hours: true, via_stage: true }, orderBy: { position: 'asc' } },
         tags:       { select: { tag_id: true } },
         subtasks:   { select: { id: true, name: true, status: true, dropped_at: true }, orderBy: { created_at: 'asc' } },
         // A clip's details, for the video sheet (spec 008). Small: numbers and two short strings.
@@ -82,7 +82,7 @@ export async function loadBoardData(member: SessionMember, opts: { withTasks?: b
       select: {
         id: true, position: true, pillar_order: true, space_id: true, sheet_id: true,
         project: { select: {
-          id: true, name: true, brand_id: true, owner_id: true, frequency_count: true, frequency_period: true, audience: true,
+          id: true, name: true, brand_id: true, owner_id: true, frequency_count: true, frequency_period: true, audience: true, campaign: true, campaign_color: true,
           pillars: { select: { id: true, name: true, sort_order: true } },
         } },
       },
@@ -122,8 +122,12 @@ export async function loadBoardData(member: SessionMember, opts: { withTasks?: b
     // Sheet 2b: the Content sheet's rows.
     prisma.contentRow.findMany({ orderBy: [{ position: 'asc' }] }),
   ])
-  const linkedRowHeights: { content: Record<string, number>; video: Record<string, number> } = { content: {}, video: {} }
-  for (const h of rowHeights) linkedRowHeights[h.sheet_kind === 'linked_video' ? 'video' : 'content'][h.task_id] = h.height
+  // Spec 032 (T029): each board sheet's own heights, by its key; Content and Video also under their names.
+  const linkedRowHeights: { content: Record<string, number>; video: Record<string, number>; byKey: Record<string, Record<string, number>> } = { content: {}, video: {}, byKey: {} }
+  for (const h of rowHeights) {
+    (linkedRowHeights.byKey[h.sheet_kind] ??= {})[h.task_id] = h.height
+    if (h.sheet_kind === 'linked_content' || h.sheet_kind === 'linked_video') linkedRowHeights[h.sheet_kind === 'linked_video' ? 'video' : 'content'][h.task_id] = h.height
+  }
   const values: Record<string, Record<string, string>> = {}
   for (const v of sheetValues) (values[v.column_id] ??= {})[v.task_id] = v.value
 

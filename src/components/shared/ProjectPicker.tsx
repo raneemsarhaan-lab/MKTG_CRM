@@ -108,7 +108,7 @@ export function ProjectPicker({ onPick, onClose, current, onCreateTask }: Projec
   }
 
   return (
-    <div ref={boxRef} style={{
+    <div ref={boxRef} data-project-picker="" style={{
       position: 'absolute', zIndex: 40, insetInlineStart: 0, top: 'calc(100% + 6px)',
       width: 420, maxWidth: '92vw', background: UI.ground,
       border: `1px solid ${UI.line}`, borderRadius: 12,

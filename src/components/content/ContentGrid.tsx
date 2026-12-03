@@ -384,6 +384,8 @@ export function ContentGrid(p: ContentGridProps) {
     rowProps: row => ({
       className: [
         row.kind === 'theme' ? 'is-video fx-content-theme-row' : '',
+        // Spec 033: a special campaign's band takes its colour.
+        row.kind === 'theme' && row.theme.campaign ? `fx-campaign-cell fx-camp-${row.theme.campaign_color ?? 'campaign-1'}` : '',
         row.kind === 'pillar' || row.kind === 'group' ? 'fx-content-pillar-row' : '',
         row.kind === 'add' ? 'is-add' : '',
         row.kind === 'line' ? 'fx-content-plain' : '',

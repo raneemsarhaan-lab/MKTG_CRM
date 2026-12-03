@@ -1098,9 +1098,10 @@ The 2 Dec 2026 formatting audit found four gaps against spec 015. Spec, plan and
 | A wrapped or turned cell grows its row: hand-set height ?? the tallest `fitHeight` of the row's wrapped or turned cells (max 400 px) ?? the grid's row height. A Title's indents and 🗑 count as room taken (`lead`) | `useLinkedFormats.autoHeight`, `useLinkedMenu.rowHeight`, `format/fit.ts` (`fitHeight`, pure `fitHeightWith`) |
 | Turned text sits in a clipping box (`.fx-rot-box`); tilted up it turns from its top-start corner at the bottom of the cell, tilted down from its bottom-start corner at the top, so it starts from its first word and never draws over other rows. Chips stay on one line in a grown row | `GridCore.tsx`, `globals.css` |
 | Moving a column (drag, heading menu, Fields) on a board sheet or My tasks is one undo step (`colMove`). Replay goes through the same layout (shared or the person's own); if the column it stood beside is gone it goes to the end, with a note | `sheet-undo.ts`, `useSheetColumns` (`moveRec`, `onMovedTo`, `move(…, { record: false })`), `useLinkedEditing` (replay), `ContentGrid.tsx`, `TaskSheet.tsx` |
+| A row resized by hand keeps its height on its own board sheet (T029): `linked_row_heights.sheet_kind` holds the sheet's key (`linked_content`, `linked_video` or its `tasks:…` key), and `loadBoardData` hands them out as `linkedRowHeights.byKey`. A `tasks:…` key needs the same access as its formatting | `setLinkedRowHeights` in `actions/sheets.ts`; `board-data.ts`; `ContentSheet.tsx` (`heightsKey`); `TaskSheet.tsx` |
 
 Tests:
-- `scripts/spreadsheet-lab/realapp/format-audit.cjs`: 116 checks, covering 13 toolbar features × blank, Content, Design and My tasks (each also after a reload), per-sheet isolation, and column-move undo and redo;
+- `scripts/spreadsheet-lab/realapp/format-audit.cjs`: 121 checks, covering 13 toolbar features × blank, Content, Design and My tasks (each also after a reload), per-sheet isolation (formatting, filter and hand-set row height), and column-move undo and redo;
 - the `fit-rotation` pure check in `npm run lab:sheet`.
 
 ### 7.zg The Google Sheets look on every sheet (spec 030)
@@ -1115,6 +1116,35 @@ The owner asked for the same Google Sheets look on every sheet (2 Dec 2026). Des
 | Brand pages: Brand · Assets · Settings is a segmented switch in the one-row header, after the brand's name; on a phone it wraps with the view tabs | `ViewHost.tsx` (`.fx-sh1-switch`); `BrandPage.tsx` (`.fx-brand-sections`) |
 
 Tests: `scripts/spreadsheet-lab/realapp/all-sheets-look.cjs` (32 checks: look, 25 px rows, first column at the gutter and at 125 % zoom, no sideways scroll; My tasks icons, rows and fold; blank tab heights and the Content look; brand header at 1440, 1180 and 390 px).
+
+
+### 7.zh A task's fields, simple and in one place (spec 031)
+
+The owner asked to unify the task panel's two property areas and simplify them (2 Dec 2026). Design `design/031-unified-task-fields-v6.html` (approved after six previews). Spec, plan and tasks: `specs/031-unified-task-fields/`.
+
+| Rule | Where it lives |
+|---|---|
+| Which property shows where, and when: `title` (brand icon before the title, priority flag after it), `quiet` (due date, then the stage), `list` (People first, then only filled properties), `subtle` ("Also in …"), `fact` (one grey line), `hidden` (Time estimate, Platform). "＋ Add a field" offers the empty, enabled, editable ones; a picked row shows while empty until the panel closes | `src/components/kanban/taskProps.ts` (pure; `listRows`, `addable`, `neededFor`); `TaskModal.tsx` (`tpRows`, `tpAdd`, `justAdded`, `openKey`) |
+| The next-step button is gone; the stage dropdown (current stage only) moves a task on, with the same rules and required-field refusal | `TaskModal.tsx` (`[data-tp-stage]`, `handleSetStage`) |
+| Owner and assignees are one group (owner ★, lead 1) with one card to change them; per-person hours are no longer shown in the panel (Time estimate is on the sheets), and are kept as they were | `TaskPeople.tsx` (uses `setAssignees`) |
+| The amber note lists required Space/type fields still empty up to the next stage (Caption, TOV in the lab); optional fields such as Cover image never show. Add opens the field (a section field via the `REQUIRED_EVENT` path). A refused move for an empty required field kept in the list (placed "top") adds its row and opens it (T031) | `taskProps.ts` `neededFor`; `PanelFields.tsx` (`usePanelFieldInfo`, `openSectionField`); `TaskModal.tsx` (`REQUIRED_EVENT` listener) |
+| The details list is part of the header, always under the title: `fields` stays in saved section orders (no migration) but is no longer drawn, and Space settings › Section order no longer lists it | `TaskModal.tsx`; `SpaceSettings.tsx` |
+| The old two-column grid, the Fields card ("Show N empty") and the system-info line at the foot are removed; the `Field` helper now draws a list row (label + value) | `TaskModal.tsx`; `.fx-tp-*` in `globals.css` |
+
+Tests: `scripts/sheet-lab/pure.mjs` (`task-props`, `task-needed-next`); `scripts/spreadsheet-lab/realapp/task-panel-fields.cjs` (33 checks: header order, flag, quiet line, no next-step button, people card, no "Empty", Add a field round trip, needed-next note, a refused move opening a required list field, facts, viewer, Section order, phone). Spaces-lab scenarios that used the old panel now use `[data-tp-stage]`, `[data-tp-flag]`, `[data-tp-add]` and the People card.
+
+
+### 7.zi Campaigns stand out, stage owners join the task, Caption and TOV on every type (spec 033)
+
+The owner asked for three changes (2 Dec 2026). Design `design/033-campaigns-stage-owners-fields.html` (approved). Spec, plan and tasks: `specs/033-campaigns-stage-owners-fields/`.
+
+| Rule | Where it lives |
+|---|---|
+| A theme can be a **special campaign** (`projects.campaign`, `campaign_color` = token `campaign-1…6`). Its tasks show a strip at the top of the card, a badge in the panel's title row, and a tinted band / Theme cell on the sheets. Set in the theme's details (admin, superuser or theme owner) | `ThemeEditor.tsx`; `saveTheme` (`content.ts`); `mapTheme`; `TaskCard.tsx`; `TaskModal.tsx` (`[data-tp-campaign]`); `ContentGrid.tsx`, `TaskSheet.tsx`; tokens `--campaign-N` in `globals.css`; `src/lib/stage-owner.ts` (`CAMPAIGN_COLORS`, `campaignVars`) |
+| **Stage owner**: after every move, the task's stage owner (Space rule approver/owner, else `STAGE_META.owner_role`, resolved to one member, Space members first) is added as an assignee (`task_assignees.via_stage` = stage) and told; whoever another stage added is removed. Hand-added people (`via_stage` null) and the lead are never removed; editing People keeps the marks. Stateless — safe from any path. Existing tasks change from their next move | `src/lib/stage-owner.ts` (`ownerRoleFor`, `holderOf`, `syncPlan`); `src/lib/stage-owner-server.ts` (`syncStageOwners`), called from `afterMove` and `syncContent` (`media-server.ts`) and the hand-off (`task-spaces.ts`); `setAssignees` keeps `via_stage`; People shows an "S" badge and "stage · …" tag |
+| **All types**: a field option `all_types` gives it an optional link to every type (`task_type_fields.via_all_types`); switching off removes only those; a new type gets them; a link edited by hand stops being the switch's. Caption and TOV are on (one-off `scripts/data/033-caption-tov-all-types.sql`, run on deploy after `prisma db push`); a Post still requires them before C-Review | `setAllTypes` (`task-fields.ts`); `src/lib/all-types-server.ts`; `createContentType`, `addContentType`; Task types › Fields "All types" switch |
+
+Tests: `scripts/sheet-lab/pure.mjs` (`stage-owner-sync`, `campaign-colors`); `scripts/spreadsheet-lab/realapp/campaign-owner-fields.cjs` (32 checks: campaign editor, strip, badge opens the theme, sheet band; owner added and removed from the panel, a board mouse-drag and a linked design task following its content task; Caption and TOV on an Article, greyed "All types" chips, a new type; a non-owner can't set a campaign). Spaces-lab scenarios that opened empty Publishing/Start dates now go through "＋ Add a field" (spec 031).
 
 ---
 

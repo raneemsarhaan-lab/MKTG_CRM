@@ -30,9 +30,9 @@ module.exports = (EMAIL, psql, ok) => {
           // Make the later task Urgent from its panel; its assignee hears about it.
           await panel(go, late)
           await page.waitForSelector('[data-priority]')
-          await page.locator('[data-priority]').click()
-          await page.locator('select').filter({ has: page.locator('option[value="Urgent"]') }).first().selectOption('Urgent')
-          await page.keyboard.press('Tab')
+          // Spec 031: the priority is a flag after the title; it opens a short list.
+          await page.click('[data-tp-flag]')
+          await page.click('[data-tp-priority-option="Urgent"]')
           await page.waitForTimeout(2000)
           ok(psql(`select priority from tasks where id='${late}'`) === 'Urgent', 'set to Urgent')
           ok(psql(`select count(*) from notifications where task_id='${late}' and kind='urgent' and recipient_id='${who('content')}'`) === '1', 'the assignee is notified')
@@ -86,18 +86,19 @@ module.exports = (EMAIL, psql, ok) => {
         const n = rnd(), id = task(`Lab pair ${n}`, { assignee: who('content'), hours: 8 })
         try {
           await panel(go, id)
+          // Spec 031: the People group (owner ★ | assignees, lead marked 1); its card adds people.
           await page.waitForSelector('[data-assignees]')
-          ok(await page.isVisible('[data-assignee="Samaa"] [data-assignee-lead]'), 'Samaa is the lead')
-          await page.click('[data-assignee-add]')
-          await page.click('[data-assignee-option="Noran"]')
+          ok(await page.isVisible('[data-tp-role="lead"][data-assignee="Samaa"]'), 'Samaa is the lead')
+          await page.click('[data-tp-row="people"] .fx-tp-people')
+          await page.click('[data-tp-add-person]')
+          await page.click('[data-tp-person="Noran"]')
           await page.waitForTimeout(1500)
           ok(psql(`select count(*) from task_assignees where task_id='${id}'`) === '2', 'two assignees')
           ok(psql(`select assignee_id from tasks where id='${id}'`) === who('content'), 'the lead stays the task\'s assignee')
           ok(psql(`select count(*) from notifications where task_id='${id}' and kind='assigned' and recipient_id='${who('dms')}'`) === '1', 'Noran is told')
-          // Hours 6 for Samaa; Noran gets the other 2.
-          await page.fill('[data-assignee-hours="Samaa"]', '6')
-          await page.keyboard.press('Tab')
-          await page.waitForTimeout(1500)
+          // Hours 6 for Samaa; Noran gets the other 2. Spec 031: the panel no longer shows hours
+          // (Time estimate stays on the sheets), so they are set as the sheets set them.
+          psql(`update task_assignees set hours=6 where task_id='${id}' and member_id='${who('content')}'`)
           ok(psql(`select hours from task_assignees where task_id='${id}' and member_id='${who('content')}'`) === '6', 'Samaa: 6 h')
           // Noran (not the lead) can move a working stage and sees it in My tasks.
           const { ctx, page: noran } = await signInAs('dms')
@@ -106,6 +107,7 @@ module.exports = (EMAIL, psql, ok) => {
           await ctx.close()
           // Make Noran lead.
           await panel(go, id)
+          await page.click('[data-tp-row="people"] .fx-tp-people')
           await page.click('[data-make-lead="Noran"]')
           await page.waitForTimeout(1500)
           ok(psql(`select assignee_id from tasks where id='${id}'`) === who('dms'), 'Noran is now the lead')

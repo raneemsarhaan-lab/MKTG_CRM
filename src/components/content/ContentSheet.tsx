@@ -17,7 +17,8 @@ import { useAddColumn } from '@/components/fields/useAddColumn'
 import { setMyColumns } from '@/actions/fields'
 import { fieldOnIn } from '@/lib/field-catalog'
 import { useMediaLinks } from '@/components/media/MediaLinks'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { LinkedFormatsContext } from '@/components/sheets/format/context'
 import { createPortal } from 'react-dom'
 import { useSheetBar, useViewChrome } from '@/components/views/view-chrome'
 import { useTranslations } from 'next-intl'
@@ -200,6 +201,8 @@ export function ContentSheet(p: ContentSheetProps) {
   // ── shaped columns (spec 010) ───────────────────────────────────────────
   // Spec 026: each Space's sheet has its own columns.
   const sheetId = p.sheet ?? 'content'
+  // Spec 032 (T029): the workbook's board sheet (Content, Design, Planning, a brand's board tab) keeps its row heights under its key.
+  const heightsKey = useContext(LinkedFormatsContext)?.sheetKey ?? (sheetId === 'content' ? 'linked_content' as const : null)
   const makeField = useMakeField(sheetId, me.access, text => say(text))
   // Spec 026 (§6): the field library as columns of this sheet.
   const fieldColsAll = useFieldColumnDefs(p.tasks)
@@ -1010,8 +1013,9 @@ export function ContentSheet(p: ContentSheetProps) {
                   else addPiece(row.theme, null)
                   return true
                 },
-                heights: p.rowHeights,
-                saveHeights: p.api.setRowHeights && sheetId === 'content' ? e => p.api.setRowHeights!('linked_content', e) : undefined,
+                // Spec 032 (T029): a board sheet keeps its own hand-set heights, under its own key.
+                heights: heightsKey ? (p.rowHeightsByKey?.[heightsKey] ?? (heightsKey === 'linked_content' ? p.rowHeights : undefined)) : undefined,
+                saveHeights: p.api.setRowHeights && heightsKey ? e => p.api.setRowHeights!(heightsKey, e) : undefined,
                 say: text => say(text),
               }}
               columns={cl}

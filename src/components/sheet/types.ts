@@ -73,8 +73,8 @@ export interface SheetApi {
   bulkDelete?(taskIds: string[]): Promise<{ success: boolean; changed: number; refused: number; error?: string }>
   /** "+ Video": a new video, ready for clips. */
   addVideo?(name: string): Promise<Result & { id?: string }>
-  /** Spec 013 FR-044: a row's height on a linked sheet, shared by the team (null: the default). */
-  setRowHeights?(kind: 'linked_content' | 'linked_video', entries: { taskId: string; height: number | null }[]): Promise<Result>
+  /** Spec 013 FR-044: a row's height on a linked sheet, shared by the team (null: the default). Spec 032 (T029): any board sheet's key. */
+  setRowHeights?(kind: 'linked_content' | 'linked_video' | `tasks:${string}`, entries: { taskId: string; height: number | null }[]): Promise<Result>
 }
 
 export interface VideoSheetProps {

@@ -4003,7 +4003,9 @@
     "switchedOff": "متوقف لعلامة {brand}",
     "choiceInUse": "{n, plural, one {مهمة واحدة تستخدم} other {# مهام تستخدم}} «{name}». هل تريد حذفه على أي حال؟ تبقى القيمة محفوظة في قاعدة البيانات.",
     "choiceRemoveAnyway": "احذف على أي حال",
-    "choiceKeep": "أبقِه"
+    "choiceKeep": "أبقِه",
+    "allTypes": "كل الأنواع",
+    "allTypesHint": "يظهر في كل أنواع المهام؛ ويكون مطلوبًا فقط حيث يطلبه النوع"
   },
   "types": {
     "eyebrow": "مساحة العمل",
@@ -4701,5 +4703,60 @@
     "expand": "توسيع {name}",
     "readOnly": "يمكنك تعديل القطع التي تملكها أو المسندة إليك فقط. اضغط «افتح المهمة» لعرضها.",
     "readOnlyClip": "يمكنك تعديل المقاطع التي تملكها أو المسندة إليك فقط. اضغط «افتح المهمة» لعرضها."
+  },
+  "taskPanel": {
+    "brand": "العلامة: {name}",
+    "brandChange": "العلامة: {name}. غيّرها",
+    "brandSearch": "ابحث عن علامة…",
+    "brandNone": "أضف علامة",
+    "brandEmpty": "لا توجد علامة مطابقة",
+    "priorityIs": "الأولوية: {level}",
+    "due": "التسليم {date}",
+    "noDue": "لا يوجد موعد تسليم",
+    "lateDays": "· متأخرة {n, plural, one {يومًا واحدًا} two {يومين} few {# أيام} many {# يومًا} other {# يوم}}",
+    "dueToday": "· التسليم اليوم",
+    "stage": "المرحلة: {name}. غيّرها",
+    "people": "الأشخاص",
+    "peopleGroup": "المسؤول والمكلّفون. غيّرهم",
+    "peopleOwner": "المسؤول",
+    "peopleAssignees": "المكلّفون",
+    "peopleLead": "الرئيسي",
+    "peopleMakeLead": "اجعله الرئيسي",
+    "peopleRemove": "إزالة {name}",
+    "peopleChange": "تغيير",
+    "peopleAdd": "أضف شخصًا",
+    "peopleSearch": "ابحث عن شخص…",
+    "peopleNone": "لا أحد بعد",
+    "ownerTip": "المسؤول: {name}",
+    "leadTip": "المكلّف الرئيسي: {name}",
+    "assigneeTip": "مكلّف: {name}",
+    "add": "أضف حقلًا",
+    "addSearch": "ابحث عن حقل…",
+    "addEmpty": "لا يوجد حقل مطابق",
+    "neededTag": "مطلوب للمرحلة التالية",
+    "alsoIn": "تظهر أيضًا في",
+    "alsoInEdit": "غيّر المساحات التي تظهر فيها المهمة",
+    "need": "قبل {stage}: أضف {fields}.",
+    "needAnd": "{a} و{b}",
+    "needAdd": "أضف",
+    "factsSince": "في {stage} منذ {date}",
+    "factsPipeline": "مسار من {n} مرحلة",
+    "stageOwner": "مكلّف (مسؤول المرحلة · {stage})",
+    "stageTag": "المرحلة · {stage}"
+  },
+  "campaign": {
+    "label": "حملة",
+    "tip": "الحملة: {name}",
+    "switch": "حملة خاصة",
+    "switchHint": "تظهر الحملة على مهامها كأبرز علامة",
+    "colour": "اللون",
+    "colourName": {
+      "campaign-1": "أحمر",
+      "campaign-2": "برتقالي",
+      "campaign-3": "بنفسجي",
+      "campaign-4": "أزرق",
+      "campaign-5": "أزرق مخضر",
+      "campaign-6": "أخضر"
+    }
   }
 }

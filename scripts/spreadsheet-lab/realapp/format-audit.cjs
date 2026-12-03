@@ -151,6 +151,33 @@ async function audit(p, target, url, cellOf, ready) {
         if (await c.count()) ok(!/255, 255, 0/.test(await c.evaluate(el => getComputedStyle(el).backgroundColor)), 'B2: the same task on the Content sheet has no fill')
         await shot(p, 'b2-content')
       }
+      // T029: a row resized by hand on the Design sheet keeps its height there, under the Design sheet's key;
+      // the same task's row on the Content sheet is untouched.
+      if (shared) {
+        console.log('B2 row heights')
+        const designUrl = `${BASE}/spaces/design?view=sheet&tab=${idOf(designKey)}`, contentUrl = `${BASE}/spaces/content?view=sheet&tab=${idOf('linked_content')}`
+        const hOf = k => sql(`select coalesce(height::text,'') from linked_row_heights where sheet_kind='${k}' and task_id='${shared}'`)
+        const contentH0 = hOf('linked_content')
+        const rowH = pg => pg.locator(`[data-cell="k:${shared}|rowNo"]`).evaluate(e => Math.round(e.getBoundingClientRect().height))
+        await p.goto(designUrl); await p.waitForSelector(`[data-cell="k:${shared}|rowNo"]`, { timeout: 40000 }); await p.waitForTimeout(1500)
+        const no = p.locator(`[data-cell="k:${shared}|rowNo"]`)
+        await no.click(); await no.click({ button: 'right' })
+        await p.locator('[data-cell-menu] [data-item="resizeRow"], [data-cell-menu] [data-menu-item="resizeRow"]').first().click()
+        await p.fill('[data-resize-dialog] input[name="size"]', '60')
+        await p.click('[data-resize-dialog] button.is-go')
+        await p.waitForTimeout(1800)
+        ok(hOf(designKey) === '60', 'T029: a resized row is saved under the Design sheet', hOf(designKey) || '(none)')
+        await p.reload(); await p.waitForSelector(`[data-cell="k:${shared}|rowNo"]`, { timeout: 40000 }); await p.waitForTimeout(1500)
+        const hd = await rowH(p)
+        ok(Math.abs(hd - 60) <= 2, 'T029: and keeps its height after reload', `${hd}px`)
+        ok(hOf('linked_content') === contentH0, 'T029: the Content sheet\'s saved height is unchanged')
+        await p.goto(contentUrl); await p.waitForSelector('[data-sheet-grid] [data-row^="k:"]', { timeout: 40000 }); await p.waitForTimeout(1500)
+        if (await p.locator(`[data-cell="k:${shared}|rowNo"]`).count()) {
+          const hc = await rowH(p)
+          ok(contentH0 ? Math.abs(hc - Number(contentH0)) <= 2 : hc < 50, 'T029: the same task\'s row on the Content sheet keeps its own height', `${hc}px`)
+        }
+        sql(`delete from linked_row_heights where sheet_kind='${designKey}' and task_id='${shared}'`)
+      }
     }
     if (want('mytasks')) await audit(p, 'mytasks', '/me?view=sheet', async pg => pg.locator('[data-task-sheet] [data-col="title"][data-cell]:not([data-cell^="g:"])').first(), '[data-task-sheet] [data-sheet-grid]')
     // B5: undo and redo a column move.
@@ -175,6 +202,7 @@ async function audit(p, target, url, cellOf, ready) {
   } catch (e) { fail++; console.log('  ✗ ERROR', String(e).slice(0, 300)) }
   finally {
     sql(`delete from sheet_formats where updated_by='${ADMIN_ID}' and updated_at >= '${started}'`)
+    if (shared && designKey) sql(`delete from linked_row_heights where sheet_kind='${designKey}' and task_id='${shared}'`)
     sql(`delete from sheet_cells where sheet_id='${s.s}'; delete from sheet_rows where sheet_id='${s.s}'; delete from sheet_cols where sheet_id='${s.s}'; delete from sheets where id='${s.s}'`)
     await browser.close()
   }

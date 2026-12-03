@@ -70,21 +70,49 @@ function RequiredBadge({ link }: { link: TaskTypeFieldLink }) {
 // ─── the top rows (Channels) ────────────────────────────────────────────────
 
 /** The panel's top rows for fields placed there; `Row` is the panel's own row (label + value). */
-export function PanelTopFields({ task, canEdit, Row }: {
+export function PanelTopFields({ task, canEdit, Row, only }: {
   task: { id: string; content_type_label: string | null; brand?: { features?: BrandFeatures | null } | null }; canEdit: boolean
   /** Fields (25 Nov 2026): `kind` gives the row its kind's icon (Channels is a multi-choice, not a checkbox). */
-  Row: (p: { label: string; kind: TaskFieldDef['kind']; children: ReactNode }) => ReactNode
+  Row: (p: { label: string; kind: TaskFieldDef['kind']; children: ReactNode; id: string }) => ReactNode
+  /** Spec 031: draw only these fields (the panel's list shows filled ones and those just added). */
+  only?: (fieldId: string) => boolean
 }) {
   const { entries, save } = usePanelFields(task)
   const locale = useLocale()
   // Row is called, not mounted: the panel passes a fresh function each render, and the editors keep their state.
-  return <>{entries.filter(e => placeOf(e.field) === 'top').map(e => (
-    <Fragment key={e.field.id}>{Row({ label: fieldName(e.field, locale), kind: e.field.kind, children: (
+  return <>{entries.filter(e => placeOf(e.field) === 'top' && (!only || only(e.field.id))).map(e => (
+    <Fragment key={e.field.id}>{Row({ id: e.field.id, label: fieldName(e.field, locale), kind: e.field.kind, children: (
       <span data-panel-field={e.field.name_en} style={{ display: 'contents' }}>
         <FieldValueEditor entry={e} canEdit={canEdit} save={save} compact />
       </span>
     ) })}</Fragment>
   ))}</>
+}
+
+/** Spec 031: one line per field the panel shows, for the list (filled), the Add menu and the needed-next note. */
+export interface PanelFieldInfo { id: string; name: string; nameEn: string; place: FieldPlace; requiredFrom: string | null; empty: boolean }
+
+export function usePanelFieldInfo(task: { id: string; content_type_label: string | null; brand?: { features?: BrandFeatures | null } | null }): PanelFieldInfo[] {
+  const { entries } = usePanelFields(task)
+  const locale = useLocale()
+  return useMemo(() => entries.map(e => ({
+    id: e.field.id, name: fieldName(e.field, locale), nameEn: e.field.name_en, place: placeOf(e.field),
+    requiredFrom: (e.link.required_from as string | null) ?? null, empty: isEmpty(e.value),
+  })), [entries, locale])
+}
+
+/**
+ * Spec 031: open a field placed above or below the description, as a refused move does —
+ * outline it, scroll to it, then open its editor when it is an empty text box.
+ */
+export function openSectionField(taskId: string, nameEn: string) {
+  window.dispatchEvent(new CustomEvent(REQUIRED_EVENT, { detail: { taskId, missing: [nameEn] } }))
+  window.setTimeout(() => {
+    const sel = (v: string) => (typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(v) : v.replace(/"/g, '\\"'))
+    const missing = document.querySelector<HTMLButtonElement>(`[data-field-missing="${sel(nameEn)}"]`)
+    if (missing) { missing.click(); return }
+    document.querySelector<HTMLElement>(`[data-field-section="${sel(nameEn)}"] textarea, [data-field-section="${sel(nameEn)}"] input, [data-field-section="${sel(nameEn)}"] button`)?.focus()
+  }, 60)
 }
 
 // ─── the sections around the Description (Caption above, TOV below) ────────

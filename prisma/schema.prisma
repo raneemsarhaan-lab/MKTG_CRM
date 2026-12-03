@@ -161,6 +161,10 @@ model Project {
   frequency_period String?
   /// Who it is for: keys from the fixed audience list (src/components/content/audience.ts).
   audience         String[] @default([])
+  /// Spec 033: a special campaign — its tasks show it as their boldest label.
+  campaign         Boolean  @default(false)
+  /// Spec 033: the campaign's colour, a palette token (campaign-1 … campaign-6).
+  campaign_color   String?
 
   brand        Brand?              @relation(fields: [brand_id], references: [id], onDelete: SetNull)
   owner        Member?             @relation("ThemeOwner", fields: [owner_id], references: [id], onDelete: SetNull)
@@ -1365,6 +1369,8 @@ model TaskTypeField {
   required_from String?
   default_value Json?
   position      Int     @default(0)
+  /// Spec 033: made by the field's "All types" switch (optional); switching off removes only these.
+  via_all_types Boolean @default(false)
 
   type  ContentType @relation(fields: [type_label], references: [label], onDelete: Cascade, onUpdate: Cascade)
   field TaskField   @relation(fields: [field_id], references: [id], onDelete: Cascade)
@@ -1457,6 +1463,8 @@ model TaskAssignee {
   position  Int    @default(0)
   /// This person's hours; null = an even share of the estimate.
   hours     Float?
+  /// Spec 033: the stage whose owner rule added this person; null = added by hand.
+  via_stage String?
 
   task   Task   @relation(fields: [task_id], references: [id], onDelete: Cascade)
   member Member @relation(fields: [member_id], references: [id], onDelete: Cascade)

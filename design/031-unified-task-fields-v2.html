@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task fields, simpler</title>
+<style>
+  :root { --ink:#18233F; --label:#68738D; --faint:#929CB0; --line:#E9EDF4; --hover:#F3F6FD; --chip:#F3F6FD; --blue:#3563E9; --blueL:#EEF3FF; --page:#EEF1F6; --red:#D22040; --amber:#8A5300; --amberL:#FDF3E1 }
+  * { box-sizing: border-box }
+  body { margin: 0; font: 14px/1.45 Inter, system-ui, sans-serif; color: var(--ink); background: var(--page) }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 24px 60px }
+  h1.page { font-size: 22px; margin: 0 0 4px } p.lead { color: var(--label); margin: 0 0 20px; max-width: 840px }
+  h2.sec { font-size: 15px; margin: 30px 0 10px }
+  .panel { background: #fff; border-radius: 18px; box-shadow: 0 8px 30px rgba(24,35,63,.10); display: grid; grid-template-columns: 1fr 330px; overflow: hidden }
+  .main { padding: 22px 32px 28px } .side { border-inline-start: 1px solid var(--line); padding: 18px 20px; background: #FCFDFE }
+  .top { display: flex; align-items: center; gap: 8px; color: var(--label); font-size: 13px; margin-bottom: 10px } .top b { color: var(--ink) }
+  .mark { width: 18px; height: 18px; border-radius: 5px; background: #1B2A5A; color: #fff; display: inline-grid; place-items: center; font: 800 9px/1 Inter }
+  h1.title { font-size: 30px; line-height: 1.15; margin: 6px 0 16px; letter-spacing: -.01em }
+
+  /* 1. the action line: four chips, no labels */
+  .act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-bottom: 18px; border-bottom: 1px solid var(--line) }
+  .stage { background: #F08C00; color: #fff; font-weight: 800; letter-spacing: .03em; border-radius: 8px; height: 32px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px }
+  .next { color: var(--blue); background: var(--blueL); border-radius: 8px; height: 32px; padding: 0 12px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 700 }
+  .pill { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 600; background: #fff }
+  .pill .sub { font-weight: 600; font-size: 12px } .late { color: var(--red) }
+  .av { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; color: #fff; font: 700 9.5px/1 Inter; flex: none }
+  .avs .av + .av { margin-inline-start: -6px; box-shadow: 0 0 0 2px #fff }
+  .plus { color: var(--faint); font-weight: 600 }
+  .dot { color: var(--faint) }
+
+  /* 2. details: one simple list */
+  .det { margin-top: 16px }
+  .det h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint) }
+  .row { display: grid; grid-template-columns: 140px 1fr; align-items: center; min-height: 36px; padding: 2px 8px; margin: 0 -8px; border-radius: 8px }
+  .row:hover { background: var(--hover) }
+  .lbl { color: var(--label) }
+  .val { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-weight: 600 }
+  .chip { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 12px; background: var(--chip); font-size: 12.5px; font-weight: 600 }
+  .x { color: var(--label); font-weight: 400 }
+  .sp-d { background: #EADFFC; color: #4B2A86 } .sp-m { background: #FBDCE8; color: #8A1F4D } .th { background: #F2F8D9; color: #3B5B0B }
+  .addf { margin-top: 8px; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px dashed #C6CEDD; color: var(--label); font-size: 13px; font-weight: 600; background: #fff }
+
+  /* 3. needed next */
+  .need { margin-top: 14px; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--amberL); color: var(--amber); font-size: 13.5px }
+  .need b { color: #5C3800 } .need .go { margin-inline-start: auto; background: #fff; border: 1px solid #F1D7A8; border-radius: 8px; padding: 4px 10px; font-weight: 700; color: var(--amber) }
+
+  /* 4. quiet facts */
+  .facts { margin-top: 14px; color: var(--faint); font-size: 12.5px }
+
+  hr { border: 0; border-top: 1px solid var(--line); margin: 20px 0 16px }
+  .desc h3 { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--label); margin: 0 0 6px } .desc p { margin: 0; color: #3B4560 }
+  .side h3 { margin: 0 0 12px; font-size: 16px } .side li { margin: 0 0 10px; font-size: 13px; color: #3B4560 } .side ul { padding-inline-start: 18px; margin: 0 }
+
+  /* the add menu */
+  .menu { width: 260px; background: #fff; border-radius: 12px; box-shadow: 0 10px 30px rgba(24,35,63,.18); padding: 6px; border: 1px solid var(--line) }
+  .menu .s { padding: 6px 10px; font-size: 12px; color: var(--faint) }
+  .menu .i { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-radius: 8px; font-size: 13.5px }
+  .menu .i:hover, .menu .i.on { background: var(--hover) } .menu .i span { color: var(--faint); font-size: 12px }
+  .menu input { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: inherit; margin-bottom: 4px }
+
+  .demo { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start } @media (max-width: 900px) { .demo { grid-template-columns: 1fr } .panel { grid-template-columns: 1fr } .side { display: none } }
+  .card { background: #fff; border-radius: 14px; padding: 18px; box-shadow: 0 6px 20px rgba(24,35,63,.08) }
+  .phone { width: 390px; background: #fff; border-radius: 22px; padding: 18px 16px; box-shadow: 0 8px 30px rgba(24,35,63,.10) }
+  .phone h1.title { font-size: 22px } .phone .row { grid-template-columns: 112px 1fr }
+  .cmp { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px }
+  .cmp .card b { display: block; margin-bottom: 4px } .cmp .card span { color: var(--label); font-size: 13px }
+  .num { font-size: 26px; font-weight: 800; letter-spacing: -.02em }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="page">A task's fields, simpler</h1>
+  <p class="lead">Spec 031, second preview. The first one put everything in one list, but it was still a long form. This one shows only what you act on, and only what is filled in. Everything else is one click away. Every control works as today.</p>
+
+  <h2 class="sec">Desktop: the task panel</h2>
+  <div class="panel" role="img" aria-label="Simplified task panel">
+    <div class="main">
+      <div class="top"><span class="mark">S</span><b>The Strategy Community</b> / Carousel</div>
+      <h1 class="title">Retreat 26 - Carousel 1</h1>
+
+      <!-- 1. what you act on -->
+      <div class="act">
+        <span class="stage">F-CHECK ▾</span>
+        <span class="next">→ Ready to Publish</span>
+        <span class="pill avs"><span class="av" style="background:#2E9E45">NE</span><span>Noran</span><span class="plus">+</span></span>
+        <span class="pill">📅 Mon 23 Nov <span class="sub late">· 9 days late</span></span>
+        <span class="pill">⚑ Normal</span>
+      </div>
+
+      <!-- 2. what's filled in -->
+      <div class="det">
+        <div class="row"><span class="lbl">Brand</span><span class="val"><span class="mark">S</span> The Strategy Community</span></div>
+        <div class="row"><span class="lbl">Type</span><span class="val"><span class="chip">▤ Article</span></span></div>
+        <div class="row"><span class="lbl">Theme</span><span class="val"><span class="chip th">Post- Retreat 26</span></span></div>
+        <div class="row"><span class="lbl">Shows in</span><span class="val"><span class="chip sp-d">Design <span class="x">×</span></span><span class="chip sp-m">Digital Media <span class="x">×</span></span></span></div>
+        <div class="row"><span class="lbl">Owner</span><span class="val"><span class="av" style="background:#6E8F06">RS</span> Raneem Sarhaan</span></div>
+        <div class="row"><span class="lbl">Time estimate</span><span class="val">2h</span></div>
+        <span class="addf">＋ Add a field</span>
+      </div>
+
+      <!-- 3. needed before the next stage -->
+      <div class="need">⚠ <span>Before <b>Ready to Publish</b>: add a <b>Cover image</b>.</span><span class="go">Add</span></div>
+
+      <!-- 4. quiet facts -->
+      <div class="facts">In F-Check since Wed 2 Dec · 10-stage pipeline · Created 18 Nov by Raneem</div>
+
+      <hr>
+      <div class="desc"><h3>Description</h3><p>Carousel recap of the retreat: five slides, quotes from the panel, CTA to the community page…</p></div>
+    </div>
+    <div class="side"><h3>Activity</h3><ul><li><b>Noran</b> moved this to F-Check · 2 Dec</li><li><b>Raneem</b> set the due date · 20 Nov</li><li><b>Raneem</b> created this task · 18 Nov</li></ul></div>
+  </div>
+
+  <h2 class="sec">"＋ Add a field": the empty ones, in a short list</h2>
+  <div class="demo">
+    <div class="card">
+      <div class="det" style="margin:0">
+        <div class="row"><span class="lbl">Time estimate</span><span class="val">2h</span></div>
+        <span class="addf" style="border-style:solid;border-color:var(--blue);color:var(--blue)">＋ Add a field</span>
+      </div>
+      <div class="menu" style="margin-top:8px">
+        <input placeholder="Find a field…">
+        <div class="i on">Cover image <span>needed next</span></div>
+        <div class="i">Publishing date</div>
+        <div class="i">Start date</div>
+        <div class="i">Pillar</div>
+        <div class="i">Tags</div>
+        <div class="i">Repeat</div>
+        <div class="i">Plan step</div>
+      </div>
+    </div>
+    <div class="card">
+      <b>Pick one, and it joins the list, ready to fill in:</b>
+      <div class="det" style="margin-top:10px">
+        <div class="row"><span class="lbl">Time estimate</span><span class="val">2h</span></div>
+        <div class="row" style="background:var(--hover)"><span class="lbl">Publishing date</span><span class="val"><span class="chip" style="border:1px solid var(--blue);background:#fff;color:var(--blue)">Pick a date ▾</span></span></div>
+        <span class="addf">＋ Add a field</span>
+      </div>
+      <p style="color:var(--label);font-size:13px;margin:12px 0 0">A field you clear goes back into the list. Nothing is lost: it's the same field, just hidden while empty.</p>
+    </div>
+  </div>
+
+  <h2 class="sec">Phone: the same, in one column</h2>
+  <div class="phone" role="img" aria-label="Phone">
+    <h1 class="title">Retreat 26 - Carousel 1</h1>
+    <div class="act">
+      <span class="stage">F-CHECK ▾</span><span class="next">→ Ready to Publish</span>
+      <span class="pill"><span class="av" style="background:#2E9E45">NE</span> Noran</span>
+      <span class="pill late">📅 23 Nov</span><span class="pill">⚑ Normal</span>
+    </div>
+    <div class="det">
+      <div class="row"><span class="lbl">Brand</span><span class="val">The Strategy Co…</span></div>
+      <div class="row"><span class="lbl">Type</span><span class="val"><span class="chip">▤ Article</span></span></div>
+      <div class="row"><span class="lbl">Theme</span><span class="val"><span class="chip th">Post- Retreat 26</span></span></div>
+      <span class="addf">＋ Add a field</span>
+    </div>
+    <div class="need" style="font-size:12.5px">⚠ <span>Add a <b>Cover image</b> before Ready to Publish.</span></div>
+  </div>
+
+  <h2 class="sec">How much simpler</h2>
+  <div class="cmp">
+    <div class="card"><div class="num">2 → 1</div><b>places to look</b><span>Today: half the fields under the title, half in a "Fields" card below the description. Now: one action line and one short list under the title. Caption and TOV stay with the description.</span></div>
+    <div class="card"><div class="num">19 → 6</div><b>rows for this task</b><span>Status, Assignees, Due date and Priority become chips you click. Empty fields wait behind "＋ Add a field". Read-only facts become one grey line.</span></div>
+    <div class="card"><div class="num">0</div><b>group headings and "Empty" labels</b><span>No "STATUS / WHERE IT BELONGS / WHEN / MORE" headings and no rows saying "Empty". If it shows, it has a value.</span></div>
+    <div class="card"><div class="num">1</div><b>clear next step</b><span>When the next stage needs a field, an amber note says which one, with an Add button, instead of a "Required" tag hidden in a list.</span></div>
+  </div>
+</div>
+</body>
+</html>

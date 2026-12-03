@@ -8,6 +8,7 @@ import { useId, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import type { AudienceKey, ContentTheme, FrequencyPeriod, Member } from '@/types/index'
 import { AUDIENCE_KEYS } from '@/lib/content-plan'
+import { CAMPAIGN_COLORS, isCampaignColor } from '@/lib/stage-owner'
 import type { ThemePatch } from './types'
 
 export function ThemeEditor({ theme, members, onSave, onCancel }: {
@@ -17,8 +18,12 @@ export function ThemeEditor({ theme, members, onSave, onCancel }: {
   onCancel(): void
 }) {
   const t = useTranslations('content')
+  const tc = useTranslations('campaign')
   const id = useId()
   const [name, setName] = useState(theme.name)
+  // Spec 033: a special campaign and its colour.
+  const [campaign, setCampaign] = useState(!!theme.campaign)
+  const [color, setColor] = useState<string>(isCampaignColor(theme.campaign_color) ? theme.campaign_color : 'campaign-1')
   const [owner, setOwner] = useState(theme.owner_id ?? '')
   const [count, setCount] = useState(theme.frequency_count ? String(theme.frequency_count) : '')
   const [period, setPeriod] = useState<FrequencyPeriod>(theme.frequency_period ?? 'week')
@@ -33,7 +38,7 @@ export function ThemeEditor({ theme, members, onSave, onCancel }: {
     const c = count.trim() ? Number(count) : null
     if (c !== null && (!Number.isInteger(c) || c < 1 || c > 50)) { setFreqNote(t('err.bad_frequency')); countRef.current?.focus(); return }
     setBusy(true); setNote(null)
-    const err = await onSave({ name: name.trim(), owner_id: owner || null, frequency_count: c, frequency_period: c ? period : null, audience })
+    const err = await onSave({ name: name.trim(), owner_id: owner || null, frequency_count: c, frequency_period: c ? period : null, audience, campaign, campaign_color: campaign ? color : theme.campaign_color ?? null })
     setBusy(false)
     if (err) setNote(err)
   }
@@ -69,6 +74,21 @@ export function ThemeEditor({ theme, members, onSave, onCancel }: {
             {t(`audience.${k}`)}
           </label>
         ))}
+      </fieldset>
+      <fieldset className="fx-content-fieldset" data-theme-campaign-box="">
+        <legend>{tc('label')}</legend>
+        <label className="fx-content-check" title={tc('switchHint')}>
+          <input type="checkbox" role="switch" name="campaign" data-theme-campaign="" checked={campaign} onChange={e => setCampaign(e.target.checked)} />
+          {tc('switch')}
+        </label>
+        {campaign && (
+          <span className="fx-campaign-swatches" role="radiogroup" aria-label={tc('colour')}>
+            {CAMPAIGN_COLORS.map(c => (
+              <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={tc(`colourName.${c}`)} title={tc(`colourName.${c}`)}
+                data-theme-campaign-color={c} style={{ ['--campaign' as string]: `var(--${c})` }} onClick={() => setColor(c)} />
+            ))}
+          </span>
+        )}
       </fieldset>
       {note && <span className="fx-sheet-note" role="alert">{note}</span>}
       <span className="fx-sheet-pop-row">

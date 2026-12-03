@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task fields, people together</title>
+<style>
+  :root { --ink:#18233F; --label:#68738D; --faint:#929CB0; --line:#E9EDF4; --hover:#F3F6FD; --chip:#F3F6FD; --blue:#3563E9; --blueL:#EEF3FF; --page:#EEF1F6; --red:#D22040; --amber:#8A5300; --amberL:#FDF3E1 }
+  * { box-sizing: border-box }
+  body { margin: 0; font: 14px/1.45 Inter, system-ui, sans-serif; color: var(--ink); background: var(--page) }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 24px 60px }
+  h1.page { font-size: 22px; margin: 0 0 4px } p.lead { color: var(--label); margin: 0 0 20px; max-width: 840px }
+  h2.sec { font-size: 15px; margin: 30px 0 10px }
+  .panel { background: #fff; border-radius: 18px; box-shadow: 0 8px 30px rgba(24,35,63,.10); display: grid; grid-template-columns: 1fr 330px; overflow: hidden }
+  .main { padding: 22px 32px 28px } .side { border-inline-start: 1px solid var(--line); padding: 18px 20px; background: #FCFDFE }
+  .top { display: flex; align-items: center; gap: 8px; color: var(--label); font-size: 13px; margin-bottom: 10px } .top b { color: var(--ink) }
+  .mark { width: 18px; height: 18px; border-radius: 5px; background: #1B2A5A; color: #fff; display: inline-grid; place-items: center; font: 800 9px/1 Inter }
+  h1.title { font-size: 30px; line-height: 1.15; margin: 6px 0 16px; letter-spacing: -.01em }
+
+  /* 1. the action line: four chips, no labels */
+  .act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-bottom: 18px; border-bottom: 1px solid var(--line) }
+  .stage { background: #F08C00; color: #fff; font-weight: 800; letter-spacing: .03em; border-radius: 8px; height: 32px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px }
+  .next { color: var(--blue); background: var(--blueL); border-radius: 8px; height: 32px; padding: 0 12px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 700 }
+  .pill { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 600; background: #fff }
+  .pill .sub { font-weight: 600; font-size: 12px } .late { color: var(--red) }
+  .av { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; color: #fff; font: 700 9.5px/1 Inter; flex: none }
+  .avs .av + .av { margin-inline-start: -6px; box-shadow: 0 0 0 2px #fff }
+  .plus { color: var(--faint); font-weight: 600 }
+  .dot { color: var(--faint) }
+
+  /* 2. details: one simple list */
+  .det { margin-top: 16px }
+  .det h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint) }
+  .row { display: grid; grid-template-columns: 140px 1fr; align-items: center; min-height: 36px; padding: 2px 8px; margin: 0 -8px; border-radius: 8px }
+  .row:hover { background: var(--hover) }
+  .lbl { color: var(--label) }
+  .val { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-weight: 600 }
+  .chip { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 12px; background: var(--chip); font-size: 12.5px; font-weight: 600 }
+  .x { color: var(--label); font-weight: 400 }
+  .sp-d { background: #EADFFC; color: #4B2A86 } .sp-m { background: #FBDCE8; color: #8A1F4D } .th { background: #F2F8D9; color: #3B5B0B }
+  .addf { margin-top: 8px; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px dashed #C6CEDD; color: var(--label); font-size: 13px; font-weight: 600; background: #fff }
+
+  /* 3. needed next */
+  .need { margin-top: 14px; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--amberL); color: var(--amber); font-size: 13.5px }
+  .need b { color: #5C3800 } .need .go { margin-inline-start: auto; background: #fff; border: 1px solid #F1D7A8; border-radius: 8px; padding: 4px 10px; font-weight: 700; color: var(--amber) }
+
+  /* 4. quiet facts */
+  .facts { margin-top: 14px; color: var(--faint); font-size: 12.5px }
+
+  hr { border: 0; border-top: 1px solid var(--line); margin: 20px 0 16px }
+  .desc h3 { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--label); margin: 0 0 6px } .desc p { margin: 0; color: #3B4560 }
+  .side h3 { margin: 0 0 12px; font-size: 16px } .side li { margin: 0 0 10px; font-size: 13px; color: #3B4560 } .side ul { padding-inline-start: 18px; margin: 0 }
+
+  /* the add menu */
+  .menu { width: 260px; background: #fff; border-radius: 12px; box-shadow: 0 10px 30px rgba(24,35,63,.18); padding: 6px; border: 1px solid var(--line) }
+  .menu .s { padding: 6px 10px; font-size: 12px; color: var(--faint) }
+  .menu .i { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-radius: 8px; font-size: 13.5px }
+  .menu .i:hover, .menu .i.on { background: var(--hover) } .menu .i span { color: var(--faint); font-size: 12px }
+  .menu input { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: inherit; margin-bottom: 4px }
+
+  .demo { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start } @media (max-width: 900px) { .demo { grid-template-columns: 1fr } .panel { grid-template-columns: 1fr } .side { display: none } }
+  .card { background: #fff; border-radius: 14px; padding: 18px; box-shadow: 0 6px 20px rgba(24,35,63,.08) }
+  .phone { width: 390px; max-width: 100%; background: #fff; border-radius: 22px; padding: 18px 16px; box-shadow: 0 8px 30px rgba(24,35,63,.10) }
+  .phone h1.title { font-size: 22px } .phone .row { grid-template-columns: 112px 1fr }
+  .cmp { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px }
+  .cmp .card b { display: block; margin-bottom: 4px } .cmp .card span { color: var(--label); font-size: 13px }
+  .num { font-size: 26px; font-weight: 800; letter-spacing: -.02em }
+
+  /* v3: title row with owner on the right; stage as a plain dropdown; avatar-only people */
+  .trow { display: flex; align-items: flex-start; gap: 12px } .trow h1.title { flex: 0 1 auto; margin-bottom: 10px } .trow .ppl { margin-top: 5px; flex: none } .phone .trow .ppl { margin-top: 0 }
+  .owner { margin-top: 10px; position: relative; flex: none }
+  .owner .av { width: 30px; height: 30px; font-size: 11px }
+  .owner .tag { position: absolute; inset-inline-end: -3px; bottom: -3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: 9px; box-shadow: 0 0 0 1px var(--line) }
+  .sel { height: 32px; padding: 0 10px 0 12px; border-radius: 8px; border: 1px solid var(--line); background: #fff; display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600 }
+  .sel .sd { width: 9px; height: 9px; border-radius: 50%; background: #F08C00 } .sel .car { color: var(--faint); font-size: 11px }
+  .avbtn { display: inline-flex; align-items: center; gap: 0 } .avbtn .av { width: 28px; height: 28px; font-size: 10px }
+  .avbtn .av + .av { margin-inline-start: -7px; box-shadow: 0 0 0 2px #fff }
+  .avadd { width: 28px; height: 28px; border-radius: 50%; border: 1px dashed #C6CEDD; color: var(--faint); display: inline-grid; place-items: center; margin-inline-start: 4px; font-size: 15px }
+  .shows { margin-top: 10px; color: var(--faint); font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
+  .shows i { font-style: normal; display: inline-flex; align-items: center; gap: 5px; color: var(--label) } .shows i::before { content: ""; width: 7px; height: 7px; border-radius: 50% } .shows i.d::before { background: #8B5CF6 } .shows i.m::before { background: #E0457B }
+  .tip { position: absolute; top: 36px; inset-inline-end: 0; background: var(--ink); color: #fff; font-size: 12px; padding: 4px 8px; border-radius: 6px; white-space: nowrap }
+  .stmenu { width: 220px } .stmenu .i { justify-content: flex-start; gap: 8px } .stmenu .i::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c) } .stmenu .i.on { font-weight: 700 }
+
+  /* v4: one people group, with a badge for each role */
+  .ppl { display: inline-flex; align-items: center; height: 32px; padding: 0 6px 0 4px; border-radius: 16px; border: 1px solid var(--line); background: #fff; position: relative }
+  .ppl .p { position: relative; display: inline-flex } .ppl .p + .p { margin-inline-start: 3px } .ppl .p .av { width: 26px; height: 26px; font-size: 9.5px; box-shadow: 0 0 0 2px #fff }
+  .bdg { z-index: 1; flex: none; position: absolute; inset-inline-end: -3px; bottom: -3px; width: 13px; height: 13px; border-radius: 50%; display: grid; place-items: center; font-size: 8px; line-height: 1; box-shadow: 0 0 0 1.5px #fff }
+  .bdg.own { background: #F5B301; color: #fff } .bdg.lead { background: var(--blue); color: #fff; font-weight: 800 }
+  .ppl .avadd { width: 24px; height: 24px; margin-inline-start: 4px; font-size: 13px }
+  .ppl .sep { width: 1px; height: 18px; background: var(--line); margin: 0 6px }
+  .card2 { width: 280px; background: #fff; border-radius: 12px; box-shadow: 0 10px 30px rgba(24,35,63,.18); border: 1px solid var(--line); padding: 8px }
+  .card2 .h { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); padding: 6px 8px 4px }
+  .card2 .r { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; font-size: 13.5px } .card2 .r:hover { background: var(--hover) }
+  .card2 .r .p { position: relative; display: inline-flex } .card2 .r .av { width: 26px; height: 26px; font-size: 9.5px }
+  .card2 .r small { margin-inline-start: auto; color: var(--faint); font-size: 12px } .card2 .add { color: var(--blue); font-weight: 600 }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; color: var(--label); font-size: 13px; margin-top: 12px } .legend span { display: inline-flex; align-items: center; gap: 6px } .legend .bdg { display: grid !important; gap: 0 !important; position: static; box-shadow: none; width: 15px; height: 15px; font-size: 9px }
+
+  /* v4b: subtle date before the stage; priority beside the title */
+  .act.soft { gap: 10px }
+  .due { color: var(--label); font-size: 13.5px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px; margin-inline-start: -6px; border-radius: 6px }
+  .due:hover { background: var(--hover) } .due .late { font-weight: 600 } .due .ic { color: var(--faint) }
+  .arrow { color: var(--faint); font-size: 13px }
+  .prio { flex: none; margin-top: 9px; height: 26px; padding: 0 9px; border-radius: 13px; background: var(--chip); color: var(--label); font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px }
+  .prio.hi { background: #FDE8EC; color: var(--red) }
+  .phone .prio { margin-top: 3px }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="page">A task's fields: owner and assignees together</h1>
+  <p class="lead">Spec 031, fourth preview. The owner and the assignees are one group of avatars next to the title. A small badge says who is who: ★ for the owner, 1 for the lead assignee. Next to the title: the priority, then the people. Under the title, quietly: the due date, then the stage as a plain dropdown showing only the current stage. "Shows in" is a quiet grey line; Time estimate is hidden; assignees are avatars only. Every control works as today.</p>
+
+  <h2 class="sec">Desktop: the task panel</h2>
+  <div class="panel" role="img" aria-label="Task panel, third pass">
+    <div class="main">
+      <div class="top"><span class="mark">S</span><b>The Strategy Community</b> / Carousel</div>
+
+            <div class="trow">
+        <h1 class="title">Retreat 26 - Carousel 1</h1>
+        <span class="prio" title="Priority: Normal">⚑ Normal</span>
+        <span class="ppl" title="Owner and assignees"><span class="p" title="Owner: Raneem Sarhaan"><span class="av" style="background:#6E8F06">RS</span><span class="bdg own">★</span></span><span class="sep"></span><span class="p" title="Lead assignee: Noran Elsayed"><span class="av" style="background:#2E9E45">NE</span><span class="bdg lead">1</span></span><span class="p" title="Assignee: Mona Adel"><span class="av" style="background:#3563E9">MA</span></span><span class="avadd">+</span></span>
+      </div>
+
+      <!-- subtle due date → stage (priority and people sit next to the title) -->
+      <div class="act soft">
+        <span class="due" title="Due date"><span class="ic">📅</span>Due Mon 23 Nov <span class="late">· 9 days late</span></span>
+        <span class="arrow">→</span>
+        <span class="sel" title="Stage"><span class="sd"></span>F-Check <span class="car">▾</span></span>
+      </div>
+
+      <!-- details: filled only, no Time estimate, no Owner, no Shows in -->
+      <div class="det">
+        <div class="row"><span class="lbl">Brand</span><span class="val"><span class="mark">S</span> The Strategy Community</span></div>
+        <div class="row"><span class="lbl">Type</span><span class="val"><span class="chip">▤ Article</span></span></div>
+        <div class="row"><span class="lbl">Theme</span><span class="val"><span class="chip th">Post- Retreat 26</span></span></div>
+        <span class="addf">＋ Add a field</span>
+      </div>
+
+      <!-- 4. shows in: subtle -->
+      <div class="shows">Also in <i class="d">Design</i><i class="m">Digital Media</i></div>
+
+      <div class="need">⚠ <span>Before <b>Ready to Publish</b>: add a <b>Cover image</b>.</span><span class="go">Add</span></div>
+      <div class="facts">In F-Check since Wed 2 Dec · 10-stage pipeline · Created 18 Nov by Raneem</div>
+
+      <hr>
+      <div class="desc"><h3>Description</h3><p>Carousel recap of the retreat: five slides, quotes from the panel, CTA to the community page…</p></div>
+    </div>
+    <div class="side"><h3>Activity</h3><ul><li><b>Noran</b> moved this to F-Check · 2 Dec</li><li><b>Raneem</b> set the due date · 20 Nov</li><li><b>Raneem</b> created this task · 18 Nov</li></ul></div>
+  </div>
+
+  <h2 class="sec">Click details</h2>
+  <div class="demo">
+    <div class="card">
+      <b>The stage dropdown: the current stage only, the list on click</b>
+      <div style="margin-top:10px"><span class="sel" style="border-color:var(--blue)"><span class="sd"></span>F-Check <span class="car">▾</span></span></div>
+      <div class="menu stmenu" style="margin-top:6px">
+        <div class="i" style="--c:#94A3B8">Idea</div>
+        <div class="i" style="--c:#3563E9">Writing</div>
+        <div class="i" style="--c:#8B5CF6">Design</div>
+        <div class="i on" style="--c:#F08C00">F-Check ✓</div>
+        <div class="i" style="--c:#2E9E45">Ready to Publish</div>
+        <div class="i" style="--c:#0F766E">Published</div>
+      </div>
+    </div>
+    <div class="card">
+      <b>One group, a badge for each role. Click it to see and change who is who.</b>
+      <div style="margin-top:12px"><span class="ppl" style="border-color:var(--blue)" title="Owner and assignees"><span class="p" title="Owner: Raneem Sarhaan"><span class="av" style="background:#6E8F06">RS</span><span class="bdg own">★</span></span><span class="sep"></span><span class="p" title="Lead assignee: Noran Elsayed"><span class="av" style="background:#2E9E45">NE</span><span class="bdg lead">1</span></span><span class="p" title="Assignee: Mona Adel"><span class="av" style="background:#3563E9">MA</span></span><span class="avadd">+</span></span></div>
+      <div class="card2" style="margin-top:6px">
+        <div class="h">Owner</div>
+        <div class="r"><span class="p"><span class="av" style="background:#6E8F06">RS</span><span class="bdg own">★</span></span>Raneem Sarhaan<small>Change</small></div>
+        <div class="h">Assignees</div>
+        <div class="r"><span class="p"><span class="av" style="background:#2E9E45">NE</span><span class="bdg lead">1</span></span>Noran Elsayed<small>Lead</small></div>
+        <div class="r"><span class="p"><span class="av" style="background:#3563E9">MA</span></span>Mona Adel<small>Make lead · ✕</small></div>
+        <div class="r add">＋ Add someone</div>
+      </div>
+      <div class="legend"><span><span class="bdg own">★</span>Owner</span><span><span class="bdg lead">1</span>Lead assignee</span><span><span class="av" style="background:#94A3B8;width:15px;height:15px;font-size:7px">·</span>Assignee</span></div>
+    </div>
+  </div>
+
+  <h2 class="sec">Phone</h2>
+  <div class="phone" role="img" aria-label="Phone">
+    <div class="trow" style="flex-wrap:wrap;row-gap:0;margin-bottom:8px"><h1 class="title" style="flex-basis:100%">Retreat 26 - Carousel 1</h1><span class="prio" title="Priority: Normal">⚑ Normal</span><span class="ppl" title="Owner and assignees"><span class="p" title="Owner: Raneem Sarhaan"><span class="av" style="background:#6E8F06">RS</span><span class="bdg own">★</span></span><span class="sep"></span><span class="p" title="Lead assignee: Noran Elsayed"><span class="av" style="background:#2E9E45">NE</span><span class="bdg lead">1</span></span><span class="avadd">+</span></span></div>
+    <div class="act soft">
+      <span class="due"><span class="ic">📅</span>Due 23 Nov <span class="late">· 9 days late</span></span>
+      <span class="arrow">→</span>
+      <span class="sel"><span class="sd"></span>F-Check <span class="car">▾</span></span>
+    </div>
+    <div class="det">
+      <div class="row"><span class="lbl">Brand</span><span class="val">The Strategy Co…</span></div>
+      <div class="row"><span class="lbl">Type</span><span class="val"><span class="chip">▤ Article</span></span></div>
+      <div class="row"><span class="lbl">Theme</span><span class="val"><span class="chip th">Post- Retreat 26</span></span></div>
+      <span class="addf">＋ Add a field</span>
+    </div>
+    <div class="shows">Also in <i class="d">Design</i><i class="m">Digital Media</i></div>
+  </div>
+
+  <h2 class="sec">What changed (second → fourth preview)</h2>
+  <div class="cmp">
+    <div class="card"><b>1. Stage</b><span>A plain dropdown with the current stage only. The "→ next stage" button is gone; moving on is in the dropdown.</span></div>
+    <div class="card"><b>2. Due date + priority</b><span>The due date is quiet grey text under the title (red only when late), followed by → and the stage. The priority is a small pill right after the title.</span></div>
+    <div class="card"><b>3 + 6. Owner and assignees</b><span>One group next to the title: the owner (★), a thin divider, then the assignees (lead marked 1). Names on hover; one click opens a small card to change any of them.</span></div>
+    <div class="card"><b>4. Shows in</b><span>One quiet grey line, "Also in ● Design ● Digital Media", instead of coloured chips in the list.</span></div>
+    <div class="card"><b>5. Time estimate</b><span>Hidden from the panel. It stays on the sheets, where it is edited today.</span></div>
+    
+  </div>
+</div>
+</body>
+</html>

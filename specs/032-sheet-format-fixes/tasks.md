@@ -130,3 +130,7 @@ Stories (spec.md):
 ## Implementation strategy
 
 MVP is US1 + US2, the two P1 bugs: wrap shows everywhere, and each sheet keeps its own formatting. US3 and US4 follow in the same PR, since they share the audit check and the auto-height code. Total: 28 tasks.
+
+## Phase 8: Convergence
+
+- [X] T029 Save hand-set row heights on every board sheet under its own key (Design, Planning, a brand's board tab, My tasks), not only Content and Video. Make `setLinkedRowHeights` and `board-data.ts` accept the sheet's `tasks:…` key (`linked_row_heights.sheet_kind` is text, so there's no schema change), with the same access check (`src/lib/sheet-access.ts`). Pass `heights`/`saveHeights` for the open sheet's key in `src/components/content/ContentSheet.tsx` (today `sheetId === 'content'` only), `src/components/kanban/KanbanBoard.tsx` and `src/components/views/TaskSheet.tsx`. Add a `format-audit.cjs` assertion: a row resized on Design keeps its height after reload, and the same task's row on Content is unchanged. Per 032 FR-002, US1/AC2 (partial)

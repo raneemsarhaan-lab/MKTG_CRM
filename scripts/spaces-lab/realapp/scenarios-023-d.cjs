@@ -93,9 +93,13 @@ module.exports = (EMAIL, psql, ok) => {
         const inProject = () => Number(psql(`select count(*) from tasks where project_id='${project}' and name='${name}'`))
         try {
           await go(`/spaces/planning?view=board&task=${src}`)
+          // Spec 031: a task that doesn't repeat yet shows Repeat behind "＋ Add a field".
+          await page.waitForSelector('[data-tp-add]'); await page.click('[data-tp-add]'); await page.click('[data-tp-add-item="repeat"]')
           await page.waitForSelector('[data-repeat]')
           ok((await page.getAttribute('[data-repeat]', 'data-repeat-on')) === 'false', 'doesn’t repeat yet')
-          await page.click('[data-repeat-open]')
+          // Picked from the menu, the row opens its editor; open it only if it isn't open yet.
+          await page.waitForTimeout(400)
+          if (!(await page.isVisible('[data-repeat-freq]'))) await page.click('[data-repeat-open]')
           await page.selectOption('[data-repeat-freq]', 'weeks')
           if ((await page.getAttribute('[data-repeat-day="0"]', 'aria-pressed')) !== 'true') await page.click('[data-repeat-day="0"]')
           if (min > 0) {

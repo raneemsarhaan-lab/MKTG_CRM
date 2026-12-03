@@ -33,7 +33,7 @@ export interface CardFieldsData {
   /** Fields (25 Nov 2026): custom fields promoted to Standard (on in every Space). */
   promoted: string[]
   /** Owner, 26 Nov 2026: themes and their pillars, for a card's Theme › Pillar line and its editor. */
-  themes: { id: string; name: string; pillars: { id: string; name: string }[] }[]
+  themes: { id: string; name: string; pillars: { id: string; name: string }[]; campaign?: boolean; campaign_color?: string | null }[]
 }
 
 /**
