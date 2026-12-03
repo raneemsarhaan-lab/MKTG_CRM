@@ -308,3 +308,21 @@ Brand views, full load    board 2490 · list 1466 · sheet 482 · calendar 887 �
 ```
 
 Clicks are about twice as fast again (median about 0.7 s, from 1.7 s). The brand Board now meets SC-003 (0.83 s, target 1 s). The Space click target (0.6 s) is close, but not met on every click.
+
+### Follow-up: leave empty task fields out of page data (3 Dec 2026, Phase 9)
+
+After Phase 8, 40% of the tasks' share of a Space page was fields holding nothing (`null`, `''`, `false`, `[]`, `{}`). The server now leaves out a field that holds its empty value (`TASK_BLANKS` in `src/lib/board-hydrate.ts`), and the browser puts it back when it hydrates the board, so every reader sees the same task.
+
+Measured on a rebuilt lab database (302 tasks, every task in its Spaces), main and this change side by side on the same data:
+
+```text
+                              main          + empty fields left out
+Page data (RSC)
+  Space content               1040 KB       829 KB   (−20%)
+  My tasks (/me)               664 KB       528 KB   (−20%)
+Full page (HTML)
+  Space content               1391 KB      1156 KB   (−17%)
+  Space design                1311 KB      1078 KB   (−18%)
+```
+
+Click times are the same within noise on this smaller database (about 0.3–0.7 s on both, 40 ms / 9 Mbps, 4× CPU). The gain is in what each first load downloads and parses, which matters most on slow connections. The Space HTML target (600 KB) is still missed.

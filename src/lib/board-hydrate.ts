@@ -15,13 +15,54 @@ type HydratableBoard = { initialTasks: HydratableTask[]; brands: Ref[]; members:
 
 const done = new WeakMap<object, object>()
 
-/** One task with its brand and people objects, taken from the lists by id. */
+/**
+ * Spec 034 follow-up: what each task field holds when it is empty. Board data leaves a field out when it
+ * holds exactly this (about 40% of a Space's page data was empty values), and `hydrateTask` puts it back,
+ * so every reader sees the same task as before. 'array' and 'object' mean an empty [] or {}; each task gets
+ * its own copy back.
+ */
+export const TASK_BLANKS: Readonly<Record<string, null | '' | false | 'array' | 'object'>> = {
+  brand_id: '', content_type_label: '', project_id: null, project: null, assignee_id: null, assignee_ids: 'array',
+  tag_ids: 'array', assignee_hours: 'object', assignee_via: 'object', nine_stage: false, due_date: null,
+  start_date: null, repeat_rule_id: null, publish_date: null, due_manual: false, media_board: null,
+  content_task_id: null, auto_linked_at: null, migrated_simple: false, plan_step: null, parent_task_id: null,
+  parent: null, subtasks: 'array', published_url: null, from_sheet: null, post_url: null, pillar_id: null,
+  simple_status: null, dropped_at: null, clip: null, comments: 'array', attachments: 'array', stage_roles: null,
+  space_sla_days: null,
+}
+const BLANK_KEYS = Object.keys(TASK_BLANKS)
+
+function isBlank(v: unknown, b: (typeof TASK_BLANKS)[string]): boolean {
+  if (b === 'array') return Array.isArray(v) && v.length === 0
+  if (b === 'object') return !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 0
+  return v === b
+}
+
+/** The task without its empty fields (see `TASK_BLANKS`) and without fields set to undefined. Server side. */
+export function stripBlanks<T extends object>(t: T): T {
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(t)) {
+    if (v === undefined) continue
+    if (k in TASK_BLANKS && isBlank(v, TASK_BLANKS[k])) continue
+    out[k] = v
+  }
+  return out as T
+}
+
+/** One task with its empty fields restored and its brand and people objects taken from the lists by id. */
 export function hydrateTask<T extends HydratableTask>(t: T, brands: Map<string, Ref>, members: Map<string, Ref>): T {
-  const brand = t.brand === undefined && t.brand_id ? brands.get(t.brand_id) : undefined
+  let blanks: Record<string, unknown> | null = null
+  for (const k of BLANK_KEYS) {
+    if (k in t) continue
+    const b = TASK_BLANKS[k]
+    ;(blanks ??= {})[k] = b === 'array' ? [] : b === 'object' ? {} : b
+  }
+  const brandId = blanks && 'brand_id' in blanks ? '' : t.brand_id
+  const brand = t.brand === undefined && brandId ? brands.get(brandId) : undefined
   const owner = t.task_owner === undefined && t.task_owner_id ? members.get(t.task_owner_id) : undefined
   const lead = t.assignee === undefined && t.assignee_id ? members.get(t.assignee_id) : undefined
-  if (!brand && !owner && !lead) return t
-  return { ...t, ...(brand ? { brand } : {}), ...(owner ? { task_owner: owner } : {}), ...(lead ? { assignee: lead } : {}) }
+  if (!blanks && !brand && !owner && !lead) return t
+  return { ...blanks, ...t, ...(brand ? { brand } : {}), ...(owner ? { task_owner: owner } : {}), ...(lead ? { assignee: lead } : {}) }
 }
 
 /** The board data with every task's brand and people objects in place. */

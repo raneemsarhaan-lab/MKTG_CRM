@@ -487,8 +487,25 @@ export async function runPure(bundle, root) {
     eq(out.initialTasks[0].brand === brand && out.initialTasks[0].task_owner === own && out.initialTasks[0].assignee === lead, true, 'brand, owner and lead come from the lists, by reference')
     eq(out.initialTasks[1].brand === kept, true, 'a brand already on the task is left alone')
     eq(h.hy.hydrateBoard(data) === out, true, 'the same data gives the same result (memoised)')
-    const full = { brands: [brand], members: [own], initialTasks: [{ id: 't3', brand_id: 'b1', brand }] }
+    const whole = Object.fromEntries(Object.entries(h.hy.TASK_BLANKS).map(([k, b]) => [k, b === 'array' ? [] : b === 'object' ? {} : b]))
+    const full = { brands: [brand], members: [own], initialTasks: [{ ...whole, id: 't3', brand_id: 'b1', brand }] }
     eq(h.hy.hydrateBoard(full) === full, true, 'nothing to add: the data comes back as it was')
+
+    // Empty fields stay out of the page data and come back in the browser, as they were.
+    const empty = { ...whole, id: 't4', name: 'Empty', status: 'todo', task_owner_id: 'm1', platform: undefined }
+    const slim = h.hy.stripBlanks(empty)
+    eq(Object.keys(slim).sort().join(','), 'id,name,status,task_owner_id', 'an empty task travels with its id, name, status and owner only')
+    const odd = h.hy.stripBlanks({ id: 't5', brand_id: null, due_date: '', tag_ids: ['x'], assignee_hours: { m1: 2 }, nine_stage: true })
+    eq(JSON.stringify(odd), JSON.stringify({ id: 't5', brand_id: null, due_date: '', tag_ids: ['x'], assignee_hours: { m1: 2 }, nine_stage: true }), 'a value in another empty form, or a filled one, travels as it is')
+    const two = h.hy.hydrateBoard({ brands: [brand], members: [own], initialTasks: [slim, h.hy.stripBlanks({ ...whole, id: 't6', name: 'B', status: 'todo', task_owner_id: 'm1', brand_id: 'b1' })] })
+    const back = two.initialTasks[0]
+    const { platform: _p, ...expected } = empty
+    void _p
+    eq(JSON.stringify(Object.fromEntries(Object.keys(expected).map(k => [k, back[k]]))), JSON.stringify(expected), 'hydrate restores every field as it was')
+    eq(back.task_owner === own, true, 'the owner still comes from the list')
+    eq(back.subtasks !== two.initialTasks[1].subtasks && back.tag_ids !== two.initialTasks[1].tag_ids && back.assignee_hours !== two.initialTasks[1].assignee_hours, true, 'restored arrays and objects are fresh for each task')
+    eq(two.initialTasks[1].brand === brand && two.initialTasks[1].brand_id === 'b1', true, 'a kept brand id brings its brand from the list')
+    eq(back.brand === undefined && back.brand_id === '', true, 'an empty brand stays empty')
   })
   return results
 }
