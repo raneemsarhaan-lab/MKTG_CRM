@@ -20,6 +20,17 @@ const sql = q => execSync(`psql "${DB}" -qAt`, { input: q }).toString().trim()
 const ADMIN = sql(`select email from members where access='admin' and password_hash is not null order by created_at limit 1`)
 const BRAND = sql(`select b.id from brands b left join tasks t on t.brand_id=b.id group by b.id order by count(t.id) desc limit 1`)
 const median = a => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)]
+// Each page reopens on the last view used there (a Board draws far more than a Sheet), and runs of this
+// tool or the labs change it. Pin every measured page to one view (VIEW, default the Board) so runs compare.
+const VIEW = process.env.VIEW || 'board'
+{
+  const adminId = sql(`select id from members where email='${ADMIN}'`)
+  const space = k => sql(`select id from team_spaces where key='${k}'`)
+  for (const n of [`space:${space('content')}`, `space:${space('design')}`, `space:${space('content')}:brand:${BRAND}`, `brand:${BRAND}`]) {
+    sql(`update members set view_prefs = jsonb_set(coalesce(view_prefs, '{}'::jsonb), '{${n}}', coalesce(view_prefs->'${n}', '{}'::jsonb) || '{"last":"${VIEW}"}'::jsonb) where id='${adminId}'`)
+  }
+  console.log(`Pages pinned to the ${VIEW} view`)
+}
 
 ;(async () => {
   const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] })

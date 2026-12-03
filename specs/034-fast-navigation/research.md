@@ -242,7 +242,39 @@ Targets missed:
 | Frame on click | none | 0.06–0.15 s typical | ≤ 0.1 s (mostly) |
 | Brand Board, full load | 2.1–2.3 s | 2.1 s | ≤ 1 s ✗ |
 
+### Re-measured with every page on its Board view (3 Dec 2026)
+
+The numbers above were taken on whatever view each page last showed. Each page reopens on its last view, and runs of the tool and the labs change it: the brand page above was on a lighter view, for example. So `nav-speed.cjs` now pins every measured page to one view first (`VIEW`, default `board`). main and this branch were then measured the same way, on the same 420-task copy, one after the other. main ran on the copy's database, which already has this spec's three indexes, so main's server times are a little better than main alone would give.
+
+```text
+                          main (before)                    this branch (after)
+Full loads                server ms   HTML KB              server ms   HTML KB
+  Space content           389         4370                 191         2130
+  Space design            310         3056                 111         1076
+  Space › brand folder    377         4066                 168         1965
+  Brand                   478         4410                 185         2085
+  My tasks                377         3156                 130         1318
+Clicks, 3 rounds          page ready ms / KB page data     page ready ms / KB page data
+  Content → Design        2175/2159  1487/515  1242/622    1112/433  814/0   728/0
+  Design → Content        5471/815   2763/754  2851/572    1921/0    1215/0  3285/0
+  Content → folder        3115/673   2820/628  3704/395    1318/611  1429/0  1665/0
+  Folder → brand          4770/417   3665/333  2831/713    1864/52   2129/0  1540/0
+  Brand → Content         2888/696   3477/564  2770/700    1370/0    1851/0  2082/0
+Brand views, full load    board 2515 · list 2094 · sheet 1540 · calendar 1642 · workload 1155
+                                                           board 2595 · list 1126 · sheet 735 · calendar 609 · workload 457
+```
+
+What this shows:
+
+- **Pages:** about half the size (a third for Design). The server takes half the time or less.
+- **Clicks:** take about half as long.
+- **Going back:** a page visited in the last minute sends no data at all. On main, every click sent 330–750 KB.
+- **The frame:** on a first visit it shows in 0.16–0.33 s.
+
+On the Board view the click targets are still missed. The time left is the browser drawing the Board from memory: 175+ cards at 4× CPU slowdown take 0.7–2.5 s. This is not the network and not the server.
+
 **What is left, and why** (T038, raised with the owner):
+- On a Board, most of the remaining time is drawing: each card is a full component with its cover, chips and menus. Chunked columns limit each column to 30, but five or more columns still draw 150+ cards. Lighter cards, or drawing only the cards on screen, would address this directly.
 - The Content Space holds 355 of the 420 tasks, so loading only its own tasks barely shrinks it; what remains is about 1.5 KB per task spread over ~52 small fields (attachments 14 %, then ids and dates). Next steps that stay within the plan: leave out empty fields (restored in the browser, as brands are), send Space memberships compactly, and load Published work only when shown (Published is hidden by default, and was 349 of 452 Content cards in the 1 Dec audit).
 - The brand Board's full load is dominated by the browser parsing ~1 MB of page data and React drawing it; chunked columns cut the cards drawn, not the data parsed. The same data steps above apply.
 - Going further (the ClickUp model, a browser-side copy of the workspace, R8) needs a constitution §VI change.
