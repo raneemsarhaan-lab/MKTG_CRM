@@ -14,7 +14,9 @@ export function setWorkWeekend(days: number[] | null | undefined) {
   if (Array.isArray(days) && days.length < 7) workWeekend = [...days]
 }
 export const getWorkWeekend = () => workWeekend
-const cairoDay = (d: Date) => dtf('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
+// Spec 034 follow-up: kept once made; looking it up in the formatter cache cost a JSON key per call, on every card.
+let cairoFmt: Intl.DateTimeFormat | null = null
+const cairoDay = (d: Date) => (cairoFmt ??= dtf('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' })).format(d)
 const utcOf = (iso: string) => new Date(`${iso}T00:00:00Z`)
 
 /** Working days from `from` to `to`, counted on Cairo days (the day `from` is in doesn't count; `to`'s does). */
@@ -24,7 +26,12 @@ export function businessDaysBetween(from: Date, to: Date, weekend: number[] = wo
   const end = utcOf(cairoDay(to))
   if (cur >= end) return 0
   const off = new Set(weekend)
-  let count = 0
+  // Spec 034 follow-up: whole weeks at once, then the days left over. Counting day by day cost every card
+  // about 300 steps per draw on imported tasks, most of a revisited Space's drawing time.
+  const days = Math.round((end.getTime() - cur.getTime()) / 86_400_000)
+  const perWeek = [0, 1, 2, 3, 4, 5, 6].filter(d => !off.has(d)).length
+  let count = Math.floor(days / 7) * perWeek
+  cur.setUTCDate(cur.getUTCDate() + Math.floor(days / 7) * 7)
   while (cur < end) {
     cur.setUTCDate(cur.getUTCDate() + 1)
     if (!off.has(cur.getUTCDay())) count++

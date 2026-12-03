@@ -28,8 +28,9 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/
 export const isDay = (v: unknown): v is string => typeof v === 'string' && ISO.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`))
 
 /** Today's date in Cairo, YYYY-MM-DD. */
+let cairoFmt: Intl.DateTimeFormat | null = null
 export function cairoToday(now: Date = new Date()): string {
-  return dtf('en-CA', { timeZone: CAIRO, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
+  return (cairoFmt ??= dtf('en-CA', { timeZone: CAIRO, year: 'numeric', month: '2-digit', day: '2-digit' })).format(now)
 }
 
 /** A day as a Date at UTC midnight (for arithmetic and the database's date columns). */
@@ -91,6 +92,7 @@ export function isOverdue(task: { due_date?: string | null; status?: string; kin
   return !done && task.due_date.slice(0, 10) < today
 }
 
+const daysWritten = new Map<string, string>()
 /**
  * The one way Momentum writes a day: "Tue 15 Dec", with the year when it
  * isn't this year ("Tue 15 Dec 2027"). Arabic uses the same parts.
@@ -100,6 +102,17 @@ export function formatDay(iso: string | null | undefined, locale = 'en', today: 
   const day = iso.slice(0, 10)
   if (!isDay(day)) return ''
   const withYear = day.slice(0, 4) !== today.slice(0, 4)
+  // Spec 034 follow-up: the same day is written on many cards at every draw; each is worked out once.
+  const key = `${locale}|${day}|${withYear ? 'y' : ''}`
+  const hit = daysWritten.get(key)
+  if (hit !== undefined) return hit
+  const out = writeDay(day, locale, withYear)
+  if (daysWritten.size > 2000) daysWritten.clear()
+  daysWritten.set(key, out)
+  return out
+}
+
+function writeDay(day: string, locale: string, withYear: boolean): string {
   // Built from its parts so every locale reads weekday, day, month[, year] with plain spaces.
   const parts = dtf(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', {
     timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}),
