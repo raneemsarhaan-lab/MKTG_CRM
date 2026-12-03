@@ -294,7 +294,7 @@ Stories (spec.md):
 
 Each step is measured with `nav-speed.cjs` and noted in `research.md`. If US4 ends with a target still missed, stop and raise R8 with the owner.
 
-Total: 42 tasks, plus 3, 3 and 3 in the follow-up phases below.
+Total: 42 tasks, plus 3, 3, 3 and 2 in the follow-up phases below.
 
 ## Phase 8: Follow-up — draw a screen's worth of cards first
 
@@ -320,3 +320,10 @@ After Phase 9, attachments were 60% of a Space page's task data (314 of 521 KB),
 - [X] T049 [US3] In `src/lib/board-hydrate.ts`, each attachment leaves out its `task_id` (always its own task's id) and its `size_bytes`, `content_type` and `link_role` when they hold null (`ATTACHMENT_BLANKS`); `hydrateTask` puts them back.
 - [X] T050 [US1] `taskSpaces` travels packed: the task ids in order, with indexes into short lists of Spaces and of how each row was added (`packTaskSpaces` in `loadBoardData`). `useWithOpenTask` and `hydrateBoard` unpack it before anything reads it (`unpackTaskSpaces`), giving back the same rows in the same order.
 - [X] T051 Add round-trip checks for both to `board-hydrate` in `scripts/sheet-lab/pure.mjs`. Re-run `fast-nav.cjs`, `task-panel-fields.cjs`, `context-menu.cjs` and the spaces-lab scenarios `board speed dates 021 022 024 026 027`, check a task's files on its card and in its panel, and record the sizes in `research.md`.
+
+## Phase 11: Follow-up — messages in a script the browser keeps
+
+Every full page load carried the whole message catalogue for its language inside the page (186 KB in English, 256 KB in Arabic), although nearly every section of it is used in the browser somewhere. Nothing changes on screen, so no new design is needed.
+
+- [X] T052 [US1] In `src/app/layout.tsx`, the server's `NextIntlClientProvider` passes `messages={null}`, and `MessagesEn` / `MessagesAr` (`src/components/i18n/`) supply the catalogue from a script the browser keeps until the next deploy. Locale, time zone and formats still come from the server's provider.
+- [X] T053 Check both languages render with no raw keys, switching language live (cookie and refresh) and back, and the page sizes against main. Re-run `fast-nav.cjs`, `task-panel-fields.cjs`, `context-menu.cjs` and the spaces-lab scenarios `board speed dates 021 022 027`, and record the numbers in `research.md`.

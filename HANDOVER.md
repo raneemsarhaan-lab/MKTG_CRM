@@ -1182,6 +1182,8 @@ Stage 3, `c-check` — Managing Director sign-off on content — is optional.
 
 Arabic and English via `next-intl`. Message catalogues at `messages/ar.json` and `messages/en.json`.
 
+The browser gets its messages from a script of their own, not from each page (spec 034 follow-up): the root layout's `NextIntlClientProvider` passes the locale, time zone and formats with `messages={null}`, and `MessagesEn` / `MessagesAr` (`src/components/i18n/`) add the catalogue. The browser keeps that script until the next deploy. Server code keeps reading messages through `src/i18n/request.ts`. Both catalogues currently share one script (about 104 KB compressed).
+
 RTL is handled at the **layout and component level** — the `dir` attribute is set on the document root and layout primitives respond to it. It is not bolted onto individual screens. Language toggle lives in the sidebar (`src/components/shared/LangToggle.tsx`).
 
 ---

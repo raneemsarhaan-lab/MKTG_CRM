@@ -343,3 +343,16 @@ Design Space total       669 KB      522 KB   (−22%)
 ```
 
 Served, the Content Space page is now 982 KB of HTML (1156 KB after Phase 9, 1391 KB before it) and 675 KB of page data. What is left in attachments is mostly the links themselves.
+
+### Follow-up: messages in a script the browser keeps (3 Dec 2026, Phase 11)
+
+The root layout passed the whole message catalogue to the browser inside every page. Almost every section is used by browser code somewhere, so trimming it per page would be fragile. Instead the catalogue now comes from its own script, which the browser keeps until the next deploy (`Cache-Control: immutable`). Moving between pages never re-sent it, so only full loads change: opening the app, a refresh, a new tab or a link from a notification.
+
+```text
+Content Space, full load     main                  this change
+  English HTML               996 KB (163 KB gz)    833 KB (116 KB gz)   −29% compressed
+  Arabic HTML               1073 KB (176 KB gz)    840 KB (118 KB gz)   −33% compressed
+Messages script              —                     369 KB (104 KB gz), once per deploy
+```
+
+Turbopack put both catalogues in one script, so the first full load after a deploy downloads about 104 KB compressed once. Every full load after that saves 47 KB (English) or 58 KB (Arabic), so it pays for itself from the third full load. Splitting the script by language would need the catalogue loaded asynchronously before the page hydrates, so it is left as an option.
