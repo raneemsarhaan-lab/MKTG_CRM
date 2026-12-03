@@ -8,6 +8,7 @@
  * The Content and Video Spaces' Sheet tab is today's Content sheet and Video
  * sheet, unchanged (FR-012). Other Spaces get the task Sheet (TaskSheet).
  */
+import { hydrateBoard } from '@/lib/board-hydrate'
 import { ViewFieldEditing } from '@/components/fields/ViewFieldEditing'
 import { isMine, useMineScope } from './mine-scope'
 import { setWorkWeekend } from '@/lib/utils'
@@ -35,11 +36,13 @@ import { CalendarView, ListView, TaskPanel, TaskSheet, NodeWorkbook, TaskForm, S
 
 const brandShort = (b: { name: string; short_name?: string | null }) => b.short_name?.trim() || b.name
 
-export function SpacePage({ data, spaceId, brandId = null }: {
+export function SpacePage({ data: rawData, spaceId, brandId = null }: {
   data: BoardData; spaceId: string
   /** Spec 025: a Space › Brand folder — only this brand's tasks in the Space. */
   brandId?: string | null
 }) {
+  // Spec 034 (T009): brand and people objects back on each task (src/lib/board-hydrate.ts).
+  const data = hydrateBoard(rawData)
   setWorkWeekend(data.dueRule?.weekend)
   const t = useTranslations('spaces')
   const tv = useTranslations('views')

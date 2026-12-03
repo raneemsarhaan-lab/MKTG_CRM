@@ -22,7 +22,7 @@ Stories (spec.md):
 
 ## Phase 1: Setup
 
-- [ ] T001 Write the running-app check skeleton `scripts/spreadsheet-lab/realapp/fast-nav.cjs`.
+- [X] T001 Write the running-app check skeleton `scripts/spreadsheet-lab/realapp/fast-nav.cjs`.
   - Follow `task-panel-fields.cjs`:
     - log in the lab admin from the database (`access='admin'`, oldest with a password);
     - use the lab password;
@@ -32,18 +32,18 @@ Stories (spec.md):
   - Helper `taskIdsIn(text)`: extract the task ids, i.e. the UUIDs that follow `"id":"` inside `initialTasks`.
   - Each story's tasks add their own assertions (T013, T021, T031, T037).
   - End with `N passed, M failed`, and exit 1 on failure.
-- [ ] T002 [P] In `prisma/schema.prisma`, add the indexes `@@index([task_id])` on the `TaskComment` model (`task_comments`) and the `TaskAttachment` model (`task_attachments`), and `@@index([brand_id])` on `Task`.
+- [X] T002 [P] In `prisma/schema.prisma`, add the indexes `@@index([task_id])` on the `TaskComment` model (`task_comments`) and the `TaskAttachment` model (`task_attachments`), and `@@index([brand_id])` on `Task`.
   - Apply them to the lab DB: `DATABASE_URL=… npx prisma db push`.
   - Check with `\di` that `task_comments_task_id_idx`, `task_attachments_task_id_idx` and `tasks_brand_id_idx` exist (research R10).
-- [ ] T003 [P] Record the baseline. Build the copy with `bash scripts/perf/scale-copy.sh serve`, then run `THROTTLE=1 … node scripts/perf/nav-speed.cjs` (see quickstart §2). Paste the output under a "Baseline" heading at the end of `specs/034-fast-navigation/research.md`.
+- [X] T003 [P] Record the baseline. Build the copy with `bash scripts/perf/scale-copy.sh serve`, then run `THROTTLE=1 … node scripts/perf/nav-speed.cjs` (see quickstart §2). Paste the output under a "Baseline" heading at the end of `specs/034-fast-navigation/research.md`.
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T004 Add the scope type to `src/lib/board-data.ts`:
+- [X] T004 Add the scope type to `src/lib/board-data.ts`:
   - `export type BoardScope = 'all' | { space: string; brand?: string } | { brand: string | null } | { me: true }`;
   - `loadBoardData(member, opts: { withTasks?: boolean; scope?: BoardScope } = {})`, defaulting to `'all'`.
   - In this task, only thread the option through and return `scope` on the result (`data.scope`). Behaviour is unchanged.
-- [ ] T005 In `src/lib/board-data.ts`, add the task filter for a scope, `scopeWhere(scope, memberId)`, and its linked-task expansion (data-model "BoardData scope"):
+- [X] T005 In `src/lib/board-data.ts`, add the task filter for a scope, `scopeWhere(scope, memberId)`, and its linked-task expansion (data-model "BoardData scope"):
   1. Query the scope's task ids:
      - Space: `task_spaces.space_id`;
      - Space plus brand: also `brand_id`;
@@ -56,20 +56,20 @@ Stories (spec.md):
   3. Load the tasks with `where: { id: { in: ids } }`.
   4. Narrow to the loaded ids: `taskSpaces`, `fieldValues`, `sheetValues`, `taskSpaceStages`, `rowHeights` and `snoozes`.
   - `'all'` keeps today's queries exactly.
-- [ ] T006 In `src/lib/board-data.ts`, move the shared lists into `sharedLists()`:
+- [X] T006 In `src/lib/board-data.ts`, move the shared lists into `sharedLists()`:
   - the lists: members, brands, content types, SLA, Spaces, Space members, workspace settings, Space stages, task fields, type fields, milestones, tags and templates;
   - memoise them in a module-level `{ version, value, at }` keyed by `await changeVersion()` (`src/lib/change-version.ts`);
   - reuse the value while the version string is unchanged and not null, and re-read it when the version is null or older than 60 s;
   - the queries stay the same; `loadBoardData` reads from it (research R10).
-- [ ] T007 In `src/lib/content-rows-server.ts`, make `syncContentSheet` skip when it already ran for the current `changeVersion()`:
+- [X] T007 In `src/lib/content-rows-server.ts`, make `syncContentSheet` skip when it already ran for the current `changeVersion()`:
   - keep a module-level `lastSyncedVersion`;
   - if the version is null, run as today.
   - `loadBoardData` keeps calling it, so the call becomes free when nothing changed (research R10).
-- [ ] T008 Create `src/lib/board-hydrate.ts` (pure, client-safe): `hydrateBoard<T extends BoardData>(data: T): T`.
+- [X] T008 Create `src/lib/board-hydrate.ts` (pure, client-safe): `hydrateBoard<T extends BoardData>(data: T): T`.
   - For every task in `data.initialTasks`, set `brand` (from `data.brands` by `brand_id`) and `task_owner` / `assignee` (from `data.members` by id), but only when the field is missing.
   - Return the same object shape, memoised per `data` object with a `WeakMap`.
   - Readers that use `task.brand.*`, `task.task_owner.*` or `task.assignee.*` keep working once T023 stops sending those objects (research R3).
-- [ ] T009 Call `hydrateBoard` once where board data enters the browser, using `const data = useMemo(() => hydrateBoard(props.data), [props.data])` (or the same applied to the spread props):
+- [X] T009 Call `hydrateBoard` once where board data enters the browser, using `const data = useMemo(() => hydrateBoard(props.data), [props.data])` (or the same applied to the spread props):
   - `SpacePage` (`src/components/views/SpacePage.tsx`);
   - `BrandPage` (`src/components/views/BrandPage.tsx`);
   - `MyTasks` (`src/components/me/MyTasks.tsx`);

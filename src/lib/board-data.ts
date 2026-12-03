@@ -9,6 +9,8 @@ import { homeSpace, slaFor, stageRoles } from '@/lib/space-settings'
 import { setWorkWeekend } from '@/lib/utils'
 import { syncContentSheet } from '@/lib/content-rows-server'
 import { prisma } from '@/lib/prisma'
+import type { Prisma } from '@prisma/client'
+import { freshMemo } from '@/lib/fresh-memo'
 import { cleanFeatures, withResolvedFeatures } from '@/lib/brand-features'
 import { cairoToday, dayDate, ruleFromSettings } from '@/lib/due-dates'
 import { cleanFavourites } from '@/lib/favourites'
@@ -22,14 +24,99 @@ const privateSheets = (memberId: string) => ({
   NOT: [{ sheet: { startsWith: 'me:' } }, { AND: [{ sheet: { startsWith: 'tasks:me:' } }, { NOT: { sheet: `tasks:me:${memberId}` } }] }],
 })
 
-export async function loadBoardData(member: SessionMember, opts: { withTasks?: boolean } = {}) {
+/**
+ * Spec 034 (R4): which tasks a page loads.
+ * - `'all'`: every task (the Board, reports);
+ * - `{ space }`: the Space's tasks (task_spaces), with `brand` a Space › Brand folder;
+ * - `{ brand }`: a brand's tasks (`null`: the "No brand" page);
+ * - `{ me: true }`: tasks the member owns, leads, is assigned to or follows.
+ * Each scope also brings the tasks its tasks link to (content task, media tasks, parent, subtasks),
+ * and a Space brings the tasks its sheet rows point to, so links, chips and sheet rows still resolve.
+ */
+export type BoardScope = 'all' | { space: string; brand?: string } | { brand: string | null } | { me: true }
+
+/** Spec 034 (T005): the ids a scope loads, or null for every task. */
+async function scopedTaskIds(scope: BoardScope, memberId: string): Promise<string[] | null> {
+  if (scope === 'all') return null
+  const where: Prisma.TaskWhereInput =
+    'space' in scope ? { spaces: { some: { space_id: scope.space } }, ...(scope.brand ? { brand_id: scope.brand } : {}) }
+    : 'brand' in scope ? { brand_id: scope.brand }
+    : { OR: [{ task_owner_id: memberId }, { assignee_id: memberId }, { assignees: { some: { member_id: memberId } } }, { followers: { some: { member_id: memberId } } }] }
+  const [base, rows] = await Promise.all([
+    prisma.task.findMany({ where, select: { id: true, content_task_id: true, parent_task_id: true } }),
+    // A Space's sheet can hold rows for tasks in no Space (spec 026) and added tabs' rows; their tasks come too.
+    'space' in scope
+      ? prisma.contentRow.findMany({ where: { task_id: { not: null }, OR: [{ space_id: scope.space }, { space_id: null }, { sheet_id: { not: null } }] }, select: { task_id: true } })
+      : Promise.resolve([] as { task_id: string | null }[]),
+  ])
+  const ids = new Set<string>()
+  for (const t of base) { ids.add(t.id); if (t.content_task_id) ids.add(t.content_task_id); if (t.parent_task_id) ids.add(t.parent_task_id) }
+  for (const r of rows) if (r.task_id) ids.add(r.task_id)
+  if (ids.size) {
+    const linked = await prisma.task.findMany({ where: { OR: [{ content_task_id: { in: [...ids] } }, { parent_task_id: { in: [...ids] } }] }, select: { id: true } })
+    for (const t of linked) ids.add(t.id)
+  }
+  return [...ids]
+}
+
+/**
+ * Spec 034 (T006, R10): the lists every page needs and that are the same for every member, read once and
+ * kept in memory until anything changes (src/lib/fresh-memo.ts), instead of on every click.
+ */
+export function sharedLists() {
+  return freshMemo('board-shared-lists', async () => {
+    const [members, brands, contentTypes, slaRows, themes, spaces, spaceMembers, ws, spaceStages, taskFields, typeFields, milestones, tags, templates, contentRows] = await Promise.all([
+      prisma.member.findMany({ orderBy: { name: 'asc' } }),
+      prisma.brand.findMany({ orderBy: { name: 'asc' } }),
+      prisma.contentType.findMany({ orderBy: { label: 'asc' } }),
+      prisma.slaConfig.findMany(),
+      // The Content sheet's themes (sheet 2b): the sheet's own list, in its order, each pointing at its project.
+      prisma.contentSheetTheme.findMany({
+        orderBy: [{ position: 'asc' }, { created_at: 'asc' }],
+        select: {
+          id: true, position: true, pillar_order: true, space_id: true, sheet_id: true,
+          project: { select: {
+            id: true, name: true, brand_id: true, owner_id: true, frequency_count: true, frequency_period: true, audience: true, campaign: true, campaign_color: true,
+            pillars: { select: { id: true, name: true, sort_order: true } },
+          } },
+        },
+      }),
+      // Spec 021: team Spaces and who is in them — flat arrays beside the tasks, never a query per task (plan: SC-003).
+      prisma.teamSpace.findMany({ where: { archived_at: null }, orderBy: [{ sort_order: 'asc' }, { created_at: 'asc' }] }),
+      prisma.teamSpaceMember.findMany({ select: { space_id: true, member_id: true } }),
+      // Spec 021 (US4, R11): the workspace's default feature switches for brands.
+      prisma.workspaceSettings.findUnique({ where: { id: 1 }, select: { brand_feature_defaults: true, nine_stage_default: true, due_days_before: true, due_weekend_days: true, due_weekend_shift: true, standard_fields: true } }),
+      // Spec 022: Space stages.
+      prisma.spaceStage.findMany({ orderBy: [{ space_id: 'asc' }, { stage_id: 'asc' }, { position: 'asc' }] }),
+      // Spec 023: the field library, what each type carries, and milestones.
+      prisma.taskField.findMany({ orderBy: [{ position: 'asc' }, { created_at: 'asc' }] }),
+      prisma.taskTypeField.findMany({ orderBy: { position: 'asc' } }),
+      prisma.milestone.findMany({ orderBy: { day: 'asc' } }),
+      // Spec 023 (R8): the workspace's tags.
+      prisma.tag.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true, color: true } }),
+      // Spec 023 (US7): task templates, for + Task › From template.
+      prisma.taskTemplate.findMany({ orderBy: [{ type_label: 'asc' }, { name: 'asc' }] }),
+      // Sheet 2b: the Content sheet's rows.
+      prisma.contentRow.findMany({ orderBy: [{ position: 'asc' }] }),
+    ])
+    return { members, brands, contentTypes, slaRows, themes, spaces, spaceMembers, ws, spaceStages, taskFields, typeFields, milestones, tags, templates, contentRows }
+  })
+}
+
+export async function loadBoardData(member: SessionMember, opts: { withTasks?: boolean; scope?: BoardScope } = {}) {
   const now = new Date()
   // Speed audit SPD-03 (1 Dec 2026): a page that shows no tasks (a brand's Settings) skips them.
   const withTasks = opts.withTasks !== false
+  const scope: BoardScope = opts.scope ?? 'all'
   // Sheet 2b: every theme's pieces have rows, and linked rows follow their tasks.
+  // Spec 034 (T007): at most once per change (src/lib/content-rows-server.ts).
   if (withTasks) await syncContentSheet().catch(e => console.error('[content] sync failed', e))
-  const [tasks, members, brands, contentTypes, slaRows, themes, reads, snoozes, prefs, sheetColumns, sheetValues, rowHeights, spaces, spaceMembers, taskSpaces, linkedViews, ws, spaceStages, taskSpaceStages, taskFields, typeFields, fieldValues, milestones, tags, templates, contentRows] = await Promise.all([
+  // Spec 034 (T005): the scope's task ids (null: every task). Per-task lists below are narrowed to them.
+  const ids = withTasks ? await scopedTaskIds(scope, member.id) : []
+  const byTask = ids === null ? {} : { task_id: { in: ids } }
+  const [tasks, shared, reads, snoozes, prefs, sheetColumns, sheetValues, rowHeights, taskSpaces, taskSpaceStages, fieldValues] = await Promise.all([
     withTasks ? prisma.task.findMany({
+      ...(ids === null ? {} : { where: { id: { in: ids } } }),
       include: {
         brand:      true,
         // Names only — the card shows the project under the brand, and the
@@ -72,56 +159,24 @@ export async function loadBoardData(member: SessionMember, opts: { withTasks?: b
         { created_at: 'desc' },
       ],
     }) : Promise.resolve([]),
-    prisma.member.findMany({ orderBy: { name: 'asc' } }),
-    prisma.brand.findMany({ orderBy: { name: 'asc' } }),
-    prisma.contentType.findMany({ orderBy: { label: 'asc' } }),
-    prisma.slaConfig.findMany(),
-    // The Content sheet's themes (sheet 2b): the sheet's own list, in its order, each pointing at its project.
-    prisma.contentSheetTheme.findMany({
-      orderBy: [{ position: 'asc' }, { created_at: 'asc' }],
-      select: {
-        id: true, position: true, pillar_order: true, space_id: true, sheet_id: true,
-        project: { select: {
-          id: true, name: true, brand_id: true, owner_id: true, frequency_count: true, frequency_period: true, audience: true, campaign: true, campaign_color: true,
-          pillars: { select: { id: true, name: true, sort_order: true } },
-        } },
-      },
-    }),
+    sharedLists(),
     // The Inbox (spec 006): this member's read mentions, live put-offs and prefs.
     prisma.mentionRead.findMany({ where: { member_id: member.id }, select: { comment_id: true } }),
-    prisma.taskSnooze.findMany({ where: { member_id: member.id, until: { gt: now } }, select: { task_id: true, until: true } }),
+    prisma.taskSnooze.findMany({ where: { member_id: member.id, until: { gt: now }, ...byTask }, select: { task_id: true, until: true } }),
     prisma.member.findUnique({ where: { id: member.id }, select: { inbox_since: true, inbox_pinned: true, show_week: true, board_sorts: true, sheet_layouts: true, favourites: true } }),
     // Sheet columns the team has shaped, and custom values (spec 010).
     // Spec 021: a member's private My notes columns (sheet 'me:<id>') are never loaded for anyone's sheets.
     // T081: a My tasks sheet's columns ('tasks:me:<id>') reach only their owner.
     prisma.sheetColumn.findMany({ where: { deleted_at: null, ...privateSheets(member.id) }, include: { updater: { select: { name: true } } }, orderBy: { position: 'asc' } }),
-    prisma.sheetValue.findMany({ where: { column: { deleted_at: null, ...privateSheets(member.id) } }, select: { column_id: true, task_id: true, value: true } }),
+    prisma.sheetValue.findMany({ where: { column: { deleted_at: null, ...privateSheets(member.id) }, ...byTask }, select: { column_id: true, task_id: true, value: true } }),
     // Row heights on the linked sheets (spec 013 FR-045), shared by the team.
-    prisma.linkedRowHeight.findMany({ select: { sheet_kind: true, task_id: true, height: true } }),
-    // Spec 021: team Spaces, who is in them, and the Shows in rows — three flat
-    // arrays beside the tasks, never a query per task (plan: SC-003).
-    prisma.teamSpace.findMany({ where: { archived_at: null }, orderBy: [{ sort_order: 'asc' }, { created_at: 'asc' }] }),
-    prisma.teamSpaceMember.findMany({ select: { space_id: true, member_id: true } }),
-    prisma.taskSpace.findMany({ select: { task_id: true, space_id: true, added_via: true } }),
-    // Spec 021 (US3, R5): the Content and Video Spaces' words are their sheet's words.
-    prisma.sheet.findMany({ where: { linked_key: { in: ['linked_content', 'linked_video'] } }, select: { linked_key: true, view: true } }),
-    // Spec 021 (US4, R11): the workspace's default feature switches for brands.
-    prisma.workspaceSettings.findUnique({ where: { id: 1 }, select: { brand_feature_defaults: true, nine_stage_default: true, due_days_before: true, due_weekend_days: true, due_weekend_shift: true, standard_fields: true } }),
-    // Spec 022: Space stages and each task's sub-stage — two flat arrays, never a query per task.
-    prisma.spaceStage.findMany({ orderBy: [{ space_id: 'asc' }, { stage_id: 'asc' }, { position: 'asc' }] }),
-    prisma.taskSpaceStage.findMany({ select: { task_id: true, space_id: true, space_stage_id: true, stage_id: true } }),
-    // Spec 023: the field library, what each type carries, every value, and milestones — flat arrays.
-    prisma.taskField.findMany({ orderBy: [{ position: 'asc' }, { created_at: 'asc' }] }),
-    prisma.taskTypeField.findMany({ orderBy: { position: 'asc' } }),
-    prisma.taskFieldValue.findMany({ select: { task_id: true, field_id: true, value: true } }),
-    prisma.milestone.findMany({ orderBy: { day: 'asc' } }),
-    // Spec 023 (R8): the workspace's tags.
-    prisma.tag.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true, color: true } }),
-    // Spec 023 (US7): task templates, for + Task › From template.
-    prisma.taskTemplate.findMany({ orderBy: [{ type_label: 'asc' }, { name: 'asc' }] }),
-    // Sheet 2b: the Content sheet's rows.
-    prisma.contentRow.findMany({ orderBy: [{ position: 'asc' }] }),
+    prisma.linkedRowHeight.findMany({ where: byTask, select: { sheet_kind: true, task_id: true, height: true } }),
+    // Spec 021: the Shows in rows; spec 022: each task's sub-stage; spec 023: every field value.
+    prisma.taskSpace.findMany({ where: byTask, select: { task_id: true, space_id: true, added_via: true } }),
+    prisma.taskSpaceStage.findMany({ where: byTask, select: { task_id: true, space_id: true, space_stage_id: true, stage_id: true } }),
+    prisma.taskFieldValue.findMany({ where: byTask, select: { task_id: true, field_id: true, value: true } }),
   ])
+  const { members, brands, contentTypes, slaRows, themes, spaces, spaceMembers, ws, spaceStages, taskFields, typeFields, milestones, tags, templates, contentRows } = shared
   // Spec 032 (T029): each board sheet's own heights, by its key; Content and Video also under their names.
   const linkedRowHeights: { content: Record<string, number>; video: Record<string, number>; byKey: Record<string, Record<string, number>> } = { content: {}, video: {}, byKey: {} }
   for (const h of rowHeights) {
@@ -204,5 +259,7 @@ export async function loadBoardData(member: SessionMember, opts: { withTasks?: b
       showWeek: prefs?.show_week ?? false,
     },
     today,
+    // Spec 034 (T004): which tasks this page carries.
+    scope,
   }
 }

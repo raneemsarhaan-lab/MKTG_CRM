@@ -1,6 +1,7 @@
 'use client'
 
 import { useShowPublished } from '@/lib/use-show-published'
+import { hydrateBoard } from '@/lib/board-hydrate'
 import { bulkSetTaskSpace } from '@/actions/task-spaces'
 import { canActOn } from '@/lib/task-access'
 import { CardActionsProvider, useCardActions } from './CardActions'
@@ -169,7 +170,10 @@ interface KanbanBoardProps {
 
 const NO_INBOX: InboxState = { readIds: [], snoozes: {}, since: new Date(0).toISOString(), pinned: false, showWeek: false }
 
-export function KanbanBoard(props: KanbanBoardProps) {
+export function KanbanBoard(rawProps: KanbanBoardProps) {
+  // Spec 034 (T009): brand and people objects back on each task (src/lib/board-hydrate.ts); a no-op when a page already did it.
+  const hydrated = useMemo(() => hydrateBoard({ initialTasks: rawProps.initialTasks, brands: rawProps.brands ?? [], members: rawProps.members ?? [] }).initialTasks, [rawProps.initialTasks, rawProps.brands, rawProps.members])
+  const props = hydrated === rawProps.initialTasks ? rawProps : { ...rawProps, initialTasks: hydrated }
   const names = useMemo(() => new Map(props.initialTasks.map(x => [x.id, x.name])), [props.initialTasks])
   // Spec 024 (§3): inside a Space, its sheets' add rows use the Space's "New task label".
   const wrapLocale = useLocale()

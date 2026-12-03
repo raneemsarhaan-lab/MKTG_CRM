@@ -6,7 +6,7 @@
  * - the server time and HTML size of each page on a full load;
  * - for each click (Content → Design → Content → Content › brand → brand → Content, 3 rounds),
  *   the time from click to the new page's data being in and painted, and the page data it
- *   downloaded (compressed bytes on the wire, from the browser's counters);
+ *   received (bytes as they arrive, from the browser's counters);
  * - the brand page's views on a full load (Board, List, Sheet, Calendar, Workload).
  * With TARGETS=1 it checks the spec's SC-001 to SC-003 and exits 1 if one is missed.
  * Logs in the lab admin (oldest admin with a password) with the lab password.
@@ -42,7 +42,8 @@ const median = a => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)]
   await cdp.send('Network.enable')
   const urls = new Map(); let wire = 0
   cdp.on('Network.requestWillBeSent', e => urls.set(e.requestId, e.request.url))
-  cdp.on('Network.loadingFinished', e => { const u = urls.get(e.requestId) ?? ''; if (u.includes('_rsc=') && !u.includes('/api/')) wire += e.encodedDataLength })
+  // Counted as the bytes arrive: page data is streamed and may still be finishing when the page is drawn.
+  cdp.on('Network.dataReceived', e => { const u = urls.get(e.requestId) ?? ''; if (u.includes('_rsc=') && !u.includes('/api/')) wire += e.encodedDataLength || e.dataLength })
   if (THROTTLE) {
     await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: 9e6 / 8, uploadThroughput: 3e6 / 8 })
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
@@ -66,7 +67,7 @@ const median = a => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)]
   const route = [['Content → Design', '/spaces/design'], ['Design → Content', '/spaces/content'], ['Content → folder', `/spaces/content/${BRAND}`], ['Folder → brand', `/brands/${BRAND}`], ['Brand → Content', '/spaces/content']]
   const res = {}
   for (let round = 0; round < 3; round++) for (const [name, href] of route) (res[name] ??= []).push(await nav(href))
-  console.log(`\nClicks${THROTTLE ? ' (40 ms / 9 Mbps, CPU 4x)' : ''}: page ready ms / frame ms / KB page data on the wire`)
+  console.log(`\nClicks${THROTTLE ? ' (40 ms / 9 Mbps, CPU 4x)' : ''}: page ready ms / frame ms / KB page data received`)
   for (const [name, v] of Object.entries(res)) console.log(`  ${name.padEnd(18)} ${v.map(x => `${x.ms} / ${x.frameMs} / ${x.kb}KB`).join('   ')}`)
 
   console.log('\nBrand page views, full load (ms)')

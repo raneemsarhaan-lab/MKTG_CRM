@@ -475,5 +475,20 @@ export async function runPure(bundle, root) {
     eq(h.so.CAMPAIGN_COLORS.every(c => h.so.isCampaignColor(c)), true, 'all six are valid')
     eq(['#C8102E', 'campaign-7', '', null].some(c => h.so.isCampaignColor(c)), false, 'anything else is refused')
   })
+  // Spec 034 (T009): tasks sent with ids only get their brand and people back by reference.
+  check('board-hydrate', () => {
+    const brand = { id: 'b1', name: 'Forefront' }, own = { id: 'm1', name: 'Raneem' }, lead = { id: 'm2', name: 'Noran' }
+    const kept = { id: 'b2', name: 'Kept' }
+    const data = { brands: [brand], members: [own, lead], initialTasks: [
+      { id: 't1', brand_id: 'b1', task_owner_id: 'm1', assignee_id: 'm2' },
+      { id: 't2', brand_id: 'b1', brand: kept, task_owner_id: null, assignee_id: null },
+    ] }
+    const out = h.hy.hydrateBoard(data)
+    eq(out.initialTasks[0].brand === brand && out.initialTasks[0].task_owner === own && out.initialTasks[0].assignee === lead, true, 'brand, owner and lead come from the lists, by reference')
+    eq(out.initialTasks[1].brand === kept, true, 'a brand already on the task is left alone')
+    eq(h.hy.hydrateBoard(data) === out, true, 'the same data gives the same result (memoised)')
+    const full = { brands: [brand], members: [own], initialTasks: [{ id: 't3', brand_id: 'b1', brand }] }
+    eq(h.hy.hydrateBoard(full) === full, true, 'nothing to add: the data comes back as it was')
+  })
   return results
 }

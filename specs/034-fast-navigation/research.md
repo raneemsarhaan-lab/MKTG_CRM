@@ -174,3 +174,28 @@ Freshness:
 **Rationale**: this takes 48 queries down to about 10 per click, and the scoped task query uses an index.
 
 **Alternatives considered**: `unstable_cache` with tags. It is equivalent, but ties invalidation to every write path's `revalidateTag`. The change number already tracks every write.
+
+## Baseline (3 Dec 2026, before any spec 034 change)
+
+`THROTTLE=1 node scripts/perf/nav-speed.cjs` on the 420-task copy (`momentum_scale`). "Page ready" is the time from click to the new page drawn; "frame" is the same until the loading frames exist (US4); "KB" is the page data received for that click.
+
+```text
+Full loads (server time, HTML size)
+┌─────────┬────────────────────────┬──────────┬────────┐
+│ (index) │ page                   │ serverMs │ htmlKB │
+├─────────┼────────────────────────┼──────────┼────────┤
+│ 0       │ 'Space content'        │ 341      │ 2917   │
+│ 1       │ 'Space design'         │ 305      │ 2590   │
+│ 2       │ 'Space › brand folder' │ 319      │ 2591   │
+│ 3       │ 'Brand'                │ 334      │ 2610   │
+│ 4       │ 'My tasks'             │ 354      │ 3156   │
+└─────────┴────────────────────────┴──────────┴────────┘
+Clicks (40 ms / 9 Mbps, CPU 4x): page ready ms / frame ms / KB page data received
+  Content → Design   844 / 822 / 414KB   1318 / 475 / 548KB   939 / 429 / 495KB
+  Design → Content   2186 / 2106 / 325KB   991 / 882 / 383KB   712 / 647 / 633KB
+  Content → folder   462 / 435 / 680KB   472 / 446 / 506KB   466 / 431 / 510KB
+  Folder → brand     882 / 858 / 190KB   677 / 643 / 1725KB   698 / 667 / 616KB
+  Brand → Content    849 / 729 / 428KB   738 / 608 / 521KB   988 / 880 / 592KB
+Brand page views, full load (ms)
+  board 2117 · list 2304 · sheet 1182 · calendar 1490 · workload 1188
+```

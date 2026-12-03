@@ -7,6 +7,7 @@
  * Handed off. The List groups them as Working on, Handed off · I own it,
  * Planning and Published.
  */
+import { hydrateBoard } from '@/lib/board-hydrate'
 import { ViewFieldEditing } from '@/components/fields/ViewFieldEditing'
 import { useFavourite } from '@/components/views/simple-head'
 import { setWorkWeekend } from '@/lib/utils'
@@ -25,7 +26,9 @@ import { ListView, CalendarView, TaskPanel, TaskSheet, NodeWorkbook } from '@/co
 type Show = 'all' | 'assigned' | 'handed'
 const finished = (t: Task) => t.status === 'publish'
 
-export function MyTasks({ data }: { data: BoardData }) {
+export function MyTasks({ data: rawData }: { data: BoardData }) {
+  // Spec 034 (T009): brand and people objects back on each task (src/lib/board-hydrate.ts).
+  const data = hydrateBoard(rawData)
   setWorkWeekend(data.dueRule?.weekend)
   const t = useTranslations('me')
   const tv = useTranslations('views')
