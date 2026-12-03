@@ -1,6 +1,6 @@
 import { notFound, redirect } from 'next/navigation'
 import { getSessionMember } from '@/lib/authz'
-import { loadBoardData } from '@/lib/board-data'
+import { loadBoardData, sharedLists } from '@/lib/board-data'
 import { BrandPage, type BrandFolderSlug } from '@/components/views/BrandPage'
 
 const FOLDERS: BrandFolderSlug[] = ['calendar', 'assets', 'sheet', 'library', 'settings']
@@ -21,8 +21,10 @@ export default async function BrandRoute({ params }: { params: Promise<{ brandId
   if (slug === 'calendar' || slug === 'sheet') redirect(`/brands/${brandId}?view=${slug}`)
   if (slug === 'settings' && (member.access !== 'admin' || brandId === 'none')) notFound()
   if (slug === 'assets' && brandId === 'none') notFound()
+  // Spec 034 (T016): the brand is checked first, from the shared lists.
+  if (brandId !== 'none' && !(await sharedLists()).brands.some(b => b.id === brandId)) notFound()
   // Speed audit SPD-03: Settings shows the brand's switches, not its tasks.
-  const data = await loadBoardData(member, { withTasks: slug !== 'settings' })
-  if (brandId !== 'none' && !data.brands.some(b => b.id === brandId)) notFound()
+  // Spec 034 (R4): only this brand's tasks (and the tasks they link to); "none" is the tasks with no brand.
+  const data = await loadBoardData(member, { withTasks: slug !== 'settings', scope: { brand: brandId === 'none' ? null : brandId } })
   return <BrandPage data={data} brandId={brandId === 'none' ? null : brandId} folder={(slug as BrandFolderSlug | undefined) ?? null} />
 }

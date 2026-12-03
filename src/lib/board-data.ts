@@ -10,7 +10,7 @@ import { setWorkWeekend } from '@/lib/utils'
 import { syncContentSheet } from '@/lib/content-rows-server'
 import { prisma } from '@/lib/prisma'
 import type { Prisma } from '@prisma/client'
-import { freshMemo } from '@/lib/fresh-memo'
+import { freshMemo, versionNow } from '@/lib/fresh-memo'
 import { cleanFeatures, withResolvedFeatures } from '@/lib/brand-features'
 import { cairoToday, dayDate, ruleFromSettings } from '@/lib/due-dates'
 import { cleanFavourites } from '@/lib/favourites'
@@ -23,6 +23,45 @@ type SessionMember = NonNullable<Awaited<ReturnType<typeof import('@/lib/authz')
 const privateSheets = (memberId: string) => ({
   NOT: [{ sheet: { startsWith: 'me:' } }, { AND: [{ sheet: { startsWith: 'tasks:me:' } }, { NOT: { sheet: `tasks:me:${memberId}` } }] }],
 })
+
+/** What each board task carries (cards, rows, the panel's header). */
+const TASK_INCLUDE = {
+  // Spec 034 (R3): no brand, owner or lead records here — `brands` and `members` carry them once and the
+  // browser puts them back on each task (src/lib/board-hydrate.ts) — and no comments: a count, with the
+  // comments themselves loaded by the panel when it opens (src/actions/task-detail.ts).
+  // Names only — the card shows the project under the brand, and the
+  // panel shows it in Fields. Two short strings per task.
+  project:    { select: { id: true, name: true } },
+  _count:     { select: { comments: true } },
+  // Never `true` here. This query reads every task, and an uploaded
+  // file is inlined in `data` — pulling those across 300 rows would be
+  // megabytes on every board load. The card cover only needs `url`;
+  // the task panel loads its own task's files when it opens.
+  attachments: {
+    select: {
+      id: true, task_id: true, filename: true, url: true,
+      uploaded_at: true, uploaded_by: true,
+      // Tells a Drive link (text/uri-list) from a file (spec 008 R7).
+      content_type: true,
+      // Working doc or design, for the Content sheet (spec 009).
+      link_role: true,
+    },
+  },
+  // The plan step this task delivers, if any — names only, so the panel
+  // can show which project a task belongs to without a second request.
+  project_step: {
+    select: { id: true, name: true, project: { select: { id: true, name: true } } },
+  },
+  parent:     { select: { id: true, name: true } },
+  // Spec 023 (R9): the other assignees and each person's hours (the lead stays in assignee_id).
+  assignees:  { select: { member_id: true, position: true, hours: true, via_stage: true }, orderBy: { position: 'asc' } },
+  tags:       { select: { tag_id: true } },
+  subtasks:   { select: { id: true, name: true, status: true, dropped_at: true }, orderBy: { created_at: 'asc' } },
+  // A clip's details, for the video sheet (spec 008). Small: numbers and two short strings.
+  clip: {
+    select: { clip_no: true, source: true, file_name: true, in_ms: true, out_ms: true, video_id: true, created_at: true },
+  },
+} satisfies Prisma.TaskInclude
 
 /**
  * Spec 034 (R4): which tasks a page loads.
@@ -103,6 +142,70 @@ export function sharedLists() {
   })
 }
 
+type ViewCtx = {
+  liveSpaces: ReturnType<typeof mapSpace>[]
+  madeIn: Map<string, string>
+  rolesBySpace: Map<string, ReturnType<typeof stageRoles>>
+}
+/** Board tasks as views get them: mapped, with the brand's resolved switches and the rules of the task's home Space. */
+function toViewTasks(tasks: Parameters<typeof mapTask>[0][], c: ViewCtx) {
+  return tasks.map(mapTask).map(x => {
+    const home = homeSpace(x, c.liveSpaces, c.madeIn.get(x.id))
+    return {
+      ...x,
+      // Spec 034 (R3): the description is the panel's (TaskDetail); the brand comes back in the browser from `brands`.
+      description: undefined,
+      brand: undefined,
+      home_space_id: home?.id ?? null,
+      stage_roles: home ? c.rolesBySpace.get(home.id) ?? null : null,
+      space_sla_days: slaFor(home?.settings, x.status),
+    }
+  })
+}
+
+/**
+ * Spec 034 (T011): tasks a scoped page didn't load but needs now (a task opened from a notification, a link
+ * chip or a ?task= address in another Space), as board tasks, with their field values, Spaces, sub-stages
+ * and sheet values — so the panel shows them exactly as on a page that loaded everything. Every signed-in
+ * member received every task before spec 034, so this widens nothing.
+ */
+export async function loadTasksByIds(member: SessionMember, ids: string[]) {
+  const list = [...new Set(ids)].slice(0, 50)
+  const byTask = { task_id: { in: list } }
+  const [tasks, shared, taskSpaces, taskSpaceStages, fieldValues, sheetValues] = await Promise.all([
+    prisma.task.findMany({ where: { id: { in: list } }, include: TASK_INCLUDE }),
+    sharedLists(),
+    prisma.taskSpace.findMany({ where: byTask, select: { task_id: true, space_id: true, added_via: true } }),
+    prisma.taskSpaceStage.findMany({ where: byTask, select: { task_id: true, space_id: true, space_stage_id: true, stage_id: true } }),
+    prisma.taskFieldValue.findMany({ where: byTask, select: { task_id: true, field_id: true, value: true } }),
+    prisma.sheetValue.findMany({ where: { column: { deleted_at: null, ...privateSheets(member.id) }, ...byTask }, select: { column_id: true, task_id: true, value: true } }),
+  ])
+  const liveSpaces = shared.spaces.map(mapSpace)
+  const madeIn = new Map(taskSpaces.filter(r => r.added_via === 'created').map(r => [r.task_id, r.space_id]))
+  const rolesBySpace = new Map(liveSpaces.map(sp => [sp.id, stageRoles(sp.settings)]))
+  return {
+    tasks: toViewTasks(tasks, { liveSpaces, madeIn, rolesBySpace }),
+    taskSpaces: taskSpaces as import('@/types/index').TaskSpace[],
+    taskSpaceStages: taskSpaceStages as import('@/types/index').TaskSpaceStage[],
+    fieldValues: fieldValues as import('@/types/index').TaskFieldValueRow[],
+    sheetValues,
+  }
+}
+
+/**
+ * Spec 034 (T011): every task, a few short fields each, for what a scoped page must still reach across the
+ * workspace: the Task link pickers, the media link box, and linked tasks' names on chips. Kept in memory
+ * until anything changes. About 150 bytes a task.
+ */
+function taskIndex() {
+  return freshMemo('board-task-index', async () => (await prisma.task.findMany({
+    select: { id: true, name: true, brand_id: true, status: true, kind: true, simple_status: true, dropped_at: true, media_board: true, content_task_id: true, content_type_label: true, assignee_id: true },
+    orderBy: { created_at: 'desc' },
+  })).map(t => ({ ...t, dropped_at: t.dropped_at ? t.dropped_at.toISOString() : null })))
+}
+/** One row of the task index (see `taskIndex`). */
+export type TaskIndexRow = Awaited<ReturnType<typeof taskIndex>>[number]
+
 export async function loadBoardData(member: SessionMember, opts: { withTasks?: boolean; scope?: BoardScope } = {}) {
   const now = new Date()
   // Speed audit SPD-03 (1 Dec 2026): a page that shows no tasks (a brand's Settings) skips them.
@@ -114,46 +217,12 @@ export async function loadBoardData(member: SessionMember, opts: { withTasks?: b
   // Spec 034 (T005): the scope's task ids (null: every task). Per-task lists below are narrowed to them.
   const ids = withTasks ? await scopedTaskIds(scope, member.id) : []
   const byTask = ids === null ? {} : { task_id: { in: ids } }
-  const [tasks, shared, reads, snoozes, prefs, sheetColumns, sheetValues, rowHeights, taskSpaces, taskSpaceStages, fieldValues] = await Promise.all([
+  // Spec 034 (R7): the change number this data is built at, read before the data, so a page shown later from the browser's memory knows whether to refresh.
+  const builtAt = await versionNow()
+  const [tasks, shared, reads, snoozes, prefs, sheetColumns, sheetValues, rowHeights, taskSpaces, taskSpaceStages, fieldValues, index] = await Promise.all([
     withTasks ? prisma.task.findMany({
       ...(ids === null ? {} : { where: { id: { in: ids } } }),
-      include: {
-        brand:      true,
-        // Names only — the card shows the project under the brand, and the
-        // panel shows it in Fields. Two short strings per task.
-        project:    { select: { id: true, name: true } },
-        task_owner: true,
-        assignee:   true,
-        comments:   { include: { author: true }, orderBy: { created_at: 'asc' } },
-        // Never `true` here. This query reads every task, and an uploaded
-        // file is inlined in `data` — pulling those across 300 rows would be
-        // megabytes on every board load. The card cover only needs `url`;
-        // the task panel loads its own task's files when it opens.
-        attachments: {
-          select: {
-            id: true, task_id: true, filename: true, url: true,
-            uploaded_at: true, uploaded_by: true,
-            // Tells a Drive link (text/uri-list) from a file (spec 008 R7).
-            content_type: true,
-            // Working doc or design, for the Content sheet (spec 009).
-            link_role: true,
-          },
-        },
-        // The plan step this task delivers, if any — names only, so the panel
-        // can show which project a task belongs to without a second request.
-        project_step: {
-          select: { id: true, name: true, project: { select: { id: true, name: true } } },
-        },
-        parent:     { select: { id: true, name: true } },
-        // Spec 023 (R9): the other assignees and each person's hours (the lead stays in assignee_id).
-        assignees:  { select: { member_id: true, position: true, hours: true, via_stage: true }, orderBy: { position: 'asc' } },
-        tags:       { select: { tag_id: true } },
-        subtasks:   { select: { id: true, name: true, status: true, dropped_at: true }, orderBy: { created_at: 'asc' } },
-        // A clip's details, for the video sheet (spec 008). Small: numbers and two short strings.
-        clip: {
-          select: { clip_no: true, source: true, file_name: true, in_ms: true, out_ms: true, video_id: true, created_at: true },
-        },
-      },
+      include: TASK_INCLUDE,
       orderBy: [
         { due_date: { sort: 'asc', nulls: 'last' } },
         { created_at: 'desc' },
@@ -175,6 +244,8 @@ export async function loadBoardData(member: SessionMember, opts: { withTasks?: b
     prisma.taskSpace.findMany({ where: byTask, select: { task_id: true, space_id: true, added_via: true } }),
     prisma.taskSpaceStage.findMany({ where: byTask, select: { task_id: true, space_id: true, space_stage_id: true, stage_id: true } }),
     prisma.taskFieldValue.findMany({ where: byTask, select: { task_id: true, field_id: true, value: true } }),
+    // Spec 034 (T011): a scoped page still reaches every task's name for links and pickers.
+    withTasks && scope !== 'all' ? taskIndex() : Promise.resolve(null),
   ])
   const { members, brands, contentTypes, slaRows, themes, spaces, spaceMembers, ws, spaceStages, taskFields, typeFields, milestones, tags, templates, contentRows } = shared
   // Spec 032 (T029): each board sheet's own heights, by its key; Content and Video also under their names.
@@ -192,22 +263,12 @@ export async function loadBoardData(member: SessionMember, opts: { withTasks?: b
   // Spec 021 (US4): brands carry their switches resolved, and so does each task's brand.
   const brandFeatureDefaults = cleanFeatures(ws?.brand_feature_defaults)
   const resolvedBrands = brands.map(b => withResolvedFeatures(mapBrand(b), brandFeatureDefaults))
-  const brandById = new Map(resolvedBrands.map(b => [b.id, b]))
   // Spec 024: each task carries the Space whose rules apply to it, that Space's role per stage
   // and its SLA for the task's current stage (when the Space sets one).
   const liveSpaces = spaces.map(mapSpace)
   const madeIn = new Map(taskSpaces.filter(r => r.added_via === 'created').map(r => [r.task_id, r.space_id]))
   const rolesBySpace = new Map(liveSpaces.map(sp => [sp.id, stageRoles(sp.settings)]))
-  const viewTaskRows = tasks.map(mapTask).map(x => {
-    const home = homeSpace(x, liveSpaces, madeIn.get(x.id))
-    return {
-      ...x,
-      ...(x.brand_id && brandById.has(x.brand_id) ? { brand: brandById.get(x.brand_id) } : {}),
-      home_space_id: home?.id ?? null,
-      stage_roles: home ? rolesBySpace.get(home.id) ?? null : null,
-      space_sla_days: slaFor(home?.settings, x.status),
-    }
-  })
+  const viewTaskRows = toViewTasks(tasks, { liveSpaces, madeIn, rolesBySpace })
 
   return {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -259,7 +320,9 @@ export async function loadBoardData(member: SessionMember, opts: { withTasks?: b
       showWeek: prefs?.show_week ?? false,
     },
     today,
-    // Spec 034 (T004): which tasks this page carries.
+    // Spec 034 (T004): which tasks this page carries; with a scope, every task's short index row (T011).
     scope,
+    taskIndex: index as TaskIndexRow[] | null,
+    changeVersion: builtAt,
   }
 }

@@ -16,9 +16,19 @@ type Entry<T> = { key: string; at: number; value: Promise<T> }
 const g = globalThis as { __momentumMemo?: Map<string, Entry<unknown>> }
 const store = (g.__momentumMemo ??= new Map())
 
+const recent = globalThis as { __momentumVersionAt?: { at: number; writes: number; v: Promise<string | null> } }
+/** The boards' change number, read at most once per 250 ms (and again at once after this process writes). */
+export function versionNow(): Promise<string | null> {
+  const r = recent.__momentumVersionAt
+  if (r && Date.now() - r.at < 250 && r.writes === localWrites()) return r.v
+  const v = changeVersion().catch(() => null)
+  recent.__momentumVersionAt = { at: Date.now(), writes: localWrites(), v }
+  return v
+}
+
 /** The current freshness key: the change number and this process's write count, or null when unknown. */
 export async function freshnessKey(): Promise<string | null> {
-  const v = await changeVersion().catch(() => null)
+  const v = await versionNow()
   return v === null ? null : `${v}|${localWrites()}`
 }
 

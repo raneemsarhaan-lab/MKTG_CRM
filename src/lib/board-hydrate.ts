@@ -36,3 +36,23 @@ export function hydrateBoard<D extends HydratableBoard>(data: D): D {
   done.set(data, out)
   return out
 }
+
+type IndexRow = { id: string; brand_id?: string | null }
+const picks = new WeakMap<object, unknown[]>()
+
+/**
+ * Spec 034 (T011): every task a picker or a name lookup may need — the page's own tasks, then the
+ * workspace's short index rows for the rest (`taskIndex`, sent only by scoped pages). On a page that
+ * loaded every task this is just its tasks.
+ */
+export function pickableTasks<T extends { id: string }>(data: { initialTasks: T[]; taskIndex?: IndexRow[] | null; brands: Ref[] }): T[] {
+  if (!data.taskIndex) return data.initialTasks
+  const hit = picks.get(data) as T[] | undefined
+  if (hit) return hit
+  const have = new Set(data.initialTasks.map(t => t.id))
+  const brands = new Map(data.brands.map(b => [b.id, b]))
+  const rest = data.taskIndex.filter(r => !have.has(r.id)).map(r => (r.brand_id && brands.has(r.brand_id) ? { ...r, brand: brands.get(r.brand_id) } : r))
+  const out = [...data.initialTasks, ...(rest as unknown as T[])]
+  picks.set(data, out)
+  return out
+}

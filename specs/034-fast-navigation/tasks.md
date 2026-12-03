@@ -88,12 +88,12 @@ Stories (spec.md):
   1. call `loadBoardData(member, { scope: { space: space.id } })` *after* the Space and access check;
   2. read the Space list for the check from `sharedLists()` (T006), so a refused member never triggers a task load.
   - Keep `notFound()` exactly as today.
-- [ ] T011 [US1] Check that `SpacePage` (`src/components/views/SpacePage.tsx`) still shows exactly what it showed:
+- [ ] T011 [US1] (Done with three additions: a workspace task index (`taskIndex`, ~150 bytes a task) for link pickers, media links and linked names; `useWithOpenTask`, which fetches a task opened from another Space (`loadBoardTasks`) and merges it into the page; and the board's "task is gone" check reading the index.) Check that `SpacePage` (`src/components/views/SpacePage.tsx`) still shows exactly what it showed:
   - its `scope` filter and `shown` set work on the smaller data;
   - the media link chips (`link={{ spaceId, media: viewTasks(data) }}`) find linked media tasks, because T005 loads them;
   - the Content sheet's themes and rows still list every piece (rows of tasks outside the Space aren't drawn today either).
   - Fix any place that assumed every task is present, for example a count of all tasks in a header.
-- [ ] T012 [US1] In `next.config.ts`, add `experimental.staleTimes = { dynamic: 60 }` with a comment citing spec 034 R7.
+- [ ] T012 [US1] (Done, plus `useFreshOnShow`: a page shown from the browser's memory refreshes once if the change number moved since it was built; `changeVersion` travels with the page data.) In `next.config.ts`, add `experimental.staleTimes = { dynamic: 60 }` with a comment citing spec 034 R7.
   - Check that the SPD-05 change-number refresh (`KanbanBoard.tsx`, around line 1028) still calls `router.refresh()` when the number moves. That refresh updates the open page even when it came from the client cache.
 - [ ] T013 [US1] Add US1 assertions to `fast-nav.cjs`:
   - the Design page's data has only tasks whose ids are in `task_spaces` for Design, or are linked to one (the SQL check is inside the script);
@@ -120,7 +120,7 @@ Stories (spec.md):
   - Check that `MyTasks` and `MyTasksPage` group the same tasks as before: owner, lead, assignee and follower.
 - [ ] T018 [US2] In `src/components/views/BrandPage.tsx`, check the views still cover every brand task (Board, Sheet, Calendar, List, Workload, Assets) and the "all Spaces" grouping.
   - Fix any reader that needs tasks outside the brand.
-- [ ] T019 [US2] Chunked columns in `src/components/kanban/KanbanColumn.tsx` (research R9, design §2):
+- [ ] T019 [US2] (Done. View pages have no board search box, so "search for the 40th card" is covered by the data-side filters; the chunk resets when the column's first card changes.) Chunked columns in `src/components/kanban/KanbanColumn.tsx` (research R9, design §2):
   - **First render**: draw the first `CHUNK = 30` sorted cards.
   - **Sentinel**: a `<li className="fx-col-more" data-col-more aria-hidden>` with "Loading more…" (`loading.more`) sits at the end. An `IntersectionObserver` (rootMargin `400px`) adds 30 more each time it shows.
   - **Kept as is**:
@@ -154,7 +154,7 @@ Stories (spec.md):
 - [ ] T023 [US3] In `src/types/index.ts`:
   - add `TaskDetail` (data model): `id`, `description`, `description_mentions`, `comments` (with authors and reactions, as today), `attachments`, `subtasks`, `updated_at`;
   - add the card fields to `Task`: `comment_count: number`, `mentions_me_unread: number`, `attachment_count: number`, and `links: { id, url, filename, link_role, content_type }[]`.
-- [ ] T024 [US3] In `src/lib/board-data.ts`, slim the task query (research R3):
+- [ ] T024 [US3] (Done with two changes: attachments stay on cards, unchanged — 4 % of the bytes, and the card's cover video, file count and link de-duplication read them; `mentions_me_unread` is not needed — no card or view reads mentions.) In `src/lib/board-data.ts`, slim the task query (research R3):
   - **Drop** from the `include`: `brand`, `task_owner`, `assignee` and `comments`.
   - **Attachments**: select only rows with a `link_role` (`where: { link_role: { not: null } }`).
   - **Counts**: add `_count: { select: { comments: true, attachments: true } }`.
@@ -179,7 +179,7 @@ Stories (spec.md):
     - the Activity tab's count uses `task.comment_count` until the detail arrives.
   - **After an edit**: every place that today updates `task.comments`, `task.description` or `task.attachments` locally (optimistic adds, deletes, reactions, description save, uploads, pending deletes) also calls `setTaskDetail`.
   - **Deep links**: `?comment=` scrolling waits for the detail.
-- [ ] T028 [US3] Update the remaining readers of the dropped fields:
+- [ ] T028 [US3] (Done: only the card's comment count and the board's comment-link check read board comments; attachments are unchanged.) Update the remaining readers of the dropped fields:
   - `TaskCard.tsx`: the comment count reads `task.comment_count`; the attachment and cover indicators read `attachment_count` and the cover fields;
   - `KanbanBoard.tsx`, the `commentFor` check around line 1122: fetch the detail with `prefetchTaskDetail` and check there;
   - `src/components/sheet/FilesCell.tsx` and `src/components/content/ContentGrid.tsx`: working doc and design links read `task.links`;

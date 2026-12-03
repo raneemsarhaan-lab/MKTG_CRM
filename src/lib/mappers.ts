@@ -236,6 +236,8 @@ export function mapTask(t: any): Task & { brand?: Brand; task_owner?: Member; co
         }
       : null,
     comments:           (t.comments    ?? []).map(mapComment),
+    // Spec 034 (R3): board data counts comments instead of carrying them.
+    comment_count:      t._count?.comments ?? (t.comments ?? []).length,
     attachments:        (t.attachments ?? []).map(mapAttachment),
   }
 }

@@ -4758,5 +4758,10 @@
       "campaign-5": "Teal",
       "campaign-6": "Green"
     }
+  },
+  "loading": {
+    "page": "Loading {name}…",
+    "comments": "Loading comments…",
+    "more": "Loading more…"
   }
 }

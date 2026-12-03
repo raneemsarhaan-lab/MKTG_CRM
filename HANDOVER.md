@@ -1148,6 +1148,25 @@ Tests: `scripts/sheet-lab/pure.mjs` (`stage-owner-sync`, `campaign-colors`); `sc
 
 ---
 
+### 7.zj Fast moves between Spaces, folders and brands (spec 034)
+
+The owner found moving between Spaces slow, folders slower and brands very slow (2 Dec 2026). Every page loaded the whole workspace: every task with all its comments, its description and its brand and people repeated (2.1 MB at 420 tasks), and drew it all at once. Design `design/034-fast-navigation.html` (approved). Spec, plan, research (with before/after numbers) and tasks: `specs/034-fast-navigation/`.
+
+| Rule | Where it lives |
+|---|---|
+| A page loads only its tasks: `loadBoardData(member, { scope })` with `{ space }`, `{ space, brand }` (a folder), `{ brand }` (`null` = No brand), `{ me: true }` or `'all'` (the Board). Each scope also brings linked tasks (content ↔ media, parent ↔ subtasks) and the tasks a Space's sheet rows point to. Access is checked first, from the shared lists | `src/lib/board-data.ts` (`scopedTaskIds`); the Space, folder, brand, me and my-tasks routes |
+| A scoped page still reaches every task for link pickers, the media link box and linked names (`taskIndex`, ~150 bytes a task; `pickableTasks`). A task opened from another Space (notification, link chip, `?task=`) is fetched with its fields and merged into the page (`useWithOpenTask`, `loadBoardTasks`) | `board-data.ts`, `src/lib/board-hydrate.ts`, `src/components/views/useWithOpenTask.ts`, `src/actions/board-tasks.ts` |
+| Cards are slim: a `comment_count` instead of comments, no description, and brand/owner/lead by id only — the browser puts the objects back from `brands` and `members` (`hydrateBoard`, at each page entry and in `KanbanBoard`). Attachments stay (cover, file count, link de-duplication) | `TASK_INCLUDE`, `toViewTasks` in `board-data.ts`; `src/lib/board-hydrate.ts` |
+| The panel loads the description and comments on open (`loadTaskDetail`), started early on card hover (150 ms), focus, `?task=` and selection; it refetches when the task object changes (every save refreshes the page). Two grey lines and "Loading comments…" until they arrive; no editing of the description while it loads | `src/actions/task-detail.ts`, `src/components/kanban/useTaskDetail.ts`, `TaskModal.tsx` |
+| Pages reached by a click are reused for 60 s (`staleTimes.dynamic: 60`). The page data carries the change number it was built at (`changeVersion`); a copy from memory refreshes once if the pulse reports a newer one (`useFreshOnShow`) | `next.config.ts`, `src/lib/change-client.ts`, `src/components/views/useFreshOnShow.ts` |
+| Shared lists (members, brands, types, fields, Spaces, stages, themes, sheet rows…) and the task index are kept in memory until the change number or this process's own write count moves (`freshMemo`); the Content sheet sync runs once per change (`oncePerChange`) | `src/lib/fresh-memo.ts`, `src/lib/change-signal.ts` (`localWrites`), `src/lib/content-rows-server.ts` |
+| Board columns draw 30 cards, then 30 more as the end scrolls into view ("Loading more…"); a card carried over the column or a selected card further down draws it whole; counts and filters cover every card | `KanbanColumn.tsx` (`CHUNK`) |
+| Every Space, folder, brand, My tasks and Home click shows the page's frame at once: its name (from the sidebar's tree, `NavTreeContext`), view tabs and a grey outline; mirrors in Arabic | `src/components/views/PageFrame.tsx`, each route's `loading.tsx`, `.fx-page-frame*` and `.fx-skel` in `globals.css` |
+| Indexes: `task_comments(task_id)`, `task_attachments(task_id)`, `tasks(brand_id)` | `prisma/schema.prisma` |
+
+Measuring: `bash scripts/perf/scale-copy.sh serve` builds a 420-task copy (`momentum_scale`) and serves it on :3001; `THROTTLE=1 TARGETS=1 DB=… B=http://localhost:3001 node scripts/perf/nav-speed.cjs` times the clicks against the spec's targets. Tests: `scripts/spreadsheet-lab/realapp/fast-nav.cjs` (scoping by page, opening a task from another Space, reuse within 60 s, refresh after changes, chunked columns and drag, slim cards and the panel's detail, the frame and its Arabic mirror); `board-hydrate` in `npm run lab:sheet`.
+
+
 ## 8. The Islam Check toggle (9-stage vs 8-stage)
 
 Stage 3, `c-check` — Managing Director sign-off on content — is optional.

@@ -13,6 +13,7 @@
  * opens the task without reloading) or go to /board. A task that is gone
  * shows "This task is no longer available".
  */
+import { setLatestVersion } from '@/lib/change-client'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
@@ -115,7 +116,7 @@ export function NotifyProvider({ api, meId, storedLocale, children }: {
       const p = await api.pulse(active)
       if (!p) return
       // Speed audit SPD-05: tell open boards whether anything changed (they reload only then).
-      if (p.v !== undefined) window.dispatchEvent(new CustomEvent('momentum:changes', { detail: p.v }))
+      if (p.v !== undefined) { setLatestVersion(p.v); window.dispatchEvent(new CustomEvent('momentum:changes', { detail: p.v })) }
       setUnread(p.unread)
       setDnd(p.dnd)
       dndRef.current = p.dnd

@@ -1,5 +1,6 @@
 'use client'
 
+import { useTaskDetail } from '@/components/kanban/useTaskDetail'
 import { allowedStages } from '@/lib/stage-moves'
 import { fieldOnIn } from '@/lib/field-catalog'
 import { PANEL_SECTIONS } from '@/lib/space-settings'
@@ -503,11 +504,20 @@ function paneInUrl(taskId: string): 'task' | 'activity' {
 }
 
 export function TaskModal({
-  task, currentUser, stages: _stages, slaConfig: _slaConfig, today, onClose,
+  task: card, currentUser, stages: _stages, slaConfig: _slaConfig, today, onClose,
   brands = [], members = [], contentTypes = [], allTasks = [], hasStorage = false,
   initialPreviewId, initialCommentId, initialSection, onOpenSheet,
   spaces = [], taskSpaces = [], linksSection, dueDaysBefore = 7, stageNameOf, sectionOrder, themes = [],
 }: TaskModalProps) {
+  // Spec 034 (R5, T027): board data carries a comment count and no description; the panel loads both
+  // (src/components/kanban/useTaskDetail.ts). Until they arrive the panel shows the approved placeholders.
+  const detail = useTaskDetail(card)
+  const detailLoading = !detail
+  const task = useMemo(() => (detail
+    ? { ...card, description: detail.description ?? undefined, description_mentions: detail.description_mentions, comments: detail.comments }
+    : { ...card, comments: card.comments ?? [] }), [card, detail])
+  const commentCount = detailLoading ? (card.comment_count ?? card.comments?.length ?? 0) : task.comments.length
+  const tLoading = useTranslations('loading')
   const tPanel = useTranslations('panel')
   const orderOf = (k: string) => { const i = sectionOrder?.indexOf(k) ?? -1; return i < 0 ? PANEL_SECTIONS.indexOf(k as never) : i }
   const nameOf = (s: StageId) => stageNameOf?.(s) ?? STAGE_META[s]?.label_en ?? s
@@ -1809,7 +1819,7 @@ export function TaskModal({
                   boxShadow: pane === id ? `inset 0 -2.5px 0 ${CU.blue}` : 'none',
                 }}
               >
-                {id === 'task' ? 'Task' : `Activity ${task.comments.length || ''}`.trim()}
+                {id === 'task' ? 'Task' : `Activity ${commentCount || ''}`.trim()}
               </button>
             ))}
           </div>
@@ -2295,7 +2305,7 @@ export function TaskModal({
                 <>
                   <div
                     onClick={e => {
-                      if (!canEdit) return
+                      if (!canEdit || detailLoading) return
                       if ((e.target as HTMLElement).closest('a, input, button, summary, iframe, label')) return
                       const root = e.currentTarget.querySelector<HTMLElement>('.fx-brief')
                       setBriefCursor(root ? anchorFromPoint(root, e.clientX, e.clientY) ?? undefined : undefined)
@@ -2305,7 +2315,7 @@ export function TaskModal({
                     role={canEdit ? 'button' : undefined}
                     tabIndex={canEdit ? 0 : undefined}
                     onKeyDown={e => {
-                      if (!canEdit) return
+                      if (!canEdit || detailLoading) return
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault(); setBriefCursor(undefined); setBriefText(task.description ?? ''); setEditingBrief(true)
                       }
@@ -2323,7 +2333,13 @@ export function TaskModal({
                     onMouseEnter={e => { if (canEdit) e.currentTarget.style.background = CU.hover }}
                     onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
                   >
-                    {task.description ? (
+                    {detailLoading ? (
+                      // Spec 034 (design §3): two grey lines until the description arrives.
+                      <div data-tp-detail-loading="" aria-busy="true" style={{ display: 'grid', gap: 7, padding: '4px 0' }}>
+                        <span className="fx-skel" style={{ height: 11, width: '92%' }} />
+                        <span className="fx-skel" style={{ height: 11, width: '70%' }} />
+                      </div>
+                    ) : task.description ? (
                       <Brief
                         markdown={task.description}
                         onToggleTask={canEdit ? next => applyPatch({ description: next }) : undefined}
@@ -2424,17 +2440,19 @@ export function TaskModal({
               <h2 style={{ flex: 1, margin: 0, fontSize: 17.5, fontWeight: 700, color: CU.ink }}>{tPanel('activity')}</h2>
               {/* Search and filter buttons sat here, wired to nothing: left out,
                   like every other control we hold no behaviour for. */}
-              <span title={`${task.comments.length} comments`}
+              <span title={`${commentCount} comments`}
                     style={{ display: 'inline-flex', alignItems: 'center', gap: 4, paddingInlineEnd: 8 }}>
                 <Icon name="bell" size={17} color={CU.blue} />
                 <span style={{ fontSize: 14, fontWeight: 600, color: CU.blue }}>
-                  {task.comments.length}
+                  {commentCount}
                   <span className="sr-only"> comments</span>
                 </span>
               </span>
             </div>
 
             <div style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', padding: '16px 18px' }}>
+              {/* Spec 034 (design §3): the comments arrive a moment after the panel opens. */}
+              {detailLoading && <p data-tp-comments-loading="" role="status" style={{ color: CU.faint, fontSize: 13.5, margin: '0 0 12px' }}>{tLoading('comments')}</p>}
               <div style={{ position: 'relative' }}>
                 {/* The connecting timeline line, drawn once behind every dot
                     rather than per row — a row's own height is not known

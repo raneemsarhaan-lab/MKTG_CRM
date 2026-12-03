@@ -4093,3 +4093,35 @@ body:has(.fx-pc-scrim) .fx-sheet-toast { z-index: 95; }
 .fx-camp-campaign-4 { --campaign: var(--campaign-4); --campaign-tint: var(--campaign-4-tint); }
 .fx-camp-campaign-5 { --campaign: var(--campaign-5); --campaign-tint: var(--campaign-5-tint); }
 .fx-camp-campaign-6 { --campaign: var(--campaign-6); --campaign-tint: var(--campaign-6-tint); }
+
+/* Spec 034 (R9): the quiet end of a long board column while more cards are drawn. */
+.fx-col-more { padding: 6px; text-align: center; font-size: 12px; color: var(--faint, #929CB0); }
+
+/* Spec 034 (design §1, §3): a grey placeholder with a slow shimmer while content is on its way. */
+.fx-skel {
+  display: block; border-radius: 6px;
+  background: linear-gradient(90deg, #EDF0F5 0%, #F6F8FB 50%, #EDF0F5 100%);
+  background-size: 200% 100%;
+  animation: fx-skel-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes fx-skel-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .fx-skel { animation: none; } }
+
+/* Spec 034 (design/034-fast-navigation.html §1, §4): the page's frame while it loads. */
+.fx-page-frame { padding: 10px 16px; min-width: 0; }
+.fx-page-frame-head { display: flex; align-items: center; gap: 12px; min-height: 46px; border-bottom: 1px solid var(--line, #E9EDF4); flex-wrap: wrap; }
+.fx-page-frame-name { font: 700 15px var(--font-body); color: var(--ink, #18233F); }
+.fx-page-frame-tabs { display: flex; gap: 6px; }
+.fx-page-frame-tabs span { padding: 4px 10px; border-radius: 8px; font-size: 12.5px; color: var(--label, #68738D); }
+.fx-page-frame-tabs span.is-on { background: #F3F6FD; color: var(--ink, #18233F); font-weight: 700; }
+.fx-page-frame-cols { display: grid; grid-template-columns: repeat(5, minmax(180px, 1fr)); gap: 12px; margin-top: 14px; overflow: hidden; }
+.fx-page-frame-col { background: #F6F7FB; border-radius: 14px; padding: 12px 10px; display: grid; gap: 10px; align-content: start; min-height: 220px; }
+.fx-page-frame-card { background: #FFFFFF; border-radius: 10px; box-shadow: 0 1px 3px rgba(24,35,63,.08); padding: 12px; display: grid; gap: 8px; }
+.fx-page-frame-sheet { margin-top: 12px; }
+.fx-page-frame-letters, .fx-page-frame-row { display: grid; grid-template-columns: 46px 2fr 1fr 1fr 1fr; gap: 10px; align-items: center; }
+.fx-page-frame-letters { background: #F8F9FA; color: var(--faint, #929CB0); font-size: 11px; text-align: center; padding: 4px 0; }
+.fx-page-frame-row { padding: 8px 0; border-bottom: 1px solid var(--line, #E9EDF4); }
+.fx-page-frame-home { display: grid; gap: 18px; padding-top: 18px; }
+.fx-page-frame-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.fx-page-frame-block { height: 120px; border-radius: 14px; }
+@media (max-width: 760px) { .fx-page-frame-cols { grid-template-columns: repeat(2, minmax(140px, 1fr)); } }

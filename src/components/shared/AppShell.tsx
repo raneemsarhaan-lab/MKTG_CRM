@@ -1,5 +1,6 @@
 'use client'
 
+import { NavTreeContext } from '@/components/shared/nav-tree-context'
 import type { Member, NavTree, PinnedFolder } from '@/types/index'
 import { Sidebar } from './Sidebar'
 import { SearchDialog } from '@/components/search/SearchDialog'
@@ -50,6 +51,8 @@ export function AppShell({ member, pins = [], tree = null, children }: AppShellP
   return (
     // The notifications' pulse, toasts and opening (spec 012), once for the app.
     <NotifyProvider api={notifyApi} meId={member.id} storedLocale={member.locale}>
+    {/* Spec 034 (T033): the loading frames name the page from the sidebar's tree. */}
+    <NavTreeContext.Provider value={tree}>
     <div className="fx-shell" style={{
       // dvh, not vh: on a phone `100vh` is the window *without* the browser's
       // own bars, so a full-height page sits taller than the screen and the
@@ -82,6 +85,7 @@ export function AppShell({ member, pins = [], tree = null, children }: AppShellP
       {/* Celebration overlay — global, mounts once */}
       <CelebrationOverlay />
     </div>
+    </NavTreeContext.Provider>
     </NotifyProvider>
   )
 }
