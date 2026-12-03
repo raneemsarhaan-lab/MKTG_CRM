@@ -87,6 +87,8 @@ export interface ContentRowOptions {
  */
 export const NO_THEME_ID = '__none'
 export const isReadOnlyTheme = (id: string) => id === NO_THEME_ID || id.startsWith(`${NO_THEME_ID}:`)
+/** Spec 035: the project behind a read-only group (`__none:<project id>`), or null for "No theme". */
+export const projectOfReadOnly = (id: string) => (id.startsWith(`${NO_THEME_ID}:`) ? id.slice(NO_THEME_ID.length + 1) : null)
 /** Spec 027 (US3): an added tab's rows under no theme. Rows go in and out of it; it has no menu. */
 export const TAB_ROWS_ID = '__rows'
 /** A group that isn't a theme of this sheet: no theme menu, no dragging the group. */

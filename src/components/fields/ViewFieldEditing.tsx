@@ -8,13 +8,17 @@
 import type { ReactNode } from 'react'
 import { CardFieldsProvider } from '@/components/fields/CardFields'
 import { CardEditProvider } from '@/components/fields/CardEditor'
+import { ThemeEditProvider } from '@/components/content/ThemeEditProvider'
 import type { BoardData } from '@/components/views/types'
 
 export function ViewFieldEditing({ data, spaceId = null, children }: { data: BoardData; spaceId?: string | null; children: ReactNode }) {
   return (
     <CardFieldsProvider fields={data.taskFields} links={data.typeFields} values={data.fieldValues} types={data.contentTypes} members={data.members}
       tags={data.tags} spaces={data.spaces} viewSpaceId={spaceId} promoted={data.standardFields} themes={data.themes}>
-      <CardEditProvider brands={data.brands}>{children}</CardEditProvider>
+      {/* Spec 035: Edit theme… from List and Calendar rows and List headings. */}
+      <ThemeEditProvider themes={data.themes} members={data.members} me={{ id: data.currentUser.id, access: data.currentUser.access }}>
+        <CardEditProvider brands={data.brands}>{children}</CardEditProvider>
+      </ThemeEditProvider>
     </CardFieldsProvider>
   )
 }

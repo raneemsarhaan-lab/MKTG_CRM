@@ -1,6 +1,9 @@
 'use client'
 
 import { useEffect, useMemo, useState, useTransition } from 'react'
+import { useTranslations } from 'next-intl'
+import type { ContentTheme, Member } from '@/types/index'
+import { ThemeEditProvider, useThemeEdit } from '@/components/content/ThemeEditProvider'
 import type { ProjectView, StepView, SubstepView } from '@/lib/projects'
 import {
   statsOf, portfolioStats, horizon, weeksOf, spanOf, byBrand,
@@ -50,10 +53,15 @@ interface Props {
   canManage: boolean
   /** Who is looking. A project they hold a step in is one of theirs to maintain. */
   viewerId:  string
+  /** Spec 035: every theme, its live task count, the people (for the editor's owner list) and who is looking. */
+  themes:       ContentTheme[]
+  themeTasks:   Record<string, number>
+  themeMembers: Member[]
+  me:           { id: string; access: string }
 }
 
 type Tab  = 'overview' | 'projects' | 'timeline' | 'weeks' | 'workload'
-type List = 'focus' | 'aspiring'
+type List = 'focus' | 'aspiring' | 'themes'
 
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 const fmt = (iso: string | null) => {
@@ -71,7 +79,8 @@ const fmt = (iso: string | null) => {
 const canMaintain = (p: ProjectView, viewerId: string, canManage: boolean) =>
   canManage || p.steps.some(s => s.assigneeId === viewerId)
 
-export function ProjectsView({ projects, brands, members, settings, levels, levelList, isAdmin, canManage, viewerId }: Props) {
+export function ProjectsView({ projects, brands, members, settings, levels, levelList, isAdmin, canManage, viewerId, themes, themeTasks, themeMembers, me }: Props) {
+  const tThemes = useTranslations('themeEdit.list')
   const [list, setList]   = useState<List>('focus')
   const [tab, setTab]     = useState<Tab>('overview')
   const [error, setError] = useState('')
@@ -103,14 +112,14 @@ export function ProjectsView({ projects, brands, members, settings, levels, leve
             </svg>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
               <h1 style={{ ...font.title, margin: 0 }}>
-                {list === 'focus' ? 'Focus' : 'Aspiring'}
+                {list === 'focus' ? 'Focus' : list === 'aspiring' ? 'Aspiring' : tThemes('filter')}
               </h1>
               <TitleSparkle />
             </div>
             <p style={{ ...font.subtitle, margin: '7px 0 0' }}>
               {list === 'focus'
                 ? 'What the team is working on now.'
-                : 'Everything planned — Focus is drawn from this list.'}
+                : list === 'aspiring' ? 'Everything planned — Focus is drawn from this list.' : tThemes('subtitle')}
             </p>
           </div>
 
@@ -119,11 +128,11 @@ export function ProjectsView({ projects, brands, members, settings, levels, leve
             display: 'flex', alignItems: 'center', gap: 4,
             background: UI.surface, borderRadius: 999, padding: 5, flexShrink: 0,
           }}>
-            {(['focus', 'aspiring'] as List[]).map(l => {
+            {(['focus', 'aspiring', 'themes'] as List[]).map(l => {
               const active = list === l
-              const n = l === 'focus' ? projects.filter(p => p.focus).length : projects.length
+              const n = l === 'focus' ? projects.filter(p => p.focus).length : l === 'themes' ? themes.length : projects.length
               return (
-                <button key={l} onClick={() => setList(l)} aria-pressed={active}
+                <button key={l} onClick={() => setList(l)} aria-pressed={active} data-projects-filter={l}
                         style={{
                           height: 40, padding: '0 26px', borderRadius: 999, border: 'none',
                           cursor: 'pointer', fontFamily: 'inherit', fontSize: 14,
@@ -131,7 +140,7 @@ export function ProjectsView({ projects, brands, members, settings, levels, leve
                           fontWeight: active ? 700 : 600,
                           color: active ? UI.ink : UI.soft,
                         }}>
-                  {l === 'focus' ? 'Focus' : 'Aspiring'} · {n}
+                  {l === 'focus' ? 'Focus' : l === 'aspiring' ? 'Aspiring' : tThemes('filter')} · {n}
                 </button>
               )
             })}
@@ -141,6 +150,13 @@ export function ProjectsView({ projects, brands, members, settings, levels, leve
         {error && (
           <p role="alert" style={{ fontSize: 13, color: UI.redStrong, margin: 0 }}>{error}</p>
         )}
+
+        {/* Spec 035: every theme in one list, with Edit for admins, superusers and the theme's owner. */}
+        {list === 'themes' ? (
+          <ThemeEditProvider themes={themes} members={themeMembers} me={me}>
+            <ThemesList themes={themes} tasks={themeTasks} members={themeMembers} />
+          </ThemeEditProvider>
+        ) : <>
 
         {/* ── §5 KPI row ──────────────────────────────────────────────── */}
         {/* Five tiles across a 390px screen is 64px each. Two across on a
@@ -216,7 +232,59 @@ export function ProjectsView({ projects, brands, members, settings, levels, leve
         {tab === 'weeks'    && <Weeks projects={shown} today={today} />}
 
         {canManage && tab === 'projects' && <NewProject onError={setError} />}
+        </>}
       </div>
+    </div>
+  )
+}
+
+/* ── Spec 035: the Themes list ───────────────────────────────────────── */
+
+function ThemesList({ themes, tasks, members }: { themes: ContentTheme[]; tasks: Record<string, number>; members: Member[] }) {
+  const t = useTranslations('themeEdit')
+  const tc = useTranslations('content.theme')
+  const tCamp = useTranslations('campaign')
+  const tEdit = useTranslations('cardEdit')
+  const te = useThemeEdit()
+  const nameOf = new Map(members.map(m => [m.id, m.name]))
+  if (!themes.length) return <p style={{ color: UI.textSecond, fontSize: 14, margin: 0 }}>{t('list.empty')}</p>
+  const th = { textAlign: 'start' as const, padding: '8px 10px', fontSize: 11, letterSpacing: '.05em', textTransform: 'uppercase' as const, color: UI.textSecond, fontWeight: 700, borderBottom: `1px solid ${UI.border}` }
+  const td = { padding: '10px', borderBottom: `1px solid ${UI.border}`, fontSize: 13.5, color: UI.ink, verticalAlign: 'middle' as const }
+  return (
+    <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
+      <table data-themes-list="" style={{ borderCollapse: 'collapse', width: '100%', minWidth: 560 }}>
+        <thead><tr>
+          <th style={th}>{tEdit('theme')}</th>
+          <th style={th}>{t('list.owner')}</th>
+          <th style={th}>{t('list.frequency')}</th>
+          <th style={{ ...th, textAlign: 'end' }}>{t('list.tasks')}</th>
+          <th style={th}><span className="sr-only">{t('list.edit')}</span></th>
+        </tr></thead>
+        <tbody>
+          {themes.map(x => (
+            <tr key={x.id} data-theme-row={x.id}>
+              <td style={td}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  {x.campaign && <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: '50%', background: `var(--${x.campaign_color ?? 'campaign-1'})`, flex: 'none' }} />}
+                  <b style={{ fontWeight: 700 }}>{x.name}</b>
+                  {x.campaign && <span style={{ color: UI.textSecond, fontSize: 12 }}>· {tCamp('label')}</span>}
+                </span>
+              </td>
+              <td style={td}>{(x.owner_id && nameOf.get(x.owner_id)) || tc('noOwner')}</td>
+              <td style={td}>{x.frequency_count ? tc(x.frequency_period === 'month' ? 'perMonth' : 'perWeek', { n: x.frequency_count }) : tc('noFrequency')}</td>
+              <td style={{ ...td, textAlign: 'end', fontVariantNumeric: 'tabular-nums' }}>{tasks[x.id] ?? 0}</td>
+              <td style={{ ...td, textAlign: 'end' }}>
+                {te?.may(x.id) && (
+                  <button type="button" data-theme-row-edit="" aria-label={t('button', { name: x.name })} onClick={e => te.edit(x.id, e.currentTarget)}
+                    style={{ border: `1px solid ${UI.border}`, background: '#FFFFFF', borderRadius: 8, padding: '5px 12px', font: 'inherit', fontSize: 12.5, fontWeight: 600, color: UI.ink, cursor: 'pointer' }}>
+                    {t('list.edit')}
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }

@@ -18,6 +18,8 @@ import type { ViewTask } from './types'
 import { STATUS_GROUPS, statusGroupOf } from '@/lib/status-groups'
 import type { ContentType, TaskFieldDef, TaskTypeFieldLink } from '@/types/index'
 import { useLocale } from 'next-intl'
+import { useThemeEdit } from '@/components/content/ThemeEditProvider'
+import { campaignVars } from '@/lib/stage-owner'
 import { applies, fieldName, formatValue, isEmpty } from '@/lib/task-fields'
 import { typeName } from '@/lib/task-types'
 import { TypeIcon } from '@/components/types/TypeIcon'
@@ -69,6 +71,8 @@ export function ListView({ tasks, brands, members, slaConfig, today, canGroupByB
   const edit = (field: string) => tEdit('change', { field })
   // Owner, 30 Nov 2026 (part 3): Theme › Pillar names, from the page's field data when it has them.
   const themes = useCardFields()?.themes ?? []
+  const themeEdit = useThemeEdit()
+  const tThemeEdit = useTranslations('themeEdit')
   const tg = useTranslations('statusGroups')
   const [group, setGroup] = useState<Group>(initialGroup ?? (projectGroups ? 'project' : canGroupByBrand ? 'brand' : 'stage'))
   const byId = useMemo(() => new Map(members.map(m => [m.id, m])), [members])
@@ -81,11 +85,25 @@ export function ListView({ tasks, brands, members, slaConfig, today, canGroupByB
     const key = (x: ViewTask) => (x.project?.name ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
     const names = new Map<string, string>()
     for (const x of live) if (x.project?.name && !names.has(key(x))) names.set(key(x), x.project.name)
+    // Spec 035: the heading of a theme opens its menu (Edit theme…, + Pillar) for those allowed; a campaign carries its colour.
+    const themeOf = new Map<string, string>()
+    for (const x of live) if (x.project_id && !themeOf.has(key(x)) && themeEdit?.has(x.project_id)) themeOf.set(key(x), x.project_id)
+    const head = (k: string, n: string) => {
+      const id = themeOf.get(k), th = themeEdit?.theme(id)
+      const camp = th?.campaign ? { className: 'fx-campaign-head', style: campaignVars(th.campaign_color) } : {}
+      return <span data-project-group={n} {...camp}>
+        {camp.className && <span aria-hidden="true">★ </span>}
+        {id && themeEdit?.may(id)
+          ? <button type="button" className="fx-theme-btn" data-project-group-menu={id} aria-haspopup="menu" aria-label={tThemeEdit('button', { name: n })}
+              onClick={e => themeEdit.menu(id, e.currentTarget, { pillar: true })}>{n}</button>
+          : n}
+      </span>
+    }
     const order = (x: ViewTask) => projectGroups?.spacesOf(x.id)[0]?.name ?? '\uffff'
     const when = (x: ViewTask) => x.publish_date ?? x.due_date ?? '9999'
     const sorted = (list: ViewTask[]) => [...list].sort((a, b) => order(a).localeCompare(order(b)) || when(a).localeCompare(when(b)) || a.name.localeCompare(b.name))
     return [
-      ...[...names].sort((a, b) => a[1].localeCompare(b[1])).map(([k, n]) => ({ key: `p:${k}`, head: <span data-project-group={n}>{n}</span>, rows: sorted(live.filter(x => !!x.project?.name && key(x) === k)) })),
+      ...[...names].sort((a, b) => a[1].localeCompare(b[1])).map(([k, n]) => ({ key: `p:${k}`, head: head(k, n), rows: sorted(live.filter(x => !!x.project?.name && key(x) === k)) })),
       { key: 'p:', head: <span data-project-group="">{projectGroups?.noProject ?? ''}</span>, rows: sorted(live.filter(x => !x.project?.name)) },
     ]
   }

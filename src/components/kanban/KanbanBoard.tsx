@@ -79,6 +79,7 @@ import { BulkBar, type BulkPatch } from './BulkBar'
 import { TaskLinkNames, TaskLinksSection, linkNamesByTask, taskLinkFields } from './TaskLinks'
 import { handoffRequest } from '@/components/handoff/request'
 import { useMoveError } from '@/components/fields/moveErrors'
+import { ThemeEditProvider } from '@/components/content/ThemeEditProvider'
 import { CardFieldsProvider, useCardFields } from '@/components/fields/CardFields'
 import { ContentSheet, TaskModal, ListView, TaskForm, warmTaskPanel } from '@/components/views/lazy'
 
@@ -186,11 +187,14 @@ export function KanbanBoard(rawProps: KanbanBoardProps) {
   return (
     <AddLabelProvider value={sheetAddLabel}>
     <CardFieldsProvider fields={props.taskFields} links={props.typeFields} values={props.fieldValues} types={props.contentTypes} members={props.members} taskName={id => names.get(id)} tags={props.tags} spaces={props.spaces} viewSpaceId={props.spaceId ?? null} promoted={props.standardFields} themes={props.themes}>
+      {/* Spec 035: the card field menus (outside the board) reach Edit theme… here; the board itself has its own, with its optimistic saves. */}
+      <ThemeEditProvider themes={props.themes ?? []} members={props.members} me={{ id: props.currentUser.id, access: props.currentUser.access }}>
       <CardEditProvider brands={props.brands ?? []}>
         <CardActionsProvider me={{ id: props.currentUser.id, access: props.currentUser.access }}>
           <KanbanBoardInner {...props} />
         </CardActionsProvider>
       </CardEditProvider>
+      </ThemeEditProvider>
     </CardFieldsProvider>
     </AddLabelProvider>
   )
@@ -1536,6 +1540,9 @@ function KanbanBoardInner({
   return (
     <TaskLinkNames.Provider value={linkNames}>
     <MediaIndexContext.Provider value={mediaIndex}>
+    {/* Spec 035: Edit theme… from the board's cards, panel and sheets, with the board's optimistic saves. */}
+    <ThemeEditProvider themes={themes} members={members} me={{ id: currentUser.id, access: currentUser.access }}
+                       api={{ saveTheme: sheetApi.saveTheme, savePillar: sheetApi.savePillar }}>
     <div
       className={selected.size > 0 ? 'fx-board-selecting' : undefined}
       style={{
@@ -1745,6 +1752,7 @@ function KanbanBoardInner({
       {/* Task creation form */}
       {taskForm}
     </div>
+    </ThemeEditProvider>
     </MediaIndexContext.Provider>
     </TaskLinkNames.Provider>
   )

@@ -19,6 +19,7 @@ node "$LAB/gen.mjs" "$ROOT" "$OUT"
   --alias:@/actions/fields="$LAB/fields-stub.ts" \
   --alias:@/actions/tasks="$LAB/tasks-stub.ts" \
   --alias:@/actions/tags="$LAB/tags-stub.ts" \
+  --alias:@/actions/content="$LAB/content-stub.ts" \
   --alias:next/navigation="$LAB/nav-stub.ts" \
   --alias:@="$ROOT/src" \
   --define:process.env.NODE_ENV='"development"' \

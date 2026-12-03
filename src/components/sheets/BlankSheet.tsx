@@ -19,6 +19,7 @@
 import { pasteComments as pasteCommentsTo } from '@/components/sheets/format/bus'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
+import { useThemeEdit } from '@/components/content/ThemeEditProvider'
 import { GridCore, G_ROW_H, type ActiveCell, type AreasNotice, type CellWrite, type FillInfo, type FillRequest, type GridModel, type GridRect, type MenuTarget, type MoveRequest, type WriteWhy } from '@/components/sheet/GridCore'
 import type { CellStyle, ColFilter, ConditionalRule, GroupBy, OutlineGroupRecord, SheetDoc, SheetMergeRecord, SheetTableRecord, SheetView, SortKey, StageId, TaskField, TotalFn, ValidationRecord, ValidationRule, WordField } from '@/types/index'
 import { defaultMode, fillModesFor, learnFlash, planSeries, planSeriesDialog, previewValue, sourceKind, type FillCtx, type FillMode, type SeriesSpec } from '@/lib/sheet-fill'
@@ -109,6 +110,9 @@ export function BlankSheet(p: BlankSheetProps) {
   const tl = useTranslations('sheets.links')
   const tf = useTranslations('sheets.fields')
   const tt = useTranslations('sheets.tips')
+  // Spec 035: a theme line's name opens Edit theme… for those allowed.
+  const te = useThemeEdit()
+  const tte = useTranslations('themeEdit')
   const { doc } = p
   const locale = useLocale()
   const [picked, setActive] = useState<ActiveCell | null>(null)
@@ -1027,18 +1031,28 @@ export function BlankSheet(p: BlankSheetProps) {
       headerName: (col: string) => tf('colMenu', { name: colName(col) || colLetters(colIndex.get(col) ?? 0) }),
     } : {}),
     rowBandHeight: row => { const b = grouping.bands.get(row.id); return content && b?.main && b.sub ? 60 : 30 },
+    rowBandLive: row => { const b = grouping.bands.get(row.id); return !!(b?.theme && b.main && b.themeId && te?.may(b.themeId)) },
     rowBand: row => {
       const b = grouping.bands.get(row.id)
       if (!b) return null
+      // Spec 035: a theme's name opens its menu (Edit theme…, + Pillar) for admins, superusers and its owner;
+      // a campaign theme's line takes its colour, as on the Content sheet.
+      const th = b.theme && b.main && b.themeId ? te?.theme(b.themeId) : undefined
+      const camp = th?.campaign ? ` fx-campaign-cell fx-camp-${th.campaign_color ?? 'campaign-1'}` : ''
+      const name = !b.main ? null : th && te?.may(th.id)
+        ? <button type="button" className="fx-theme-btn" data-band-theme-menu={th.id} aria-haspopup="menu" aria-label={tte('button', { name: b.main })}
+            onPointerDown={e => e.stopPropagation()} onMouseDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}
+            onClick={e => { e.stopPropagation(); te.menu(th.id, e.currentTarget, { pillar: true }) }}><b>{b.main}</b></button>
+        : <b>{b.main}</b>
       // The Content look: the theme in the Content sheet's band, its pillar under it.
       if (content) {
         return <span className="fx-cband" data-band-name={b.main ?? b.sub ?? ''}>
-          {b.main && <span className={`fx-cband-main${b.theme ? ' is-theme' : ''}`} data-band-theme={b.main}><span className="fx-cband-label"><b>{b.main}</b><span className="fx-sheet-muted"> · {b.theme ? b.themeN ?? b.n : b.n}</span></span></span>}
+          {b.main && <span className={`fx-cband-main${b.theme ? ' is-theme' : ''}${camp}`} data-band-theme={b.main}><span className="fx-cband-label">{name}<span className="fx-sheet-muted"> · {b.theme ? b.themeN ?? b.n : b.n}</span></span></span>}
           {b.sub && <span className="fx-cband-sub"><span className="fx-cband-label">{b.sub}<span className="fx-sheet-muted"> · {b.n}</span></span></span>}
         </span>
       }
-      return <span className={`fx-band${b.main ? '' : ' is-sub'}`} data-band-name={b.main ?? b.sub ?? ''}>
-        {b.main && <b>{b.main}</b>}{b.sub && <span className="fx-band-sub"><span aria-hidden="true">{b.main ? ' › ' : '› '}</span>{b.sub}</span>}<span className="fx-band-n">{b.n}</span>
+      return <span className={`fx-band${b.main ? '' : ' is-sub'}${b.main ? camp : ''}`} data-band-name={b.main ?? b.sub ?? ''} data-band-theme={b.theme && b.main ? b.main : undefined}>
+        {name}{b.sub && <span className="fx-band-sub"><span aria-hidden="true">{b.main ? ' › ' : '› '}</span>{b.sub}</span>}<span className="fx-band-n">{b.n}</span>
       </span>
     },
     onPaste: () => {},
@@ -2835,7 +2849,7 @@ export function BlankSheet(p: BlankSheetProps) {
         const tk = lk.taskOfRow(fieldEd.rowId) ?? (own ? {
           id: '', name: '', stage: own.raw, dropped: false, editable: true, applies: [],
           values: { [fieldEd.field]: own.raw }, moves: ALL_STAGES.filter(x => x !== own.raw),
-          meta: { theme: themeCol ? value(fieldEd.rowId, themeCol) : '', pillar: '', stage: own.raw, assignee: '', assigneeId: null, type: '' },
+          meta: { theme: themeCol ? value(fieldEd.rowId, themeCol) : '', themeId: null, pillar: '', stage: own.raw, assignee: '', assigneeId: null, type: '' },
         } : null)
         if (!tk) return null
         const ch = lk.choices
@@ -2911,7 +2925,9 @@ export function BlankSheet(p: BlankSheetProps) {
 }
 
 /** A band over the first row of each group: its name (or a pillar under the theme above) and how many rows it holds. */
-export interface Band { main: string | null; sub: string | null; n: number; /** A theme's rows over all its pillars (the Content look's theme band). */ themeN?: number; theme?: boolean }
+export interface Band { main: string | null; sub: string | null; n: number; /** A theme's rows over all its pillars (the Content look's theme band). */ themeN?: number; theme?: boolean
+  /** Spec 035: the theme's project id (from its first linked row that has one), for Edit theme…. */
+  themeId?: string | null }
 const STAGE_ORDER = Object.keys(STAGE_META) as StageId[]
 
 /**
@@ -2929,7 +2945,7 @@ export function groupRows<R extends { id: string }>(doc: SheetDoc, rows: R[], g:
   const rt = ex?.rowTasks ?? {}, tks = ex?.tasks ?? {}
   const first = doc.rows[0]?.id
   const head = first && rows[0]?.id === first && !rt[first] && (!map?.taskCol || !taskIdFrom(doc.cells[first]?.[map.taskCol] ?? '')) ? rows[0] : null
-  type Key = { key: string; order: string; main: string; sub?: string }
+  type Key = { key: string; order: string; main: string; sub?: string; themeId?: string | null }
   const keyOf = (rowId: string): Key => {
     if (g.by === 'col') {
       const v = (doc.cells[rowId]?.[g.col] ?? '').trim()
@@ -2942,7 +2958,7 @@ export function groupRows<R extends { id: string }>(doc: SheetDoc, rows: R[], g:
       const th = m?.theme ?? '', pl = m?.pillar ?? ''
       // Themes aren't required: a task with none is listed at the top, under no band.
       if (!th) return { key: 'notheme', order: '', main: '' }
-      return { key: `t${th}\u0000${pl}`, order: `${th ? `0${th.toLowerCase()}` : '1'}\u0000${pl ? `0${pl.toLowerCase()}` : '1'}`, main: th || w.noTheme, sub: pl || w.noPillar }
+      return { key: `t${th}\u0000${pl}`, themeId: m?.themeId ?? null, order: `${th ? `0${th.toLowerCase()}` : '1'}\u0000${pl ? `0${pl.toLowerCase()}` : '1'}`, main: th || w.noTheme, sub: pl || w.noPillar }
     }
     if (g.by === 'stage') {
       const s = m?.stage || tk.stage
@@ -2959,7 +2975,7 @@ export function groupRows<R extends { id: string }>(doc: SheetDoc, rows: R[], g:
     if (r === head) continue
     const k = keyOf(r.id)
     const b = buckets.get(k.key)
-    if (b) b.rows.push(r); else buckets.set(k.key, { k, rows: [r] })
+    if (b) { b.rows.push(r); if (!b.k.themeId && k.themeId) b.k.themeId = k.themeId } else buckets.set(k.key, { k, rows: [r] })
   }
   const list = [...buckets.values()].sort((a, b) => a.k.order.localeCompare(b.k.order))
   const out: R[] = head ? [head] : []
@@ -2968,7 +2984,11 @@ export function groupRows<R extends { id: string }>(doc: SheetDoc, rows: R[], g:
   const filled = (r: R) => Object.values(doc.cells[r.id] ?? {}).some(v => v)
   const count = (rs: R[]) => rs.filter(filled).length
   const themeN = new Map<string, number>()
-  for (const b of list) themeN.set(b.k.main, (themeN.get(b.k.main) ?? 0) + count(b.rows))
+  const themeIds = new Map<string, string>()
+  for (const b of list) {
+    themeN.set(b.k.main, (themeN.get(b.k.main) ?? 0) + count(b.rows))
+    if (b.k.themeId && !themeIds.has(b.k.main)) themeIds.set(b.k.main, b.k.themeId)
+  }
   for (const b of list) {
     if (b.k.key === 'notheme') { out.push(...b.rows); continue }
     const theme = g.by === 'theme' && b.k.key !== 'none'
@@ -2977,7 +2997,7 @@ export function groupRows<R extends { id: string }>(doc: SheetDoc, rows: R[], g:
     // As on the Content sheet, rows with no pillar sit straight under their theme (named only after the theme's pillars).
     const noPillar = theme && b.k.sub === w.noPillar
     const sub = theme ? (noPillar && !sameTheme ? null : b.k.sub ?? null) : null
-    bands.set(b.rows[0].id, { main: sameTheme ? null : b.k.main, sub, n: count(b.rows), themeN: themeN.get(b.k.main), theme: g.by === 'theme' })
+    bands.set(b.rows[0].id, { main: sameTheme ? null : b.k.main, sub, n: count(b.rows), themeN: themeN.get(b.k.main), theme: g.by === 'theme', themeId: theme ? themeIds.get(b.k.main) ?? null : null })
     lastMain = b.k.main
     out.push(...b.rows)
   }

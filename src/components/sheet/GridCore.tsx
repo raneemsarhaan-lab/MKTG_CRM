@@ -170,6 +170,8 @@ export interface GridModel<R extends { key: string }> {
   tailHeader?: ReactNode
   /** Spec 019: a group heading drawn above a row (rows grouped by theme, stage…), or null. */
   rowBand?(row: R, index: number): ReactNode | null
+  /** Spec 035: the band holds a control (a theme's menu button), so it is not hidden from screen readers. */
+  rowBandLive?(row: R, index: number): boolean
   /** A band's height (default 30): a theme and its first pillar take two lines. */
   rowBandHeight?(row: R, index: number): number
   /** Row-number labels, when they aren't 1, 2, 3 (the linked sheets show clip numbers). */
@@ -1541,7 +1543,7 @@ export function GridCore<R extends { key: string }>({ model: m, active: activeIn
             data-task={rp.taskId}
             style={{ ...(h ? { ['--row-h' as string]: `${h}px` } : {}), ...(i < F ? { position: 'sticky', top: frozenTop[i], zIndex: 3 } : {}) }}
           >
-            {band ? <div className="fx-sheet-band" id={bandId} aria-hidden="true" data-band="" style={{ height: m.rowBandHeight?.(row, i) ?? BAND_H }}>{band}</div> : null}
+            {band ? <div className="fx-sheet-band" id={bandId} aria-hidden={m.rowBandLive?.(row, i) ? undefined : true} data-band="" style={{ height: m.rowBandHeight?.(row, i) ?? BAND_H }}>{band}</div> : null}
             {own.map((col, ci) => {
               const key = cellKey(row.key, col)
               const isActive = active?.key === row.key && active.col === col

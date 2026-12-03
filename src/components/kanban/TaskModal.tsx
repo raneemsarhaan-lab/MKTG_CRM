@@ -53,6 +53,7 @@ import { TASK_PROPS, addable, listRows, neededFor, spaceFieldProps, type PropCtx
 import { TaskPeople } from './TaskPeople'
 import { campaignVars } from '@/lib/stage-owner'
 import { useCardFields } from '@/components/fields/CardFields'
+import { useThemeEdit } from '@/components/content/ThemeEditProvider'
 import { TypeIcon } from '@/components/types/TypeIcon'
 import { typeName } from '@/lib/task-types'
 import { PRIORITIES, asPriority, priorityColor } from '@/lib/priorities'
@@ -792,6 +793,9 @@ export function TaskModal({
   const withSections = hasSections(task, cardFields?.fields, cardFields?.links)
   const tTp         = useTranslations('taskPanel')
   const tCamp       = useTranslations('campaign')
+  // Spec 035: Edit theme… from the Theme row (✎) and the campaign badge, for admins, superusers and the theme's owner.
+  const themeEdit   = useThemeEdit()
+  const tThemeEdit  = useTranslations('themeEdit')
   // Spec 031: the task's Space fields, for the list, the Add menu and the needed-next note.
   const fieldInfo   = usePanelFieldInfo(task)
   useEffect(() => { setJustAdded(new Set()); setOpenKey(null); setTpPop(null) }, [task.id])
@@ -1383,6 +1387,15 @@ export function TaskModal({
               </button>
             ) : (
               <span style={{ color: CU.faint }}>–</span>
+            )}
+
+            {task.project && themeEdit?.may(task.project.id) && (
+              <button type="button" data-tp-theme-edit="" className="fx-hov-tint"
+                aria-label={tThemeEdit('button', { name: task.project.name })} title={tThemeEdit('button', { name: task.project.name })}
+                onClick={e => themeEdit.edit(task.project!.id, e.currentTarget)}
+                style={{ flex: 'none', width: 28, height: 28, marginInlineStart: 6, display: 'inline-grid', placeItems: 'center', border: `1px solid ${CU.line}`, borderRadius: 7, background: '#FFFFFF', cursor: 'pointer', padding: 0 }}>
+                <Icon name="pencil" size={14} color={CU.label} width={2} />
+              </button>
             )}
 
             {pickerOpen && (
@@ -2033,12 +2046,24 @@ export function TaskModal({
                   if (!camp?.campaign) return null
                   const inner = <><span aria-hidden="true">★</span>{camp.name}</>
                   // Clicking opens the task's theme, as the Theme row's value does (spec 033, contracts/ui.md).
-                  return canEdit ? (
-                    <button type="button" className="fx-campaign-badge" data-tp-campaign={camp.name} title={tCamp('tip', { name: camp.name })} aria-label={tCamp('tip', { name: camp.name })}
+                  const openPicker = () => { document.querySelector('[data-tp-row="project"]')?.scrollIntoView({ block: 'nearest' }); setPickerOpen(true) }
+                  // Spec 035: those who may edit the theme get a menu (Change theme… when they may edit the task, Edit theme…).
+                  const mayTheme = !!themeEdit?.may(camp.id)
+                  return canEdit || mayTheme ? (
+                    <>
+                    <button type="button" className="fx-campaign-badge" data-tp-campaign={camp.name} title={tCamp('tip', { name: camp.name })}
+                      aria-label={mayTheme ? tThemeEdit('badgeMenu', { name: camp.name }) : tCamp('tip', { name: camp.name })} aria-haspopup={mayTheme ? 'menu' : undefined}
                       style={{ ...campaignVars(camp.campaign_color), border: 'none', cursor: 'pointer', font: 'inherit', fontWeight: 800, fontSize: 12.5 }}
-                      onClick={() => { document.querySelector('[data-tp-row="project"]')?.scrollIntoView({ block: 'nearest' }); setPickerOpen(true) }}>
-                      {inner}
+                      onClick={e => {
+                        if (!mayTheme) { openPicker(); return }
+                        if (!canEdit) { themeEdit!.edit(camp.id, e.currentTarget); return }
+                        // The menu is the theme menu (shown by the app's theme editor), led by Change theme….
+                        themeEdit!.menu(camp.id, e.currentTarget, { label: tThemeEdit('badgeMenu', { name: camp.name }),
+                          before: [{ key: 'change', text: tThemeEdit('change'), label: <span data-tp-campaign-change="">{tThemeEdit('change')}</span>, onSelect: openPicker }] })
+                      }}>
+                      {inner}{mayTheme && canEdit && <span aria-hidden="true" style={{ fontSize: 9, opacity: .8 }}>▾</span>}
                     </button>
+                    </>
                   ) : (
                     <span className="fx-campaign-badge" data-tp-campaign={camp.name} title={tCamp('tip', { name: camp.name })} style={campaignVars(camp.campaign_color)}>{inner}</span>
                   )

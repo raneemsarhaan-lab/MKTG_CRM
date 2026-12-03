@@ -6,6 +6,7 @@
  * pillars group pieces; every row is a task, moved by the board's own rules.
  * Paste plan brings the Content Library Google Sheet in.
  */
+import { isLead, mayEditTheme as mayEditThemeFor } from '@/lib/theme-rights'
 import { useShowPublished } from '@/lib/use-show-published'
 import { ConfirmDialog } from '@/components/sheets/Dialogs'
 import type { Priority } from '@/types/index'
@@ -31,7 +32,8 @@ import { looksLikeRows, cellsFromText, type PastedCell } from '@/components/shee
 import { useSkipText } from '@/components/sheet/skip-text'
 import type { ActiveCell, GridCol } from '@/components/sheet/GridCore'
 import { isWebLink } from '@/lib/content-plan'
-import { TAB_ROWS_ID, buildContentRows, isPseudoTheme, isReadOnlyTheme, piecesIn, type ContentRow } from './rows'
+import { TAB_ROWS_ID, buildContentRows, isPseudoTheme, isReadOnlyTheme, piecesIn, projectOfReadOnly, type ContentRow } from './rows'
+import { useThemeEdit } from './ThemeEditProvider'
 import { ContentGrid, LINK_COLS, pieceLink } from './ContentGrid'
 import { ThemeEditor, NamePrompt } from './ThemeEditor'
 import { PlanPreview } from './PlanPreview'
@@ -105,7 +107,8 @@ export function ContentSheet(p: ContentSheetProps) {
   const names = useStageNames('content')
   const videoNames = useStageNames('sheet')
   const me = p.me
-  const admin = me.access === 'admin' || me.access === 'superuser'
+  const admin = isLead(me.access)
+  const themeEdit = useThemeEdit()
 
   // ── view state ──────────────────────────────────────────────────────────
   const [mine, setMine] = useState(false)
@@ -169,7 +172,7 @@ export function ContentSheet(p: ContentSheetProps) {
   const tPriority = useTranslations('priority')
   const ctx = useMemo(() => ({ tasks: p.tasks, themes: p.themes, members: p.members, me, types: planTypes }), [p.tasks, p.themes, p.members, me, planTypes])
   const mayAdd = (theme: ContentTheme) => mayAddTo(theme, ctx)
-  const mayEditTheme = (theme: ContentTheme) => admin || theme.owner_id === me.id
+  const mayEditTheme = (theme: ContentTheme) => mayEditThemeFor(theme, me)
 
   // ── messages ────────────────────────────────────────────────────────────
   const [toast, setToast] = useState<{ text: string; undo?: () => void; n: number } | null>(null)
@@ -543,7 +546,13 @@ export function ContentSheet(p: ContentSheetProps) {
     const menu = (label: string, items: MenuItem[]) => { if (items.length) setPopup({ kind: 'menu', label, anchor, items }) }
     const pick = (fn: () => void) => () => { closePopup(true); fn() }
     // Spec 027: the Board tab's "No theme" group is not a project: no menu.
-    if (row.kind === 'theme' && isPseudoTheme(row.theme.id)) return
+    // Spec 035: a theme placed on another Space's sheet (shown here as a read-only group) still opens
+    // Edit theme… and + Pillar for admins, superusers and its owner.
+    if (row.kind === 'theme' && isPseudoTheme(row.theme.id)) {
+      const pid = projectOfReadOnly(row.theme.id)
+      if (pid && themeEdit?.may(pid)) themeEdit.menu(pid, anchor, { pillar: true })
+      return
+    }
     if (row.kind === 'theme') {
       const th = row.theme
       const items: MenuItem[] = []

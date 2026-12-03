@@ -6,6 +6,7 @@
  * Assignee, Tags and choice fields, a date box for dates, a text box for the other custom fields.
  * The server applies the same permissions as anywhere else; a refusal is shown in the editor.
  */
+import { useThemeEdit } from '@/components/content/ThemeEditProvider'
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
@@ -48,6 +49,8 @@ export function CardEditProvider({ brands = [], children }: { brands?: Pick<Bran
   const t = useTranslations('cardEdit')
   const tPanel = useTranslations('panel')
   const tPri = useTranslations('priority')
+  const tContent = useTranslations('content')
+  const themeEdit = useThemeEdit()
   const close = () => { setAt(null); setMsg('') }
   const done = (r: { success: boolean; error?: string }) => {
     if (!r.success) { setMsg(r.error === 'not_authorized' ? t('notYours') : t('notSaved')); return }
@@ -82,6 +85,9 @@ export function CardEditProvider({ brands = [], children }: { brands?: Pick<Bran
     else if (key === 'theme') layer = menu(t('theme'), [
       ...[...new Map((ctx?.themes ?? []).map(th => [th.id, th])).values()].map(th => ({ key: th.id, text: th.name, label: th.name, tone: tone(th.id === task.project_id), onSelect: () => save({ project_id: th.id, pillar_id: null }) })),
       { key: '', text: t('noTheme'), label: t('noTheme'), tone: tone(!task.project_id), onSelect: () => save({ project_id: null, pillar_id: null }) },
+      // Spec 035: Edit theme… for the task's theme, for admins, superusers and the theme's owner.
+      ...(task.project_id && themeEdit?.may(task.project_id) ? [{ key: 'edit-theme', divider: true, text: tContent('theme.edit'), label: <span data-card-edit-theme-edit="">{tContent('theme.edit')}</span>,
+        onSelect: () => { const id = task.project_id!; close(); themeEdit.edit(id, anchor) } }] : []),
     ])
     else if (key === 'pillar') {
       const th = ctx?.themes.find(x => x.id === task.project_id)
@@ -136,7 +142,9 @@ export function CardEditProvider({ brands = [], children }: { brands?: Pick<Bran
 }
 
 /** A field on a card or row that opens its editor; it never starts a drag or opens the task. */
-export function CardEditTarget({ task, field, children, label }: { task: EditableTask; field: CardEditKey; children: ReactNode; label: string }) {
+export function CardEditTarget({ task, field, children, label, block }: { task: EditableTask; field: CardEditKey; children: ReactNode; label: string
+  /** Spec 035: as wide as its row (a campaign card's strip). */
+  block?: boolean }) {
   const edit = useCardEdit()
   if (!edit) return <>{children}</>
   return (
@@ -144,7 +152,7 @@ export function CardEditTarget({ task, field, children, label }: { task: Editabl
           onPointerDown={e => e.stopPropagation()} onMouseDown={e => e.stopPropagation()}
           onClick={e => { e.stopPropagation(); e.preventDefault(); edit.open(task, field, e.currentTarget) }}
           onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); edit.open(task, field, e.currentTarget) } }}
-          style={{ display: 'inline-flex', cursor: 'pointer', borderRadius: 6 }}>
+          style={{ display: block ? 'flex' : 'inline-flex', flexDirection: block ? 'column' : undefined, cursor: 'pointer', borderRadius: 6 }}>
       {children}
     </span>
   )

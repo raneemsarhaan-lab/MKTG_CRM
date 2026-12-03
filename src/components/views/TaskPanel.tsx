@@ -14,6 +14,7 @@ import { TaskLinksSection, taskLinkFields } from '@/components/kanban/TaskLinks'
 import { MediaPanelSection } from '@/components/media/MediaLinks'
 import { useUIStore } from '@/store/useUIStore'
 import { CardFieldsProvider } from '@/components/fields/CardFields'
+import { ThemeEditProvider } from '@/components/content/ThemeEditProvider'
 import { useSpaceStages } from '@/components/spaces/useSpaceStages'
 import { viewTasks, type BoardData } from './types'
 import { TaskModal } from '@/components/views/lazy'
@@ -38,6 +39,8 @@ export function TaskPanel({ data, spaceId = null }: { data: BoardData; /** Spec 
     // Spec 023: the panel's task fields (Channels, Caption, TOV…) read the page's field data.
     <CardFieldsProvider fields={data.taskFields} links={data.typeFields} values={data.fieldValues} types={data.contentTypes} members={data.members} tags={data.tags} spaces={data.spaces} viewSpaceId={spaceId} promoted={data.standardFields} themes={data.themes}
       taskName={id => pick.find(x => x.id === id)?.name}>
+    {/* Spec 035: Edit theme… from the panel's Theme row and campaign badge. */}
+    <ThemeEditProvider themes={data.themes} members={data.members} me={{ id: data.currentUser.id, access: data.currentUser.access }}>
     <TaskModal
       stageNameOf={spaceId && ss ? s => ss.stageName(s) : undefined}
       sectionOrder={spaceId ? data.spaces.find(x => x.id === spaceId)?.settings.section_order : undefined}
@@ -66,6 +69,7 @@ export function TaskPanel({ data, spaceId = null }: { data: BoardData; /** Spec 
       </>}
       onClose={() => selectTask(null)}
     />
+    </ThemeEditProvider>
     </CardFieldsProvider>
   )
 }

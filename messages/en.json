@@ -4763,5 +4763,20 @@
     "page": "Loading {name}…",
     "comments": "Loading comments…",
     "more": "Loading more…"
+  },
+  "themeEdit": {
+    "button": "Edit theme {name}",
+    "badgeMenu": "Campaign menu for {name}",
+    "change": "Change theme…",
+    "list": {
+      "filter": "Themes",
+      "subtitle": "Every theme, in every Space.",
+      "owner": "Owner",
+      "frequency": "Frequency",
+      "campaign": "Campaign",
+      "tasks": "Tasks",
+      "edit": "Edit",
+      "empty": "No themes yet"
+    }
   }
 }

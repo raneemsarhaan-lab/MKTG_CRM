@@ -17,6 +17,8 @@ export interface MenuItem {
   group?: string
   dot?: string
   tone?: 'next' | 'danger'
+  /** A line above this item (spec 035: Edit theme… under the theme choices). */
+  divider?: boolean
   onSelect(): void
 }
 
@@ -98,6 +100,7 @@ export function SheetMenu({ anchor, label, items, onClose }: {
         return (
           <div key={it.key} role="none">
             {heading && <div className="fx-sheet-menu-group" role="presentation">{heading}</div>}
+            {it.divider && <div className="fx-sheet-menu-sep" role="separator" />}
             <button
               type="button"
               role="menuitem"

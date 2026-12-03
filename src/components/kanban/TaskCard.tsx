@@ -204,11 +204,14 @@ function CardBody({ task, currentStageOwner, slaConfig, today }: {
   return (
     <>
       {/* Spec 033: a special campaign is the card's first and boldest label — a strip flush with its top. */}
+      {/* Spec 035: the strip opens the theme menu, as the theme chip does (it ends with Edit theme… for those allowed). */}
       {campaign && (
+        <CardEditTarget task={task} field="theme" label={tEdit('change', { field: tEdit('theme') })} block>
         <div className="fx-campaign-strip" data-card-campaign={campaign.name} title={tCamp('tip', { name: campaign.name })}
           style={{ ...campaignVars(campaign.campaign_color), margin: `-${PAD}px -${PAD}px ${hasCover ? 0 : PAD}px`, width: 'auto', borderRadius: '11px 11px 0 0' }}>
           <span aria-hidden="true">★ </span>{campaign.name}
         </div>
+        </CardEditTarget>
       )}
       {/* Boards UI (user, 25 Nov 2026): a card with an image shows it as a full-width cover, 140px tall,
           flush with the card's edges and a thin line under it; a video shows its frame with a play
