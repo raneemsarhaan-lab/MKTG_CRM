@@ -301,6 +301,30 @@ const names = list => new Set((list || []).map(t => t.name))
     await ctx.clearCookies({ name: 'fluxo-locale' }).catch(async () => { await ctx.addCookies([{ name: 'fluxo-locale', value: 'en', url: BASE }]) })
     await slow.close()
 
+    // The loading frames start a page's response early; refused and unknown addresses must still answer 404.
+    console.log('Addresses — a frame does not hide a 404')
+    const status = async (c, url) => (await c.request.get(BASE + url, { maxRedirects: 0 })).status()
+    ok(await status(ctx, '/spaces/no-such-space') === 404, 'an unknown Space is a 404')
+    ok(await status(ctx, '/spaces/content/not-a-brand') === 404, 'an unknown brand in a Space folder is a 404')
+    ok(await status(ctx, '/brands/not-a-brand') === 404, 'an unknown brand is a 404')
+    ok(await status(ctx, `/brands/${BRAND}/nope`) === 404, 'an unknown brand folder is a 404')
+    ok([307, 308].includes(await status(ctx, `/brands/${BRAND}/calendar`)), 'an old Calendar folder address redirects')
+    ok(await status(ctx, '/spaces/content') === 200 && await status(ctx, `/spaces/content/${BRAND}`) === 200 && await status(ctx, `/brands/${BRAND}`) === 200, 'the real pages answer 200')
+    const outsider = sql(`select email from members m where access='user' and password_hash is not null
+      and not exists (select 1 from team_space_members sm join team_spaces sp on sp.id=sm.space_id where sm.member_id=m.id and sp.key='design')
+      order by created_at limit 1`)
+    const designOpen = sql(`select coalesce(settings->>'visibility','members') from team_spaces where key='design'`) === 'everyone'
+    if (outsider && !designOpen) {
+      const octx = await browser.newContext()
+      const login = await octx.request.post(`${BASE}/api/login`, { data: { email: outsider, password: process.env.LAB_PASSWORD || 'lab-pass-1' } })
+      if (login.ok()) {
+        ok(await status(octx, '/spaces/design') === 404, 'a Space the member is not in is a 404')
+        ok(await status(octx, `/spaces/design/${BRAND}`) === 404, 'and so is its brand folder')
+        ok(await status(octx, `/brands/${BRAND}/settings`) === 404, 'a brand\'s Settings is a 404 for a user')
+      }
+      await octx.close()
+    }
+
     ok(!errors.length, 'no page errors', errors.slice(0, 3).join(' / '))
   } catch (e) { fail++; console.log('  ✗ ERROR', String(e).slice(0, 300)) }
   finally {
