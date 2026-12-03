@@ -356,3 +356,20 @@ Messages script              —                     369 KB (104 KB gz), once pe
 ```
 
 Turbopack put both catalogues in one script, so the first full load after a deploy downloads about 104 KB compressed once. Every full load after that saves 47 KB (English) or 58 KB (Arabic), so it pays for itself from the third full load. Splitting the script by language would need the catalogue loaded asynchronously before the page hydrates, so it is left as an option.
+
+### Follow-up: less work per card when a Space is revisited (3 Dec 2026, Phase 12)
+
+A revisit downloads nothing, so its time is all in the browser. A CPU profile of three revisits (4× CPU), mapped back to the source with a one-off source-map build, put the cards' own work first:
+- `getAlertStatus` → `businessDaysBetween`: 349 ms of 3,993 ms sampled. It counted day by day from the stage date (on average 300 days ago in the lab), and every card asked twice per draw.
+- `formatDay` and the Cairo date formatter's cache key: about 100 ms more.
+
+After the fix neither shows in the profile (3,243 ms sampled for the same three clicks). What remains is React drawing the cards, Next's scroll handling after navigation, and the translation lookups.
+
+```text
+Revisit Content ⇄ Design, 4× CPU, 24 clicks per run, runs alternated
+                 medians per run (ms)        typical
+before           458  362  417  452          about 435 ms
+after            357  397  336  388          about 370 ms   (−15%)
+```
+
+The click-to-frame target (0.1 s) is still missed. On a revisit the page appears only once its board is drawn, and the design says a revisit shows the page at once with no outline, so the remaining gap needs a bigger change (R8).

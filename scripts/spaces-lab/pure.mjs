@@ -134,6 +134,23 @@ check('pure-sla-days', () => {
   eq(m.businessDaysBetween(new Date('2026-11-18T21:30:00Z'), new Date('2026-11-19T07:00:00Z'), [5, 6]), 1, 'Cairo midnight edge')
   eq(m.businessDaysBetween(new Date('2026-11-18T22:30:00Z'), new Date('2026-11-19T07:00:00Z'), [5, 6]), 0, 'after Cairo midnight it is already Thursday')
   for (const n of [0, 1, 3, 7]) eq(m.businessDaysBetween(m.subtractBusinessDays(sun, n, [5, 6]), sun, [5, 6]), n, `subtract is the inverse (${n})`)
+  // Spec 034 follow-up: whole weeks are counted at once; the result matches counting day by day.
+  const dayByDay = (from, to, weekend) => {
+    const day = d => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
+    const cur = new Date(`${day(from)}T00:00:00Z`), end = new Date(`${day(to)}T00:00:00Z`), off = new Set(weekend)
+    let n = 0
+    while (cur < end) { cur.setUTCDate(cur.getUTCDate() + 1); if (!off.has(cur.getUTCDay())) n++ }
+    return n
+  }
+  let seed = 7, bad = 0
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648
+  const weekends = [[5, 6], [0, 6], [5], [], [0, 1, 2, 3, 4, 5, 6], [6, 6, 5]]
+  for (let i = 0; i < 3000; i++) {
+    const from = new Date(Date.UTC(2023, 0, 1) + rnd() * 4 * 365 * 86_400_000), to = new Date(from.getTime() + (rnd() * 900 - 60) * 86_400_000)
+    const w = weekends[i % weekends.length]
+    if (m.businessDaysBetween(from, to, w) !== dayByDay(from, to, w)) bad++
+  }
+  eq(bad, 0, 'counting whole weeks matches counting day by day (3,000 random spans, six weekends)')
   const task = { status: 'c-prog', stage_date: '2026-11-01', content_type_label: 'Post', entry_stage: 'r-design', due_date: null }
   eq(m.getAlertStatus(task, { 'c-prog': { Post: 1 } }, sun, [5, 6]), 'On Track', 'a media-made task has no SLA before its entry stage')
   eq(m.getAlertStatus({ ...task, entry_stage: 'todo' }, { 'c-prog': { Post: 1 } }, sun, [5, 6]), 'Stuck', 'other tasks do')

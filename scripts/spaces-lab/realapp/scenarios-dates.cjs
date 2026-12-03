@@ -118,6 +118,13 @@ module.exports = (EMAIL, psql, ok) => {
         const none = seed('Sort lab none', { status: 'd-check', priority: 'High' })
         const order = async () => {
           await page.waitForSelector(`[data-task-card="${late}"]`, { timeout: 60000 })
+          // Spec 034 (T019): a long column draws 30 cards at a time as its end scrolls into view, so scroll to the end.
+          const col = page.locator(`[role="region"]:has([data-task-card="${late}"])`).first()
+          const allDrawn = async () => (await page.$$([soon, late, none].map(x => `[data-task-card="${x}"]`).join(','))).length === 3
+          for (let i = 0; i < 20 && !(await allDrawn()); i++) {
+            await col.locator('[data-task-card]').last().scrollIntoViewIfNeeded()
+            await page.waitForTimeout(150)
+          }
           const ids = await page.$$eval('[data-task-card]', els => els.map(e => e.getAttribute('data-task-card')))
           return [soon, late, none].map(x => ids.indexOf(x))
         }
