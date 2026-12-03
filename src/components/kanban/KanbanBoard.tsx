@@ -1,6 +1,8 @@
 'use client'
 
 import { useShowPublished } from '@/lib/use-show-published'
+import { hydrateBoard, pickableTasks } from '@/lib/board-hydrate'
+import { prefetchTaskDetail } from '@/components/kanban/useTaskDetail'
 import { bulkSetTaskSpace } from '@/actions/task-spaces'
 import { canActOn } from '@/lib/task-access'
 import { CardActionsProvider, useCardActions } from './CardActions'
@@ -166,12 +168,18 @@ interface KanbanBoardProps {
   /** Spec 022 (US4): Space stages and tasks' sub-stages. */
   spaceStages?: SpaceStage[]
   taskSpaceStages?: TaskSpaceStage[]
+  /** Spec 034 (T011): on a page that loaded only its own tasks, every task's short row, for names and link pickers. */
+  taskIndex?: import('@/lib/board-data').TaskIndexRow[] | null
 }
 
 const NO_INBOX: InboxState = { readIds: [], snoozes: {}, since: new Date(0).toISOString(), pinned: false, showWeek: false }
 
-export function KanbanBoard(props: KanbanBoardProps) {
-  const names = useMemo(() => new Map(props.initialTasks.map(x => [x.id, x.name])), [props.initialTasks])
+export function KanbanBoard(rawProps: KanbanBoardProps) {
+  // Spec 034 (T009): brand and people objects back on each task (src/lib/board-hydrate.ts); a no-op when a page already did it.
+  const hydrated = useMemo(() => hydrateBoard({ initialTasks: rawProps.initialTasks, brands: rawProps.brands ?? [], members: rawProps.members ?? [] }).initialTasks, [rawProps.initialTasks, rawProps.brands, rawProps.members])
+  const props = hydrated === rawProps.initialTasks ? rawProps : { ...rawProps, initialTasks: hydrated }
+  // Spec 034 (T011): names reach every task, not only this page's.
+  const names = useMemo(() => new Map(pickableTasks({ initialTasks: props.initialTasks, taskIndex: props.taskIndex, brands: props.brands ?? [] }).map(x => [x.id, x.name])), [props.initialTasks, props.taskIndex, props.brands])
   // Spec 024 (§3): inside a Space, its sheets' add rows use the Space's "New task label".
   const wrapLocale = useLocale()
   const wrapSpace = props.spaceId ? props.spaces?.find(x => x.id === props.spaceId) : undefined
@@ -232,6 +240,7 @@ function KanbanBoardInner({
   boardSorts,
   spaceStages = [],
   taskSpaceStages = [],
+  taskIndex = null,
 }: KanbanBoardProps) {
   // Spec 022 (US6): SLA days count the Settings weekend.
   setWorkWeekend(dueRule?.weekend)
@@ -262,8 +271,12 @@ function KanbanBoardInner({
   // new data, or every mutation appears to do nothing until a full reload.
   // Local drag order is intentionally discarded here — it is never persisted.
   useEffect(() => { setTasks(initialTasks) }, [initialTasks])
+  // Spec 034 (T011): link pickers, link names and the media link box reach every task, not only this page's.
+  const pick = useMemo(() => pickableTasks({ initialTasks: tasks, taskIndex, brands }), [tasks, taskIndex, brands])
   // Speed audit SPD-04: the task panel is a separate file now; fetch it while the board sits idle.
   useEffect(() => { warmTaskPanel() }, [])
+  // Spec 034 (R5): a task opened by address (?task=) starts loading its description and comments with the page.
+  useEffect(() => { prefetchTaskDetail(new URLSearchParams(window.location.search).get('task')) }, [])
   const [themes, setThemes] = useState<ContentTheme[]>(initialThemes)
   // QA 26 Nov 2026 (QF-13): choice fields (Channels…) filter by their values.
   const cardFieldCtx = useCardFields()
@@ -1110,7 +1123,8 @@ function KanbanBoardInner({
   // The bell's rows and toasts open tasks here, in place, instead of
   // reloading the board; a task that's gone says so (R14).
   const notify = useNotify()
-  const taskIds = useMemo(() => new Set(tasks.map(t => t.id)), [tasks])
+  // Spec 034 (T011): a task outside this page's scope still exists (the workspace index has it); the page fetches it when opened.
+  const taskIds = useMemo(() => new Set(pick.map(t => t.id)), [pick])
   const openTarget = useRef<(t: { taskId: string; commentId?: string; section?: 'attachments' }) => void>(() => {})
   openTarget.current = target => {
     if (!taskIds.has(target.taskId)) { notify?.showGone(); return }
@@ -1122,10 +1136,12 @@ function KanbanBoardInner({
   // board. Until the comment it points at is here, fetch the board again (a
   // few times: a refresh that races the panel's own address change is
   // dropped), so the panel can show it and scroll to it.
+  // Spec 034 (R5): comments now come with the panel's own detail, fetched fresh when it opens, so the
+  // comment is there without reloading the board; only a task the board doesn't hold yet needs a refresh.
   useEffect(() => {
     if (!commentFor) return
-    const has = () => tasks.find(x => x.id === commentFor.taskId)?.comments.some(c => c.id === commentFor.commentId)
-    if (has()) return
+    prefetchTaskDetail(commentFor.taskId)
+    if (tasks.some(x => x.id === commentFor.taskId)) return
     let n = 0
     const id = window.setInterval(() => { router.refresh(); if (++n >= 5) window.clearInterval(id) }, 1200)
     const first = window.setTimeout(() => router.refresh(), 150)
@@ -1339,7 +1355,7 @@ function KanbanBoardInner({
       contentTypes={contentTypes}
       // Names only — the composer's # picker and the chips a posted
       // comment draws. Cheap: the board already holds every row.
-      allTasks={tasks.map(t => ({ id: t.id, name: t.name, status: t.status }))}
+      allTasks={pick.map(t => ({ id: t.id, name: t.name, status: t.status }))}
       hasStorage={hasStorage}
       initialPreviewId={previewFor?.taskId === selectedTask.id ? previewFor.previewId : undefined}
       initialCommentId={commentFor?.taskId === selectedTask.id ? commentFor.commentId : undefined}
@@ -1348,7 +1364,7 @@ function KanbanBoardInner({
       spaces={spaces}
       taskSpaces={taskSpaces}
       linksSection={<>
-        <MediaPanelSection key={`m-${selectedTask.id}`} task={selectedTask as never} tasks={tasks as never} onOpenTask={id => selectTask(id)} />
+        <MediaPanelSection key={`m-${selectedTask.id}`} task={selectedTask as never} tasks={pick as never} onOpenTask={id => selectTask(id)} />
         <TaskLinksSection key={selectedTask.id} taskId={selectedTask.id} brandId={selectedTask.brand_id}
           fields={taskLinkFields(colRecords, colValues, selectedTask.id)} ctx={columnsBundle.taskLinks!}
           set={async (columnId, value) => (await columnsApi.setValue(columnId, selectedTask.id, value)).success} />
@@ -1360,7 +1376,7 @@ function KanbanBoardInner({
   // Spec 022: media links for the cards.
   const mediaIndex = useMemo(() => buildMediaIndex(tasks as never), [tasks])
   // Spec 021: each card's Task links, by name.
-  const linkNames = useMemo(() => linkNamesByTask(colRecords, colValues, new Map(tasks.map(x => [x.id, x.name]))), [colRecords, colValues, tasks])
+  const linkNames = useMemo(() => linkNamesByTask(colRecords, colValues, new Map(pick.map(x => [x.id, x.name]))), [colRecords, colValues, pick])
 
   /* ── The header (spec 011): top bar and title row, on every view ── */
   const header = (
@@ -1470,6 +1486,7 @@ function KanbanBoardInner({
         )}
         <ContentSheet
           brands={brands}
+          linkTasks={pick}
           boardTasks={boardTasks}
           noThemeAdd={brandBoard && !tabSheet}
           boardFiltered={boardTab && (narrowed || scope === 'me' || activeFilterCount(filters) > 0)}

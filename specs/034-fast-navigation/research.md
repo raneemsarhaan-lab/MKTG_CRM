@@ -174,3 +174,137 @@ Freshness:
 **Rationale**: this takes 48 queries down to about 10 per click, and the scoped task query uses an index.
 
 **Alternatives considered**: `unstable_cache` with tags. It is equivalent, but ties invalidation to every write path's `revalidateTag`. The change number already tracks every write.
+
+## Baseline (3 Dec 2026, before any spec 034 change)
+
+`THROTTLE=1 node scripts/perf/nav-speed.cjs` on the 420-task copy (`momentum_scale`). "Page ready" is the time from click to the new page drawn; "frame" is the same until the loading frames exist (US4); "KB" is the page data received for that click.
+
+```text
+Full loads (server time, HTML size)
+┌─────────┬────────────────────────┬──────────┬────────┐
+│ (index) │ page                   │ serverMs │ htmlKB │
+├─────────┼────────────────────────┼──────────┼────────┤
+│ 0       │ 'Space content'        │ 341      │ 2917   │
+│ 1       │ 'Space design'         │ 305      │ 2590   │
+│ 2       │ 'Space › brand folder' │ 319      │ 2591   │
+│ 3       │ 'Brand'                │ 334      │ 2610   │
+│ 4       │ 'My tasks'             │ 354      │ 3156   │
+└─────────┴────────────────────────┴──────────┴────────┘
+Clicks (40 ms / 9 Mbps, CPU 4x): page ready ms / frame ms / KB page data received
+  Content → Design   844 / 822 / 414KB   1318 / 475 / 548KB   939 / 429 / 495KB
+  Design → Content   2186 / 2106 / 325KB   991 / 882 / 383KB   712 / 647 / 633KB
+  Content → folder   462 / 435 / 680KB   472 / 446 / 506KB   466 / 431 / 510KB
+  Folder → brand     882 / 858 / 190KB   677 / 643 / 1725KB   698 / 667 / 616KB
+  Brand → Content    849 / 729 / 428KB   738 / 608 / 521KB   988 / 880 / 592KB
+Brand page views, full load (ms)
+  board 2117 · list 2304 · sheet 1182 · calendar 1490 · workload 1188
+```
+
+## After spec 034 (3 Dec 2026)
+
+Same tool and setup as the baseline, on the final build.
+
+```text
+Full loads (server time, HTML size)
+┌─────────┬────────────────────────┬──────────┬────────┐
+│ (index) │ page                   │ serverMs │ htmlKB │
+├─────────┼────────────────────────┼──────────┼────────┤
+│ 0       │ 'Space content'        │ 179      │ 1334   │
+│ 1       │ 'Space design'         │ 92       │ 692    │
+│ 2       │ 'Space › brand folder' │ 131      │ 1000   │
+│ 3       │ 'Brand'                │ 102      │ 939    │
+│ 4       │ 'My tasks'             │ 125      │ 1318   │
+└─────────┴────────────────────────┴──────────┴────────┘
+Clicks (40 ms / 9 Mbps, CPU 4x): page ready ms / frame ms / KB page data received
+  Content → Design   562 / 152 / 42KB   117 / 87 / 0KB   105 / 64 / 0KB
+  Design → Content   677 / 116 / 0KB   730 / 667 / 0KB   1177 / 1146 / 0KB
+  Content → folder   472 / 140 / 52KB   117 / 99 / 0KB   412 / 92 / 0KB
+  Folder → brand     1044 / 618 / 94KB   706 / 675 / 0KB   190 / 174 / 0KB
+  Brand → Content    371 / 277 / 0KB   339 / 292 / 0KB   452 / 397 / 0KB
+Brand page views, full load (ms)
+  board 2088 · list 1304 · sheet 956 · calendar 999 · workload 496
+Targets missed:
+  SC-001 cards 677 ms > 600
+  SC-001 frame 152 ms > 100
+  SC-002 Space content HTML 1334 KB > 600
+  SC-002 Space design HTML 692 KB > 600
+  SC-002 Space › brand folder HTML 1000 KB > 600
+  SC-003 brand Board 2088 ms > 1000
+```
+
+| Measure | Before | After | Target |
+|---|---|---|---|
+| Content Space page (HTML) | 2.9 MB | 1.33 MB | ≤ 0.6 MB ✗ |
+| Design Space page (HTML) | 2.6 MB | 0.69 MB | ≤ 0.6 MB ✗ (close) |
+| Server time, Space page | 280–330 ms | 92–179 ms | ≤ 120 ms (Design ✓, Content ✗) |
+| Space click, first visit | 0.85–2.6 s | 0.47–1.2 s | ≤ 0.6 s (mostly) |
+| Revisit within 60 s | 0.4–2.4 s | 0.1–0.4 s | ≤ 0.15 s (mostly ✓) |
+| Frame on click | none | 0.06–0.15 s typical | ≤ 0.1 s (mostly) |
+| Brand Board, full load | 2.1–2.3 s | 2.1 s | ≤ 1 s ✗ |
+
+### Re-measured with every page on its Board view (3 Dec 2026)
+
+The numbers above were taken on whatever view each page last showed. Each page reopens on its last view, and runs of the tool and the labs change it: the brand page above was on a lighter view, for example. So `nav-speed.cjs` now pins every measured page to one view first (`VIEW`, default `board`). main and this branch were then measured the same way, on the same 420-task copy, one after the other. main ran on the copy's database, which already has this spec's three indexes, so main's server times are a little better than main alone would give.
+
+```text
+                          main (before)                    this branch (after)
+Full loads                server ms   HTML KB              server ms   HTML KB
+  Space content           389         4370                 191         2130
+  Space design            310         3056                 111         1076
+  Space › brand folder    377         4066                 168         1965
+  Brand                   478         4410                 185         2085
+  My tasks                377         3156                 130         1318
+Clicks, 3 rounds          page ready ms / KB page data     page ready ms / KB page data
+  Content → Design        2175/2159  1487/515  1242/622    1112/433  814/0   728/0
+  Design → Content        5471/815   2763/754  2851/572    1921/0    1215/0  3285/0
+  Content → folder        3115/673   2820/628  3704/395    1318/611  1429/0  1665/0
+  Folder → brand          4770/417   3665/333  2831/713    1864/52   2129/0  1540/0
+  Brand → Content         2888/696   3477/564  2770/700    1370/0    1851/0  2082/0
+Brand views, full load    board 2515 · list 2094 · sheet 1540 · calendar 1642 · workload 1155
+                                                           board 2595 · list 1126 · sheet 735 · calendar 609 · workload 457
+```
+
+What this shows:
+
+- **Pages:** about half the size (a third for Design). The server takes half the time or less.
+- **Clicks:** take about half as long.
+- **Going back:** a page visited in the last minute sends no data at all. On main, every click sent 330–750 KB.
+- **The frame:** on a first visit it shows in 0.16–0.33 s.
+
+On the Board view the click targets are still missed. The time left is the browser drawing the Board from memory: 175+ cards at 4× CPU slowdown take 0.7–2.5 s. This is not the network and not the server.
+
+**What is left, and why** (T038, raised with the owner):
+- On a Board, most of the remaining time is drawing: each card is a full component with its cover, chips and menus. Chunked columns limit each column to 30, but five or more columns still draw 150+ cards. Lighter cards, or drawing only the cards on screen, would address this directly.
+- The Content Space holds 355 of the 420 tasks, so loading only its own tasks barely shrinks it; what remains is about 1.5 KB per task spread over ~52 small fields (attachments 14 %, then ids and dates). Next steps that stay within the plan: leave out empty fields (restored in the browser, as brands are), send Space memberships compactly, and load Published work only when shown (Published is hidden by default, and was 349 of 452 Content cards in the 1 Dec audit).
+- The brand Board's full load is dominated by the browser parsing ~1 MB of page data and React drawing it; chunked columns cut the cards drawn, not the data parsed. The same data steps above apply.
+- Going further (the ClickUp model, a browser-side copy of the workspace, R8) needs a constitution §VI change.
+- Not caused by this spec, seen while testing: on a long board the page jumps when a drag starts, so a drop from far down a long column misses (also before spec 034, checked with chunking off).
+
+### Follow-up: draw a screen's worth of cards first (3 Dec 2026, Phase 8)
+
+Profiling a revisited Space click after the merge (420-task copy, 4× CPU) showed where the time goes:
+- The click took 1.8 s, of which 1.4 s was script.
+- Almost all of that script was React building about 180 cards of about 42 elements each, from data already in memory.
+- The app's own code accounted for about 0.5 s, and no single function stood out.
+- Layout and paint took about 0.3 s.
+
+So the fastest fix is to draw fewer cards before the first paint. Each column now draws 8 cards first. 250 ms after the page shows, the rest of its first 30 follow, 4 at a time, while the browser is idle. Next's `cacheComponents` mode (pages kept alive in a hidden `<Activity>`) would avoid the redraw altogether, but it means migrating every page and is left as an option.
+
+```text
+                          merged spec 034              + 8 cards first
+Full loads                server ms   HTML KB          server ms   HTML KB
+  Space content           168–266     2131             168         1388
+  Space design            89–112      1076             89          823
+  Space › brand folder    129–214     1966             129         1378
+  Brand                   115–199     2086             115         1295
+Clicks, 3 rounds          page ready ms                page ready ms
+  Content → Design        1088  1032   916             1079   504   319
+  Design → Content        1786  1545  1266             1010   688   990
+  Content → folder        2060  2212  1709              970   509   664
+  Folder → brand          1935  1599  2162              793   605  1240
+  Brand → Content         1661  1932  1767              660   852  1195
+Brand views, full load    board 2490 · list 1466 · sheet 482 · calendar 887 · workload 770
+                                                       board 830 · list 1561 · sheet 610 · calendar 799 · workload 476
+```
+
+Clicks are about twice as fast again (median about 0.7 s, from 1.7 s). The brand Board now meets SC-003 (0.83 s, target 1 s). The Space click target (0.6 s) is close, but not met on every click.

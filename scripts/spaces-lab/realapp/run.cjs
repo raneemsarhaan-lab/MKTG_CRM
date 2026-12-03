@@ -135,7 +135,7 @@ const SCENARIOS = [
       console.log(`PASS ${sc.id}`)
     } catch (e) {
       failed++
-      console.log(`FAIL ${sc.id}: ${process.env.LAB_VERBOSE ? String(e.message ?? e) : String(e.message ?? e).split("\n")[0]}`)
+      console.log(`FAIL ${sc.id}: ${process.env.LAB_VERBOSE ? String(e.stack ?? e) : String(e.message ?? e).split("\n")[0]}`)
       await s.page.screenshot({ path: path.join(__dirname, `fail-${sc.id}.png`) }).catch(() => {})
     }
     await s.ctx.close()

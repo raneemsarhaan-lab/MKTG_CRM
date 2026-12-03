@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { useDroppable } from '@dnd-kit/core'
 import { useBrandGroup } from '@/components/spaces/brandGroup'
 import { useLocale, useTranslations } from 'next-intl'
@@ -14,6 +14,11 @@ import { SortableContext, type SortingStrategy } from '@dnd-kit/sortable'
 const keepOrder: SortingStrategy = () => null
 /** Speed audit SPD-09: how many cards a finished column shows before "Show all". */
 const FOLD_AT = 20
+/** Spec 034 (R9): how many cards a column draws at first, and how many more each time its end scrolls into view. */
+const CHUNK = 30
+/** Spec 034 follow-up: the cards a column draws before the first paint (about a screen's worth); the rest of the first chunk follows STEP at a time while the browser is idle. */
+const FIRST = 8
+const STEP = 4
 /** Newest first: the day it reached the stage, then the last change, then when it was made. */
 const doneKey = (t: { stage_date?: string | null; updated_at?: string | null; created_at?: string | null }) => `${t.stage_date ?? ''}|${t.updated_at ?? ''}|${t.created_at ?? ''}`
 import type { Task, Member, SLAConfig, StageMeta, StageId } from '@/types/index'
@@ -86,6 +91,40 @@ export function KanbanColumn({
     ? new Set([...sortedTasks].sort((a, b) => doneKey(b).localeCompare(doneKey(a))).slice(0, FOLD_AT).map(x => x.id))
     : null
   const shownTasks = keep ? sortedTasks.filter(x => keep.has(x.id)) : sortedTasks
+
+  // Spec 034 (R9, T019): a long column draws its first CHUNK cards, then CHUNK more as its end scrolls into
+  // view. The count, search, filters and selection work on the column's data, so they still cover every card.
+  const tl = useTranslations('loading')
+  const [limit, setLimit] = useState(FIRST)
+  const first = shownTasks[0]?.id ?? ''
+  // A new sort or filter (another card on top) starts from the first chunk again.
+  useEffect(() => { setLimit(FIRST) }, [first])
+  // Once the first cards are on screen, the rest of the first chunk follows a few at a time while the browser is
+  // idle, so a click never waits behind more than one small step.
+  const total = shownTasks.length
+  useEffect(() => {
+    if (limit >= CHUNK || limit >= total) return
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void }
+    const step = () => setLimit(n => (n < CHUNK ? Math.min(CHUNK, n + STEP) : n))
+    // The first step waits a moment, so moving quickly from page to page never pays for cards off screen.
+    let idle = 0
+    const wait = window.setTimeout(() => { idle = w.requestIdleCallback ? w.requestIdleCallback(step, { timeout: 1000 }) : window.setTimeout(step, 50) }, limit === FIRST ? 250 : 0)
+    return () => { clearTimeout(wait); if (w.cancelIdleCallback) w.cancelIdleCallback(idle); else clearTimeout(idle) }
+  }, [limit, total])
+  // A card carried over the column, or a selected card further down, draws the whole column.
+  const lastSelected = selectedIds?.size ? shownTasks.reduce((n, x, i) => (selectedIds.has(x.id) ? i : n), -1) : -1
+  const need = isOver ? shownTasks.length : lastSelected + 1
+  const drawn = Math.max(limit, need)
+  const drawnTasks = drawn >= shownTasks.length ? shownTasks : shownTasks.slice(0, drawn)
+  const more = useRef<HTMLDivElement>(null)
+  const hasMore = drawnTasks.length < shownTasks.length
+  useEffect(() => {
+    const el = more.current
+    if (!el || !hasMore || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) setLimit(n => Math.max(n, CHUNK) + CHUNK) }, { rootMargin: '400px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [hasMore, drawnTasks.length])
 
   const stageOwner = stage.owner_role
     ? members.find(m => m.role === stage.owner_role) ?? null
@@ -161,10 +200,10 @@ export function KanbanColumn({
         padding: '0 6px 10px', display: 'flex', flexDirection: 'column', gap: 10,
         flex: 1, minHeight: 96, overflowY: 'auto',
       }}>
-        <SortableContext items={shownTasks.map(t => t.id)} strategy={keepOrder}>
-          {shownTasks.map((task, i) => (
+        <SortableContext items={drawnTasks.map(t => t.id)} strategy={keepOrder}>
+          {drawnTasks.map((task, i) => (
             <Fragment key={task.id}>
-            {byBrand && (i === 0 || brandKey(shownTasks[i - 1]) !== brandKey(task)) && (
+            {byBrand && (i === 0 || brandKey(drawnTasks[i - 1]) !== brandKey(task)) && (
               <div data-brand-group={task.brand?.name ?? ''} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 4px 0', fontSize: 11.5, fontWeight: 700, color: PIPE.textMuted }}>
                 <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: task.brand?.color ?? PIPE.textFaint }} />
                 {task.brand?.name ?? '—'}
@@ -184,6 +223,10 @@ export function KanbanColumn({
             </Fragment>
           ))}
         </SortableContext>
+
+        {hasMore && (
+          <div ref={more} className="fx-col-more" data-col-more={shownTasks.length - drawnTasks.length} aria-hidden="true">{tl('more')}</div>
+        )}
 
         {foldable && (
           <button type="button" data-fold-toggle={unfolded ? 'open' : 'folded'} onClick={() => setUnfolded(v => !v)}

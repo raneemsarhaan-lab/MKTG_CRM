@@ -9,6 +9,9 @@
  *   - Settings (admins): C-Check, fields switched off, default priority.
  * The Library (everything it has published) is still reachable by address.
  */
+import { hydrateBoard } from '@/lib/board-hydrate'
+import { useWithOpenTask } from '@/components/views/useWithOpenTask'
+import { useFreshOnShow } from '@/components/views/useFreshOnShow'
 import { ViewFieldEditing } from '@/components/fields/ViewFieldEditing'
 import { isMine, useMineScope } from './mine-scope'
 import { setWorkWeekend } from '@/lib/utils'
@@ -52,13 +55,17 @@ function BrandSections({ brandId, current, admin }: { brandId: string; current: 
   )
 }
 
-export function BrandPage({ data, brandId, folder }: {
+export function BrandPage({ data: rawData, brandId, folder }: {
   data: BoardData
   brandId: string | null
   folder: BrandFolderSlug | null
   /** Unused since spec 025 (the Assets tab loads its own files); kept so older callers compile. */
   assets?: { id: string; filename: string; url: string }[]
 }) {
+  // Spec 034: a task opened from elsewhere joins the page's data (T011); brand and people objects back on each task (T009).
+  const data = hydrateBoard(useWithOpenTask(rawData))
+  // Spec 034 (R7): a copy from the browser's memory refreshes if anything changed since it was built.
+  useFreshOnShow(rawData)
   setWorkWeekend(data.dueRule?.weekend)
   const t = useTranslations('spaces')
   const tv = useTranslations('views')

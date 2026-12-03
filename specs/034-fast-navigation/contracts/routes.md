@@ -14,6 +14,13 @@
 
 **Guarantee**: every task a page showed before this change, it still shows. A page never receives a task from a Space the member can't open.
 
+**Status codes**: a page with a loading frame (`loading.tsx`) starts its response, status 200, before the page runs. So a `notFound()` in the page still shows the not-found page, but the status can no longer be 404. The access checks therefore run first in a layout above the frame, in `src/lib/route-access.ts`:
+- `spaces/[key]/layout.tsx`
+- `spaces/[key]/[brandId]/layout.tsx`
+- `brands/[brandId]/[[...folder]]/layout.tsx`
+
+A refused or unknown address answers 404 as before, and an old folder address redirects. The page runs the same checks again to get their answer; they read the in-memory shared lists, so this costs nothing. The Space page and its frame sit in the `(space)` route group, so the Space's frame doesn't also wrap the brand folders.
+
 ## Server action: `loadTaskDetail(taskId: string)`
 
 - **Who**: anyone who may open the task in the panel today. That is the same check as the panel's other reads: signed in, and the task is in a Space or brand the member may see.

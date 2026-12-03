@@ -9,6 +9,9 @@
  * section, completed with a round checkbox, edited in place, and can become a
  * pipeline task. To-dos are private to their owner.
  */
+import { hydrateBoard } from '@/lib/board-hydrate'
+import { useWithOpenTask } from '@/components/views/useWithOpenTask'
+import { useFreshOnShow } from '@/components/views/useFreshOnShow'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -39,7 +42,11 @@ const C = {
 }
 const card: React.CSSProperties = { border: `1px solid ${C.line}`, borderRadius: 22, background: '#FFFFFF', padding: '20px 22px' }
 
-export function MyTasksPage({ data, todos: initialTodos, today: realToday }: { data: BoardData; todos: Todo[]; today: string }) {
+export function MyTasksPage({ data: rawData, todos: initialTodos, today: realToday }: { data: BoardData; todos: Todo[]; today: string }) {
+  // Spec 034: a task opened from elsewhere joins the page's data (T011); brand and people objects back on each task (T009).
+  const data = hydrateBoard(useWithOpenTask(rawData))
+  // Spec 034 (R7): a copy from the browser's memory refreshes if anything changed since it was built.
+  useFreshOnShow(rawData)
   setWorkWeekend(data.dueRule?.weekend)
   const t = useTranslations('myTasks')
   const locale = useLocale()

@@ -72,6 +72,8 @@ export interface ContentSheetProps {
   /** Spec 022 (US4): the linked Space's stages. */
   stages?: import('@/components/spaces/useSpaceStages').SpaceStagesApi | null
   tasks: Task[]
+  /** Spec 034 (T011): every task the media link box may offer (the page's own, then the workspace's index rows). */
+  linkTasks?: { id: string; name: string; status: string; media_board?: import('@/types/index').MediaBoard | null; content_task_id?: string | null; dropped_at?: string | null }[]
   themes: ContentTheme[]
   me: Member
   members: Member[]

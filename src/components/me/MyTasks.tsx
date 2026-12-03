@@ -7,6 +7,9 @@
  * Handed off. The List groups them as Working on, Handed off · I own it,
  * Planning and Published.
  */
+import { hydrateBoard } from '@/lib/board-hydrate'
+import { useWithOpenTask } from '@/components/views/useWithOpenTask'
+import { useFreshOnShow } from '@/components/views/useFreshOnShow'
 import { ViewFieldEditing } from '@/components/fields/ViewFieldEditing'
 import { useFavourite } from '@/components/views/simple-head'
 import { setWorkWeekend } from '@/lib/utils'
@@ -25,7 +28,11 @@ import { ListView, CalendarView, TaskPanel, TaskSheet, NodeWorkbook } from '@/co
 type Show = 'all' | 'assigned' | 'handed'
 const finished = (t: Task) => t.status === 'publish'
 
-export function MyTasks({ data }: { data: BoardData }) {
+export function MyTasks({ data: rawData }: { data: BoardData }) {
+  // Spec 034: a task opened from elsewhere joins the page's data (T011); brand and people objects back on each task (T009).
+  const data = hydrateBoard(useWithOpenTask(rawData))
+  // Spec 034 (R7): a copy from the browser's memory refreshes if anything changed since it was built.
+  useFreshOnShow(rawData)
   setWorkWeekend(data.dueRule?.weekend)
   const t = useTranslations('me')
   const tv = useTranslations('views')

@@ -458,6 +458,7 @@ model Task {
   brand_assets  BrandAsset[] @relation("BrandAssetTask")
 
   @@unique([content_task_id, media_board])
+  @@index([brand_id])  // Spec 034 (R10): a brand page and a Space › Brand folder load by brand.
   @@map("tasks")
 }
 
@@ -540,6 +541,7 @@ model TaskComment {
   notifications Notification[]
 
   @@index([parent_id])
+  @@index([task_id])  // Spec 034 (R10): comments of one task (counts, the panel's detail).
   @@map("task_comments")
 }
 
@@ -611,6 +613,7 @@ model TaskAttachment {
   task          Task           @relation(fields: [task_id], references: [id], onDelete: Cascade)
   notifications Notification[]
 
+  @@index([task_id])  // Spec 034 (R10): files of one task (counts, the panel's detail).
   @@map("task_attachments")
 }
 

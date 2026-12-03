@@ -56,7 +56,8 @@ module.exports = (EMAIL, psql, ok) => {
           ok(psql(`select content_type_label from tasks where id='${a}'`) === 'Design', "a hidden field can't be typed into, and its value is kept")
 
           await go(`/spaces/design?view=board&task=${a}`)
-          await page.waitForSelector('text=Time estimate', { timeout: 30000 })
+          // Spec 031: the panel no longer shows Time estimate; wait for its title row.
+          await page.waitForSelector('[data-tp-title]', { timeout: 30000 })
           ok(!(await page.locator('[role="dialog"] [aria-label="Type"]').count()), 'the task panel has no Type field')
 
           await openPanel(page, go, A)

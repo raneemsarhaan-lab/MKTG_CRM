@@ -1,5 +1,6 @@
 'use client'
 
+import { prefetchTaskDetail } from '@/components/kanban/useTaskDetail'
 import { campaignVars } from '@/lib/stage-owner'
 import { CardEditTarget } from '@/components/fields/CardEditor'
 import { CardMoreMenu } from './CardActions'
@@ -171,7 +172,8 @@ function CardBody({ task, currentStageOwner, slaConfig, today }: {
   const attUrls = new Set((task.attachments ?? []).map(x => x.url).filter(Boolean))
   const attachmentCount = (task.attachments?.length ?? 0)
     + [task.published_url, task.post_url].filter(u => u && /^https?:\/\//i.test(u) && !attUrls.has(u)).length
-  const commentCount    = task.comments?.length ?? 0
+  // Spec 034 (R3): board data counts comments instead of carrying them.
+  const commentCount    = task.comment_count ?? task.comments?.length ?? 0
 
   const brandColor = task.brand?.color ?? PIPE.textFaint
   const brandMark  = (task.brand?.name ?? '—').split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase()
@@ -383,6 +385,7 @@ export function TaskCard({
   task, currentStageOwner, currentUser: _currentUser, slaConfig, today, onSelect,
   selected, selecting, onToggleSelect,
 }: TaskCardProps) {
+  const warmTimer = useRef<number | null>(null)
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: task.id })
   const { activatorEvent } = useDndContext()
@@ -466,6 +469,11 @@ export function TaskCard({
         aria-describedby={[summaryId, attributes['aria-describedby']].filter(Boolean).join(' ')}
         className="fx-focus"
         data-task-card={task.id}
+        // Spec 034 (R5): resting on a card for a moment starts loading its description and comments,
+        // so the panel usually has them before it opens.
+        onPointerEnter={() => { warmTimer.current = window.setTimeout(() => prefetchTaskDetail(task.id), 150) }}
+        onPointerLeave={() => { if (warmTimer.current) window.clearTimeout(warmTimer.current) }}
+        onFocus={() => prefetchTaskDetail(task.id)}
       >
         <span id={summaryId} className="sr-only">{summary}</span>
         {/* Off-screen cards skip layout and paint until they scroll near —
