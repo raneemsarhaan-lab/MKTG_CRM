@@ -36,8 +36,13 @@ module.exports = (EMAIL, psql, ok) => {
           ok(await col.locator('[data-task-card]').count() === 20, 'only the latest 20 are drawn')
           ok(await col.locator(ids.map(i => `[data-task-card="${i}"]`).join(',')).count() > 0, 'cards published today are among them')
           await col.locator('[data-fold-toggle]').click()
-          await page.waitForFunction(n => document.querySelector('[role="region"]:has([data-fold-toggle])')?.querySelectorAll('[data-task-card]').length === n, total, { timeout: 15000 })
-          ok(true, 'Show all draws every card')
+          // Spec 034 (T019): a long column draws 30 cards at a time as its end scrolls into view, so scroll to the end.
+          const drawn = () => col.locator('[data-task-card]').count()
+          for (let i = 0; i < 40 && (await drawn()) < total; i++) {
+            await col.locator('[data-task-card]').last().scrollIntoViewIfNeeded()
+            await page.waitForTimeout(150)
+          }
+          ok((await drawn()) === total, `Show all draws every card, scrolling down (${await drawn()} of ${total})`)
         } finally { removeSeeded(ids) }
       },
     },

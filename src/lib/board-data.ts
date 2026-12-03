@@ -11,6 +11,7 @@ import { syncContentSheet } from '@/lib/content-rows-server'
 import { prisma } from '@/lib/prisma'
 import type { Prisma } from '@prisma/client'
 import { freshMemo, versionNow } from '@/lib/fresh-memo'
+import { stripBlanks } from '@/lib/board-hydrate'
 import { cleanFeatures, withResolvedFeatures } from '@/lib/brand-features'
 import { cairoToday, dayDate, ruleFromSettings } from '@/lib/due-dates'
 import { cleanFavourites } from '@/lib/favourites'
@@ -155,12 +156,13 @@ function toViewTasks(tasks: Parameters<typeof mapTask>[0][], c: ViewCtx) {
     // `brands` and `members`. Left out entirely (an `undefined` would still travel, as "$undefined").
     const { description: _description, brand: _brand, task_owner: _owner, assignee: _lead, ...card } = x
     void _description; void _brand; void _owner; void _lead
-    return {
+    // Spec 034 follow-up: empty fields stay out too; hydrateTask puts them back in the browser.
+    return stripBlanks({
       ...card,
       home_space_id: home?.id ?? null,
       stage_roles: home ? c.rolesBySpace.get(home.id) ?? null : null,
       space_sla_days: slaFor(home?.settings, x.status),
-    }
+    })
   })
 }
 

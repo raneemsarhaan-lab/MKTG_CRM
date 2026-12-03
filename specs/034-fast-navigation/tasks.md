@@ -294,7 +294,7 @@ Stories (spec.md):
 
 Each step is measured with `nav-speed.cjs` and noted in `research.md`. If US4 ends with a target still missed, stop and raise R8 with the owner.
 
-Total: 42 tasks, plus 3 in the follow-up phase below.
+Total: 42 tasks, plus 3 and 3 in the follow-up phases below.
 
 ## Phase 8: Follow-up — draw a screen's worth of cards first
 
@@ -304,3 +304,11 @@ Profiling after the merge (3 Dec 2026) showed that what remains of a Space click
   - Tried first: a `startTransition` update to 30. It runs at the same priority as Next's own navigation, so the next click waited behind it.
 - [X] T044 Re-measure with `nav-speed.cjs` on the 420-task copy and record the numbers in `research.md`.
 - [X] T045 Re-run `fast-nav.cjs`, `campaign-owner-fields.cjs`, `context-menu.cjs` and the spaces-lab Board scenarios, and add the rule to the HANDOVER §7.zj table.
+
+## Phase 9: Follow-up — leave empty task fields out of page data
+
+After Phase 8, the Content Space page still carried 680 KB of page data. 510 KB of it was its tasks, and 203 KB of that (40%) was fields holding nothing: `null`, `''`, `false`, `[]` or `{}`. Nothing changes on screen, so no new design is needed.
+
+- [X] T046 [US3] In `src/lib/board-hydrate.ts`, list each task field's empty value (`TASK_BLANKS`). `stripBlanks` leaves out a field that holds exactly that value, and any field set to `undefined`; `toViewTasks` in `src/lib/board-data.ts` applies it to every task it sends, including tasks fetched for the panel (`loadTasksByIds`). `hydrateTask` puts each missing field back in the browser (a fresh `[]` or `{}` for each task), so every reader sees the same task as before. A value in another empty form (`brand_id: null`, `due_date: ''`) still travels as it is.
+- [X] T047 Add round-trip checks to `board-hydrate` in `scripts/sheet-lab/pure.mjs`: an empty task travels with only its id, name, status and owner; hydrating restores every field as it was; restored arrays are fresh for each task; a brand comes from the list, and an empty brand stays empty.
+- [X] T048 Re-run `fast-nav.cjs`, `task-panel-fields.cjs`, `context-menu.cjs` and the spaces-lab subset (`board speed dates 022 027`), compare page sizes and clicks with main on the same data, and record the numbers in `research.md`.
