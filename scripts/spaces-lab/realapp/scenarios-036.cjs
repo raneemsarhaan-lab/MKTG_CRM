@@ -57,7 +57,8 @@ module.exports = (EMAIL, psql, ok) => {
         page.on('response', async res => { if (res.request().headers()['rsc']) { try { rsc += (await res.body()).length } catch {} } })
         await page.click('a[href="/spaces/content"]')
         await page.waitForURL('**/spaces/content**')
-        await page.waitForSelector('[data-task-card]', { timeout: 20000 })
+        // Content may open on its Sheet view (the last view used there).
+        await page.waitForSelector('[data-task-card], [data-cell]', { timeout: 20000 })
         ok(rsc < 60 * 1024, `the click's page data is small: ${Math.round(rsc / 1024)} KB`)
       },
     },

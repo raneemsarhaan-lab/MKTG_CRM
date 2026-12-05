@@ -36,6 +36,14 @@ let again = false
 let broken = false
 
 export const copyState = () => state
+
+/**
+ * The keys this tab's copy has been at. A page whose key is among them can be built from the copy as it is
+ * (the copy is at that point or later); any other page waits for one sync before it is first shown.
+ */
+const seenKeys = new Set<string>()
+const sawKey = (at: string) => { if (seenKeys.size > 200) seenKeys.clear(); seenKeys.add(at) }
+export const copyHasBeenAt = (at: string) => seenKeys.has(at)
 export function onCopyChange(fn: () => void): () => void { listeners.add(fn); return () => { listeners.delete(fn) } }
 const notify = () => { for (const fn of listeners) { try { fn() } catch { /* a page's own problem */ } } }
 
@@ -119,7 +127,7 @@ async function post(body: unknown): Promise<Answer> {
 function apply(a: Exclude<Answer, { needFingerprints: true }>) {
   const prev = state && state.member === a.member && state.release === a.release && !a.full ? state : null
   if (!prev && !a.full) throw new Error('a change without a copy')
-  if (prev && prev.at === a.at && !a.pieces.length && !a.gone.length) return false
+  if (prev && prev.at === a.at && !a.pieces.length && !a.gone.length) { sawKey(a.at); return false }
   const fps = prev ? new Map(prev.fps) : new Map<string, string>()
   const entries = new Map<string, unknown>()
   if (prev) {
@@ -129,6 +137,7 @@ function apply(a: Exclude<Answer, { needFingerprints: true }>) {
   for (const id of a.gone) { entries.delete(id); fps.delete(id) }
   for (const [id, fp, v] of a.pieces) { entries.set(id, v); fps.set(id, fp) }
   state = { member: a.member, release: a.release, at: a.at, copy: fromPieces(entries), fps, rev: (state?.rev ?? 0) + 1 }
+  sawKey(a.at)
   return true
 }
 
@@ -182,6 +191,7 @@ export function readCopy(member: string, release: string): Promise<CopyState | n
       for (const [id, p] of stored.entries) fps.set(id, p.fp)
       state = { member, release, at: stored.meta.at, copy: fromPieces(stored.entries.map(([id, p]) => [id, p.v])), fps, rev: (state?.rev ?? 0) + 1 }
       fromStorage = true
+      sawKey(stored.meta.at)
       notify()
       // A copy read back is always checked once, by fingerprints (another tab may have saved part of it).
       void syncCopy(member)
@@ -210,6 +220,7 @@ export function startCopy(member: string) {
         for (const [id, p] of stored.entries) fps.set(id, p.fp)
         state = { member, release: stored.meta.release, at: stored.meta.at, copy: fromPieces(stored.entries.map(([id, p]) => [id, p.v])), fps, rev: 1 }
         fromStorage = true
+        sawKey(stored.meta.at)
       }
     } catch { /* fetch a fresh one */ }
     await syncCopy(member)

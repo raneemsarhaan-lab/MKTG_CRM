@@ -6,17 +6,20 @@
  * - The page came with its tasks (no copy on this device yet): they are used as they are, and once the page
  *   is idle the copy is fetched, so the next pages come without tasks.
  * - The page came as a marker (the browser holds a copy): the page is built from the copy, exactly as the
- *   server would build it (src/lib/workspace/assemble.ts), and rebuilt whenever the copy changes. A copy at
- *   another key than the page is brought up to date. While the copy is read back from storage the page
- *   shows its outline; if the copy can't be used, the page is loaded from the server instead.
+ *   server would build it (src/lib/workspace/assemble.ts), and rebuilt whenever the copy changes.
+ *   The first time it is shown, it waits until the copy has been at the page's key or later (one sync at
+ *   most), with the page's outline meanwhile: a page never opens on data older than the server's, because
+ *   some parts (the saved sort, for one) are read only when the board mounts. Later updates show the current
+ *   board while the copy catches up, as a server refresh does. If the copy can't be used, the page is loaded
+ *   from the server instead.
  */
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useRouter } from 'next/navigation'
 import type { BoardData } from './types'
 import type { CopyPage } from '@/lib/workspace/server'
 import { assembleBoard } from '@/lib/workspace/assemble'
 import { latestVersion } from '@/lib/change-client'
-import { copyState, giveUpCopy, onCopyChange, readCopy, startCopy, syncCopy } from '@/lib/workspace/client'
+import { copyHasBeenAt, copyState, giveUpCopy, onCopyChange, readCopy, startCopy, syncCopy } from '@/lib/workspace/client'
 
 export type PageData = BoardData | CopyPage
 
@@ -31,36 +34,41 @@ export function useBoardFromCopy(data: PageData): BoardData | null {
   const copyPage = isCopyPage(data) ? data : null
   const member = copyPage ? copyPage.member : (data as BoardData).currentUser?.id
   const [failed, setFailed] = useState(false)
+  // The page (by its marker) once the copy has caught up with it, and whether this view has shown a board.
+  const [caughtUp, setCaughtUp] = useState<CopyPage | null>(null)
+  const shown = useRef(false)
+  const s = copyState()
+  const ready = !!copyPage && !failed && !!s && s.member === copyPage.member && s.release === copyPage.release
 
   useEffect(() => {
     if (!member) return
     if (!copyPage) { startCopy(member); return }
     let gone = false
-    void readCopy(member, copyPage.release).then(s => {
+    void readCopy(member, copyPage.release).then(st => {
       if (gone) return
-      if (!s) {
+      if (!st) {
         // No usable copy after all: load this page with its tasks.
         giveUpCopy()
         setFailed(true)
         router.refresh()
         return
       }
-      if (s.at !== copyPage.at) void syncCopy(member)
+      if (copyHasBeenAt(copyPage.at)) { setCaughtUp(copyPage); return }
+      // Settled either way: on a failed sync the page shows what the copy has, rather than nothing.
+      void syncCopy(member).then(() => { if (!gone) setCaughtUp(copyPage) })
     })
     return () => { gone = true }
   }, [copyPage, member, router])
 
-  // What useFreshOnShow does for server pages: if the pulse already reports a later change number than the
-  // copy's — now, or at the next pulse — bring the copy up to date once. Later changes reach the page through
-  // the board's own refresh (held while someone types).
+  // What useFreshOnShow does for server pages: once the copy is ready, if the pulse already reports a later
+  // change number than the copy's, bring it up to date; otherwise check the next pulse, once. The board
+  // counts from the pulse after it mounts, and its refresh (held while someone types) brings later changes.
   useEffect(() => {
-    if (!copyPage || !member) return
-    // The number already heard is checked now; the next pulse is checked once, whatever it says (the board
-    // counts from that pulse on).
+    if (!ready || !member) return
     let done = false
     const behind = (v: string | null | undefined) => {
-      const s = copyState()
-      return v != null && !!s && s.member === member && v !== s.at.split('|')[0]
+      const st = copyState()
+      return v != null && !!st && st.member === member && v !== st.at.split('|')[0]
     }
     if (behind(latestVersion())) { done = true; void syncCopy(member) }
     const on = (e: Event) => {
@@ -70,21 +78,26 @@ export function useBoardFromCopy(data: PageData): BoardData | null {
     }
     window.addEventListener('momentum:changes', on)
     return () => { done = true; window.removeEventListener('momentum:changes', on) }
-  }, [copyPage, member])
+  }, [copyPage, member, ready])
 
-  return useMemo(() => {
+  const board = useMemo(() => {
     if (!copyPage) return data as BoardData
     void rev
-    const s = copyState()
-    if (failed || !s || s.member !== copyPage.member || s.release !== copyPage.release) return null
-    const key = `${s.rev}|${JSON.stringify(copyPage.scope)}|${String(copyPage.today)}`
+    const st = copyState()
+    if (!ready || !st) return null
+    // First showing: wait until the copy has caught up with this page.
+    if (!shown.current && caughtUp !== copyPage && !copyHasBeenAt(copyPage.at)) return null
+    const key = `${st.rev}|${JSON.stringify(copyPage.scope)}|${String(copyPage.today)}`
     let d = built.get(key)
     if (!d) {
       // The change number stays out: the copy keeps itself fresh, so useFreshOnShow has nothing to do.
-      d = assembleBoard(s.copy, copyPage.scope, s.member, { today: copyPage.today, changeVersion: null }) as unknown as BoardData
+      d = assembleBoard(st.copy, copyPage.scope, st.member, { today: copyPage.today, changeVersion: null }) as unknown as BoardData
       if (built.size > 12) built.clear()
       built.set(key, d)
     }
     return d
-  }, [copyPage, data, rev, failed])
+  }, [copyPage, data, rev, ready, caughtUp])
+
+  useEffect(() => { if (board) shown.current = true }, [board])
+  return board
 }
