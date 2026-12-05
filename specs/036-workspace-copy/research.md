@@ -36,7 +36,7 @@ The server has one change number (`changeVersion()`, spec SPD-05), not a log of 
 
 **Decision**: a copy is "at" `changeVersion()` + `|` + this process's write count (`localWrites()`), the same key the server's shared-list memory uses (spec 034 R10). A page sent from the server in copy mode carries it. The browser brings its copy up to date when:
 1. a page arrives with a different key (a navigation, or the `router.refresh()` after the member's own action: the write count moves at once, while the change number moves 400 ms later);
-2. the notification pulse reports a different change number (a colleague's change, every 5 s);
+2. the notification pulse reports a different change number (a colleague's change, every 5 s). *As built*: the copy does not listen to the pulse on its own, because that could change a page under someone typing. The first pulse a page hears is compared once with the copy's number, as `useFreshOnShow` does for server pages. After that, the board's own refresh (held while someone types or has a menu open) brings a page with a new key, which is case 1;
 3. the copy is read back from storage (always, by fingerprints).
 
 **Rationale**: the member's own change must show at once, and the change number lags it by 400 ms (src/lib/change-signal.ts). The write count closes that gap, as it does for the shared lists.

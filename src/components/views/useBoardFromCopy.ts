@@ -55,15 +55,19 @@ export function useBoardFromCopy(data: PageData): BoardData | null {
   // the board's own refresh (held while someone types).
   useEffect(() => {
     if (!copyPage || !member) return
+    // The number already heard is checked now; the next pulse is checked once, whatever it says (the board
+    // counts from that pulse on).
     let done = false
-    const check = (v: string | null | undefined) => {
+    const behind = (v: string | null | undefined) => {
       const s = copyState()
-      if (done || v == null || !s || s.member !== member) return
-      done = true
-      if (v !== s.at.split('|')[0]) void syncCopy(member)
+      return v != null && !!s && s.member === member && v !== s.at.split('|')[0]
     }
-    check(latestVersion())
-    const on = (e: Event) => check((e as CustomEvent<string | null>).detail)
+    if (behind(latestVersion())) { done = true; void syncCopy(member) }
+    const on = (e: Event) => {
+      if (done) return
+      done = true
+      if (behind((e as CustomEvent<string | null>).detail)) void syncCopy(member)
+    }
     window.addEventListener('momentum:changes', on)
     return () => { done = true; window.removeEventListener('momentum:changes', on) }
   }, [copyPage, member])
