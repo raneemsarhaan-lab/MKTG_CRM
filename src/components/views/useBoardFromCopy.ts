@@ -15,7 +15,7 @@ import { useRouter } from 'next/navigation'
 import type { BoardData } from './types'
 import type { CopyPage } from '@/lib/workspace/server'
 import { assembleBoard } from '@/lib/workspace/assemble'
-import { copyState, giveUpCopy, listenForChanges, onCopyChange, readCopy, startCopy, syncCopy } from '@/lib/workspace/client'
+import { copyState, giveUpCopy, onCopyChange, readCopy, startCopy, syncCopy } from '@/lib/workspace/client'
 
 export type PageData = BoardData | CopyPage
 
@@ -33,7 +33,6 @@ export function useBoardFromCopy(data: PageData): BoardData | null {
 
   useEffect(() => {
     if (!member) return
-    listenForChanges(member)
     if (!copyPage) { startCopy(member); return }
     let gone = false
     void readCopy(member, copyPage.release).then(s => {

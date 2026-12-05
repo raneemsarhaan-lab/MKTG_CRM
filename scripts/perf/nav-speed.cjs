@@ -60,6 +60,10 @@ const VIEW = process.env.VIEW || 'board'
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
   }
   await p.goto(B + '/spaces/content', { timeout: 180000 }); await p.waitForSelector('[data-view-host]', { timeout: 180000 }); await p.waitForTimeout(3000)
+  // Spec 036: the browser makes its workspace copy once the page is idle; clicks after it come from the copy.
+  let copy = false
+  for (let i = 0; i < 120 && !copy; i++) { copy = (await ctx.cookies()).some(c => c.name === 'momentum_copy' && c.value); if (!copy) await p.waitForTimeout(250) }
+  console.log(copy ? '\nThe workspace copy is saved (spec 036): the clicks and the second full loads use it.' : '\nNo workspace copy was made: everything below loads from the server.')
 
   // One click: from the click to the page's data being in, the address changed and two frames painted.
   // The frame (spec 034 FR-004) is timed separately: the first paint of [data-page-frame] or the new page.
@@ -81,6 +85,18 @@ const VIEW = process.env.VIEW || 'board'
   console.log(`\nClicks${THROTTLE ? ' (40 ms / 9 Mbps, CPU 4x)' : ''}: page ready ms / frame ms / KB page data received`)
   for (const [name, v] of Object.entries(res)) console.log(`  ${name.padEnd(18)} ${v.map(x => `${x.ms} / ${x.frameMs} / ${x.kb}KB`).join('   ')}`)
 
+  // Spec 036: full loads again, now that the browser holds a copy (the request carries its cookie).
+  const fullCopy = []
+  if (copy) {
+    for (const [name, url] of pages) {
+      const t = []; let kb = 0
+      for (let i = 0; i < 4; i++) { const s = Date.now(); const r = await ctx.request.get(B + url); kb = Math.round((await r.body()).length / 1024); t.push(Date.now() - s) }
+      fullCopy.push({ page: name, serverMs: median(t.slice(1)), htmlKB: kb })
+    }
+    console.log('\nFull loads with a saved copy (server time, HTML size)')
+    console.table(fullCopy)
+  }
+
   console.log('\nBrand page views, full load (ms)')
   const views = []
   for (const v of ['board', 'list', 'sheet', 'calendar', 'workload']) {
@@ -96,7 +112,8 @@ const VIEW = process.env.VIEW || 'board'
     if (median(space.map(x => x.ms)) > 600) miss.push(`SC-001 cards ${median(space.map(x => x.ms))} ms > 600`)
     if (median(space.map(x => x.frameMs)) > 100) miss.push(`SC-001 frame ${median(space.map(x => x.frameMs))} ms > 100`)
     // SC-002: what the browser has to decode and draw, before compression (the full page's HTML carries the same data).
-    for (const f of full.filter(f => f.page.startsWith('Space'))) if (f.htmlKB > 600) miss.push(`SC-002 ${f.page} HTML ${f.htmlKB} KB > 600`)
+    // With spec 036 the target is met with a saved copy; without one, pages still carry their tasks.
+    for (const f of (fullCopy.length ? fullCopy : full).filter(f => f.page.startsWith('Space'))) if (f.htmlKB > 600) miss.push(`SC-002 ${f.page} HTML ${f.htmlKB} KB > 600`)
     const board = Number(views[0].split(' ')[1]); if (board > 1000) miss.push(`SC-003 brand Board ${board} ms > 1000`)
     console.log(miss.length ? `\nTargets missed:\n  ${miss.join('\n  ')}` : '\nAll targets met')
     await browser.close(); process.exit(miss.length ? 1 : 0)

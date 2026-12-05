@@ -11,7 +11,7 @@
  * - US4: a sidebar click shows the page's frame within 0.1 s; it mirrors in Arabic.
  * Logs in the lab admin (oldest admin with a password) with the lab password.
  */
-const { chromium } = require('playwright')
+const { chromium, request } = require('playwright')
 const { execSync } = require('child_process')
 const BASE = process.argv[2] || 'http://localhost:3000'
 const DB = process.env.DATABASE_URL || 'postgresql://momentum:momentum@localhost:5432/momentum'
@@ -48,7 +48,12 @@ function cleanup() {
 }
 
 /** The page's full HTML: the same data a client navigation receives. */
-async function html(ctx, url) { const r = await ctx.request.get(BASE + url); return r.text() }
+// Spec 036: the page as a device without a workspace copy gets it (with a copy, pages carry no tasks).
+async function html(ctx, url) {
+  const cookie = (await ctx.cookies()).filter(c => c.name !== 'momentum_copy').map(c => `${c.name}=${c.value}`).join('; ')
+  const rc = await request.newContext({ extraHTTPHeaders: { cookie } })
+  try { return await (await rc.get(BASE + url)).text() } finally { await rc.dispose() }
+}
 const has = (text, name) => text.includes(name)
 
 /**

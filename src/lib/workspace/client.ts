@@ -3,8 +3,8 @@
  *
  * The copy lives in memory for this tab and in IndexedDB (`momentum-copy`) for the next visit. It is only
  * ever changed with what the server sent (constitution §VI, 4.3.0). It is brought up to date:
- * - when a page arrives at another key (a navigation, or the refresh after the member's own change);
- * - when the notification pulse reports another change number (a colleague's change);
+ * - when a page arrives at another key: a navigation, the refresh after the member's own change, or the
+ *   refresh a board makes when the pulse reports a colleague's change (held while someone types, as before);
  * - when it is read back from storage (always, by fingerprints).
  *
  * The cookie `momentum_copy=<member>.<release>` tells the server the browser holds a usable copy, so pages
@@ -183,6 +183,8 @@ export function readCopy(member: string, release: string): Promise<CopyState | n
       state = { member, release, at: stored.meta.at, copy: fromPieces(stored.entries.map(([id, p]) => [id, p.v])), fps, rev: (state?.rev ?? 0) + 1 }
       fromStorage = true
       notify()
+      // A copy read back is always checked once, by fingerprints (another tab may have saved part of it).
+      void syncCopy(member)
       return state
     } catch {
       return null
@@ -221,16 +223,4 @@ export function startCopy(member: string) {
 export function giveUpCopy() {
   broken = true
   clearCookie()
-}
-
-/** The pulse (spec SPD-05) reports the change number; a copy at another number syncs. */
-let listening = false
-export function listenForChanges(member: string) {
-  if (listening || typeof window === 'undefined') return
-  listening = true
-  window.addEventListener('momentum:changes', e => {
-    const v = (e as CustomEvent<string | null>).detail
-    if (v == null || !state || state.member !== member) return
-    if (state.at.split('|')[0] !== v) void syncCopy(member)
-  })
 }
