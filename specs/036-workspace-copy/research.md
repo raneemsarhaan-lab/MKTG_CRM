@@ -79,3 +79,33 @@ Every read and write is wrapped: any failure means "no copy" (the cookie is clea
 Spec 034 measured that on a revisit the page appears only once its board is drawn. With the copy, the click no longer waits for task data, but drawing still takes time.
 
 **Decision**: measure first. If the frame is still over 0.1 s, the board's cards are drawn one frame after the page frame (a deferred value), so the header, tabs and columns paint first.
+
+*As built*: the frame was still over 0.1 s, so a view's first showing from the copy commits the page's outline first and draws the board one animation frame later (`painted` in `useBoardFromCopy`; a 100 ms timer covers hidden tabs, which paint no frames). Later updates in the same view are not deferred, so a member's own change doesn't flash the outline.
+
+## Results (5 Dec 2026, lab, 471 tasks, production build)
+
+Measured with `THROTTLE=1 TARGETS=1 B=http://localhost:3000 node scripts/perf/nav-speed.cjs` (40 ms, 9 Mbps, CPU 4×) and the realapp checks.
+
+| | Before (spec 034) | With the copy |
+|---|---|---|
+| Full load, HTML (Space content / design / folder / brand / My tasks) | 883 / 851 / 396 / 540 / 945 KB | 50 / 50 / 50 / 50 / 52 KB |
+| Full load, server time | 61–173 ms | 20–25 ms |
+| A click's page data, first visit (spec 034 research, final run) | 52–611 KB (Content → Design 433 KB) | 2–10 KB |
+| A click, page ready (CPU 4×) | 728–3285 ms | 236–1223 ms (first visits up to 1.2 s) |
+| Bringing the copy up to date after one change | — | 1.3 KB down (0.1 KB up) |
+| A full load reading the copy back from storage | — | 30 KB of fingerprints up, 0.1 KB down when nothing changed |
+| The first copy on a device | — | 880 KB of JSON (before compression), once, when a page is idle |
+
+The "before" click figures are spec 034's, taken on its 420-task scale copy; the rest were taken on this lab (471 tasks). Same throttling.
+
+- **SC-001 (frame within 0.1 s, cards within 0.6 s)**: partly met. In nav-speed, frames are 38–149 ms for clicks into Design and to a brand, but 340–460 ms for clicks into Content (median 341 ms; target missed). nav-speed clicks 400 ms after a page is ready, while that page is still drawing the rest of its columns in idle chunks (spec 034 `STEP`), so the click waits behind that work. Timed in the page with 1.5 s between clicks (`click-probe`), the frame shows in 63–145 ms. Cards: 236–572 ms after the first visit of a page; first visits up to 1.2 s.
+- **SC-002 (full load at most 600 KB, a click carries no task data)**: met.
+- **SC-003 (under 20 KB after one change)**: met (1.3 KB).
+- **SC-004 (a colleague's change within 6 s)**: met. It shows at the next pulse (5 s), checked by `036-colleague-changes-show`.
+- **SC-005 (pages from the copy equal the server's)**: met. `npm run lab:copy`: 36 pages equal, 0 differ (an admin and a user; me, no brand, each brand, each Space, each Space × brand).
+- **SC-006 (no behaviour changes)**: met. fast-nav 51/51, task-panel-fields 33/33, the spaces realapp suites (board, speed, dates, 021, 022, 024, 026, 027, 036) 70/70. `lab:sheet` has 16 failures, against 17 on main. Still failing, as on main: context-menu "Filter by cell value", and `lab:spaces` `pure-spaces-for-assignee` and `pure-creator-spaces` (checked on a clean main checkout).
+
+Found while testing, fixed here:
+- A page heard the first pulse while the copy was still being read from storage and spent its one check, then the board counted from the next pulse. The check now waits for the copy to be ready.
+- A full load drew first from a stored copy older than the page, and the board kept values it reads only on mount (the saved sort). A view's first showing now waits until the copy has reached the page's key (one sync at most).
+- The dates realapp scenarios never removed the tasks they seeded. 63 leftovers pushed new cards past the 30 a column draws. They now drop their tasks when each scenario ends.

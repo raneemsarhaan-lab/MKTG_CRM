@@ -37,8 +37,8 @@
 
 ## Phase 6: Polish
 
-- [ ] T014 Measure with `scripts/perf/nav-speed.cjs` (SC-001, SC-002, SC-003); if the frame misses, draw the cards one frame after the page frame (R8)
-- [ ] T015 Full checks: `lab:sheet` (no new failures), `lab:spaces`, fast-nav, task-panel-fields, context-menu, spaces realapp suites; record results and measurements in research.md and HANDOVER
+- [X] T014 Measure with `scripts/perf/nav-speed.cjs` (SC-001, SC-002, SC-003); if the frame misses, draw the cards one frame after the page frame (R8) — frame deferred as R8 says; SC-001 partly met (research "Results")
+- [X] T015 Full checks: `lab:sheet` (no new failures), `lab:spaces`, fast-nav, task-panel-fields, context-menu, spaces realapp suites; record results and measurements in research.md and HANDOVER
 
 ## Dependencies
 

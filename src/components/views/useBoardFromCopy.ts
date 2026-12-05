@@ -11,7 +11,8 @@
  *   most), with the page's outline meanwhile: a page never opens on data older than the server's, because
  *   some parts (the saved sort, for one) are read only when the board mounts. Later updates show the current
  *   board while the copy catches up, as a server refresh does. If the copy can't be used, the page is loaded
- *   from the server instead.
+ *   from the server instead. A view's first showing commits its outline first and draws the board one frame
+ *   later (research R8), so a click's frame appears without waiting for the board.
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useRouter } from 'next/navigation'
@@ -37,6 +38,16 @@ export function useBoardFromCopy(data: PageData): BoardData | null {
   // The page (by its marker) once the copy has caught up with it, and whether this view has shown a board.
   const [caughtUp, setCaughtUp] = useState<CopyPage | null>(null)
   const shown = useRef(false)
+  // Research R8: when a view first mounts from the copy, its outline is committed first (the click's frame)
+  // and the board is drawn just after that frame has painted.
+  const [painted, setPainted] = useState(false)
+  useEffect(() => {
+    if (painted || !copyPage) return
+    let t = 0
+    const raf = requestAnimationFrame(() => { t = window.setTimeout(() => setPainted(true), 0) })
+    const fallback = window.setTimeout(() => setPainted(true), 100) // a hidden tab paints no frames
+    return () => { cancelAnimationFrame(raf); window.clearTimeout(t); window.clearTimeout(fallback) }
+  }, [painted, copyPage])
   const s = copyState()
   const ready = !!copyPage && !failed && !!s && s.member === copyPage.member && s.release === copyPage.release
 
@@ -84,7 +95,7 @@ export function useBoardFromCopy(data: PageData): BoardData | null {
     if (!copyPage) return data as BoardData
     void rev
     const st = copyState()
-    if (!ready || !st) return null
+    if (!ready || !st || !painted) return null
     // First showing: wait until the copy has caught up with this page.
     if (!shown.current && caughtUp !== copyPage && !copyHasBeenAt(copyPage.at)) return null
     const key = `${st.rev}|${JSON.stringify(copyPage.scope)}|${String(copyPage.today)}`
@@ -96,7 +107,7 @@ export function useBoardFromCopy(data: PageData): BoardData | null {
       built.set(key, d)
     }
     return d
-  }, [copyPage, data, rev, ready, caughtUp])
+  }, [copyPage, data, rev, ready, caughtUp, painted])
 
   useEffect(() => { if (board) shown.current = true }, [board])
   return board
