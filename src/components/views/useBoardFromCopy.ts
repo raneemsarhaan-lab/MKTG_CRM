@@ -15,6 +15,7 @@ import { useRouter } from 'next/navigation'
 import type { BoardData } from './types'
 import type { CopyPage } from '@/lib/workspace/server'
 import { assembleBoard } from '@/lib/workspace/assemble'
+import { latestVersion } from '@/lib/change-client'
 import { copyState, giveUpCopy, onCopyChange, readCopy, startCopy, syncCopy } from '@/lib/workspace/client'
 
 export type PageData = BoardData | CopyPage
@@ -48,6 +49,24 @@ export function useBoardFromCopy(data: PageData): BoardData | null {
     })
     return () => { gone = true }
   }, [copyPage, member, router])
+
+  // What useFreshOnShow does for server pages: if the pulse already reports a later change number than the
+  // copy's — now, or at the next pulse — bring the copy up to date once. Later changes reach the page through
+  // the board's own refresh (held while someone types).
+  useEffect(() => {
+    if (!copyPage || !member) return
+    let done = false
+    const check = (v: string | null | undefined) => {
+      const s = copyState()
+      if (done || v == null || !s || s.member !== member) return
+      done = true
+      if (v !== s.at.split('|')[0]) void syncCopy(member)
+    }
+    check(latestVersion())
+    const on = (e: Event) => check((e as CustomEvent<string | null>).detail)
+    window.addEventListener('momentum:changes', on)
+    return () => { done = true; window.removeEventListener('momentum:changes', on) }
+  }, [copyPage, member])
 
   return useMemo(() => {
     if (!copyPage) return data as BoardData

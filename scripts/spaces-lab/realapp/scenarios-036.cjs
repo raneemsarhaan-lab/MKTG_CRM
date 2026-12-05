@@ -9,7 +9,8 @@ module.exports = (EMAIL, psql, ok) => {
         (select id from members where role='Content Creator' limit 1), (select id from members where role='Graphic Designer' limit 1),
         'Content Creator', false, 'd-prog', now(), 'Normal', 2, now() returning id`).split(/\n/)[0]
     psql(`insert into task_spaces (task_id, space_id, added_via) values ('${id}', '${spaceId('design')}', 'manual') on conflict do nothing`)
-    psql(`update tasks set media_board='design', entry_stage='r-design' where id='${id}'`)
+    // Due long ago, so it sorts first and is among the cards a column draws.
+    psql(`update tasks set media_board='design', entry_stage='r-design', due_date='2020-01-01', due_manual=true where id='${id}'`)
     bump()
     return id
   }
@@ -107,8 +108,15 @@ module.exports = (EMAIL, psql, ok) => {
       async run({ page, ctx, go }) {
         await go('/spaces/design?view=board')
         ok(await copyReady(page, ctx), 'copy ready')
-        await page.click('[data-account]').catch(async () => { await page.locator('button[aria-haspopup="menu"]').first().click() })
-        await page.getByText('Log out', { exact: true }).click()
+        // The account button is in the header or the sidebar, depending on the layout: open whichever shows the
+        // account menu.
+        const menu = page.locator('[role="menu"][aria-label="Account"]')
+        const buttons = page.locator('button[aria-haspopup="menu"][aria-expanded]:visible')
+        for (let i = 0, n = await buttons.count(); i < n && !(await menu.count()); i++) {
+          await buttons.nth(i).click().catch(() => {})
+          if (!(await menu.waitFor({ timeout: 1000 }).then(() => true, () => false))) await page.keyboard.press('Escape')
+        }
+        await menu.locator('button', { hasText: 'Log out' }).click()
         await page.waitForURL('**/login**')
         ok(!(await ctx.cookies()).some(c => c.name === 'momentum_copy' && c.value), 'the cookie is gone')
         ok((await stored(page)) === null, 'the saved copy is gone')
