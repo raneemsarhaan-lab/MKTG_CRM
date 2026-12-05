@@ -10,6 +10,8 @@
 import { hydrateBoard } from '@/lib/board-hydrate'
 import { useWithOpenTask } from '@/components/views/useWithOpenTask'
 import { useFreshOnShow } from '@/components/views/useFreshOnShow'
+import { useBoardFromCopy, type PageData } from '@/components/views/useBoardFromCopy'
+import { PageFrame } from '@/components/views/PageFrame'
 import { ViewFieldEditing } from '@/components/fields/ViewFieldEditing'
 import { useFavourite } from '@/components/views/simple-head'
 import { setWorkWeekend } from '@/lib/utils'
@@ -28,7 +30,13 @@ import { ListView, CalendarView, TaskPanel, TaskSheet, NodeWorkbook } from '@/co
 type Show = 'all' | 'assigned' | 'handed'
 const finished = (t: Task) => t.status === 'publish'
 
-export function MyTasks({ data: rawData }: { data: BoardData }) {
+/** Spec 036: the page from the server's data, or from the workspace copy (its outline while the copy is read). */
+export function MyTasks({ data }: { data: PageData }) {
+  const board = useBoardFromCopy(data)
+  return board ? <MyTasksView data={board} /> : <PageFrame kind="sheet" />
+}
+
+function MyTasksView({ data: rawData }: { data: BoardData }) {
   // Spec 034: a task opened from elsewhere joins the page's data (T011); brand and people objects back on each task (T009).
   const data = hydrateBoard(useWithOpenTask(rawData))
   // Spec 034 (R7): a copy from the browser's memory refreshes if anything changed since it was built.

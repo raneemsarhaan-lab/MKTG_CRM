@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { SESSION_COOKIE } from '@/lib/session'
+import { COPY_COOKIE } from '@/lib/workspace/server'
 
 /**
  * Sign out — delete the cookie.
@@ -20,6 +21,9 @@ async function clear(req: NextRequest, redirect: boolean) {
     : NextResponse.json({ ok: true })
 
   res.cookies.set(SESSION_COOKIE, '', { path: '/', maxAge: 0 })
+  // Spec 036 (R7): the workspace copy goes too, even when /api/logout is typed into the address bar.
+  res.cookies.set(COPY_COOKIE, '', { path: '/', maxAge: 0 })
+  res.headers.set('Clear-Site-Data', '"storage"')
   res.headers.set('Cache-Control', 'no-store')
   return res
 }

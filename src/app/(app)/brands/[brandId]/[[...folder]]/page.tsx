@@ -1,4 +1,4 @@
-import { loadBoardData } from '@/lib/board-data'
+import { pageData } from '@/lib/workspace/server'
 import { BrandPage } from '@/components/views/BrandPage'
 import { pageMember, requireBrandPage } from '@/lib/route-access'
 
@@ -15,6 +15,6 @@ export default async function BrandRoute({ params }: { params: Promise<{ brandId
   const slug = await requireBrandPage(member, brandId, folder)
   // Speed audit SPD-03: Settings shows the brand's switches, not its tasks.
   // Spec 034 (R4): only this brand's tasks (and the tasks they link to); "none" is the tasks with no brand.
-  const data = await loadBoardData(member, { withTasks: slug !== 'settings', scope: { brand: brandId === 'none' ? null : brandId } })
+  const data = await pageData(member, { withTasks: slug !== 'settings', scope: { brand: brandId === 'none' ? null : brandId } })
   return <BrandPage data={data} brandId={brandId === 'none' ? null : brandId} folder={slug} />
 }
