@@ -294,7 +294,7 @@ Stories (spec.md):
 
 Each step is measured with `nav-speed.cjs` and noted in `research.md`. If US4 ends with a target still missed, stop and raise R8 with the owner.
 
-Total: 42 tasks, plus 3, 3 and 3 in the follow-up phases below.
+Total: 42 tasks, plus 3, 3, 3, 2 and 3 in the follow-up phases below.
 
 ## Phase 8: Follow-up — draw a screen's worth of cards first
 
@@ -320,3 +320,18 @@ After Phase 9, attachments were 60% of a Space page's task data (314 of 521 KB),
 - [X] T049 [US3] In `src/lib/board-hydrate.ts`, each attachment leaves out its `task_id` (always its own task's id) and its `size_bytes`, `content_type` and `link_role` when they hold null (`ATTACHMENT_BLANKS`); `hydrateTask` puts them back.
 - [X] T050 [US1] `taskSpaces` travels packed: the task ids in order, with indexes into short lists of Spaces and of how each row was added (`packTaskSpaces` in `loadBoardData`). `useWithOpenTask` and `hydrateBoard` unpack it before anything reads it (`unpackTaskSpaces`), giving back the same rows in the same order.
 - [X] T051 Add round-trip checks for both to `board-hydrate` in `scripts/sheet-lab/pure.mjs`. Re-run `fast-nav.cjs`, `task-panel-fields.cjs`, `context-menu.cjs` and the spaces-lab scenarios `board speed dates 021 022 024 026 027`, check a task's files on its card and in its panel, and record the sizes in `research.md`.
+
+## Phase 11: Follow-up — messages in a script the browser keeps
+
+Every full page load carried the whole message catalogue for its language inside the page (186 KB in English, 256 KB in Arabic), although nearly every section of it is used in the browser somewhere. Nothing changes on screen, so no new design is needed.
+
+- [X] T052 [US1] In `src/app/layout.tsx`, the server's `NextIntlClientProvider` passes `messages={null}`, and `MessagesEn` / `MessagesAr` (`src/components/i18n/`) supply the catalogue from a script the browser keeps until the next deploy. Locale, time zone and formats still come from the server's provider.
+- [X] T053 Check both languages render with no raw keys, switching language live (cookie and refresh) and back, and the page sizes against main. Re-run `fast-nav.cjs`, `task-panel-fields.cjs`, `context-menu.cjs` and the spaces-lab scenarios `board speed dates 021 022 027`, and record the numbers in `research.md`.
+
+## Phase 12: Follow-up — less work per card when a Space is revisited
+
+A Space revisited within a minute downloads nothing, yet still took 300–800 ms at 4× CPU. A profile mapped to the source showed the cards' own work. Each card counted its working days in stage one day at a time (about 300 steps on imported tasks), twice per draw, and wrote its dates from scratch. Nothing changes on screen.
+
+- [X] T054 [US1] `businessDaysBetween` (`src/lib/utils.ts`) counts whole weeks at once and walks only the days left over. A check in `scripts/spaces-lab/pure.mjs` compares it with counting day by day over 3,000 random spans and six weekends. The Cairo date formatter is kept once made (`utils.ts`, `cairoToday` in `due-dates.ts`).
+- [X] T055 [US1] `cardFacts` in `TaskCard.tsx` keeps each task's alert and due label until the task, the SLA table, the day or Cairo's date changes. `formatDay` keeps each written day, and the card menu formats its label once.
+- [X] T056 Time 24 revisits per run on this change and on the commit before it, alternating, and record the medians in `research.md`. Re-run `lab:sheet`, `lab:spaces`, `fast-nav.cjs`, `task-panel-fields.cjs`, `context-menu.cjs` and the spaces-lab scenarios `board speed dates 021 022 024 026 027`.

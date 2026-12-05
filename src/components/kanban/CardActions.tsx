@@ -31,10 +31,11 @@ export function CardMoreMenu({ task }: { task: CardTask }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   if (!actions || !canActOn({ ...task, assignee_id: task.assignee_id ?? null }, actions.me)) return null
   const stop = (e: React.SyntheticEvent) => e.stopPropagation()
+  const more = t('more', { name: task.name })
   return (
     <>
       <span className="fx-card-more" style={{ position: 'absolute', top: 14, insetInlineEnd: 14, zIndex: 2, display: 'block' }}>
-        <button type="button" data-card-more={task.id} aria-haspopup="menu" aria-expanded={!!anchor} aria-label={t('more', { name: task.name })} title={t('more', { name: task.name })}
+        <button type="button" data-card-more={task.id} aria-haspopup="menu" aria-expanded={!!anchor} aria-label={more} title={more}
           className="fx-focus"
           onPointerDown={stop} onMouseDown={stop} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation() }}
           onClick={e => { e.stopPropagation(); e.preventDefault(); setAnchor(a => (a ? null : e.currentTarget)) }}

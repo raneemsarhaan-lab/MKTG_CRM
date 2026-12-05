@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from 'next'
 import { Montserrat, Inter, Caveat } from 'next/font/google'
 import { NextIntlClientProvider } from 'next-intl'
-import { getMessages, getLocale } from 'next-intl/server'
+import { getLocale } from 'next-intl/server'
+import { MessagesAr } from '@/components/i18n/MessagesAr'
+import { MessagesEn } from '@/components/i18n/MessagesEn'
 import { Providers } from '@/components/shared/Providers'
 import { BootCheck } from '@/components/shared/BootCheck'
 import './globals.css'
@@ -136,7 +138,6 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale   = await getLocale()
-  const messages = await getMessages()
   const dir      = locale === 'ar' ? 'rtl' : 'ltr'
 
   return (
@@ -149,8 +150,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script dangerouslySetInnerHTML={{ __html: BOOT_WATCHDOG }} />
         <BootCheck />
         <Providers>
-          <NextIntlClientProvider messages={messages}>
-            {children}
+          {/* Spec 034 follow-up: locale, time zone and formats from the server; the messages come with their own
+              script, kept by the browser, rather than inside every page (src/components/i18n). */}
+          <NextIntlClientProvider messages={null}>
+            {locale === 'ar' ? <MessagesAr>{children}</MessagesAr> : <MessagesEn>{children}</MessagesEn>}
           </NextIntlClientProvider>
         </Providers>
       </body>

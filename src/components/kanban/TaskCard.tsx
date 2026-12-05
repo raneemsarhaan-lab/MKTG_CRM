@@ -135,11 +135,25 @@ function AssigneeDot({ name, stacked }: { name: string; stacked?: boolean }) {
   )
 }
 
+type CardFacts = { alert: ReturnType<typeof getAlertStatus>; overdue: boolean; dueLabel: string }
+// Spec 034 follow-up: the card and its description both ask, at every draw; a task is replaced, never edited,
+// so its facts are kept until the task, the SLA table, the day or Cairo's date changes.
+const factsOf = new WeakMap<object, { sla: SLAConfig; today: number; cairo: string; facts: CardFacts }>()
+
 /** Status and due date, worked out once for the card and for its description. */
-function cardFacts(task: TaskCardProps['task'], slaConfig: SLAConfig, today: Date) {
+function cardFacts(task: TaskCardProps['task'], slaConfig: SLAConfig, today: Date): CardFacts {
+  const cairo = cairoToday()
+  const hit = factsOf.get(task)
+  if (hit && hit.sla === slaConfig && hit.today === today.getTime() && hit.cairo === cairo) return hit.facts
+  const facts = workOutFacts(task, slaConfig, today, cairo)
+  factsOf.set(task, { sla: slaConfig, today: today.getTime(), cairo, facts })
+  return facts
+}
+
+function workOutFacts(task: TaskCardProps['task'], slaConfig: SLAConfig, today: Date, cairo: string): CardFacts {
   const alert    = getAlertStatus(task, slaConfig, today)
   // Whole days in Cairo, as everywhere else dates are compared (spec 022).
-  const daysLeft = task.due_date ? daysBetween(cairoToday(), task.due_date.slice(0, 10)) : null
+  const daysLeft = task.due_date ? daysBetween(cairo, task.due_date.slice(0, 10)) : null
   // Published or done work is never overdue (and shows no count).
   const overdue  = isOverdue(task as Parameters<typeof isOverdue>[0])
   const open     = task.status !== 'publish'
