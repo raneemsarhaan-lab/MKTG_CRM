@@ -10,7 +10,7 @@ export const us7 = [
       await t.page.locator('[data-menu-item="publish"]').click()
       const input = t.page.locator('[data-sheet-pop] input')
       await input.waitFor({ timeout: 3000 })
-      t.assert((await t.page.locator('[data-sheet-pop]').innerText()).includes('Published! Paste the post link'), 'asks for the post link')
+      t.assert((await t.page.locator('[data-sheet-pop]').innerText()).includes('Published! Paste the published link'), 'asks for the published link (the Content sheet\'s words)')
       await input.fill('not a link')
       await t.page.keyboard.press('Enter')
       t.assert((await t.page.locator('[data-sheet-pop]').innerText()).includes("That isn't a web address."), 'checks it')
@@ -69,7 +69,8 @@ export const us7 = [
     id: 'us7-5',
     async run(t) {
       t.assert((await t.rows()).includes('c:c13'), 'dropped clips shown by default')
-      await t.tool('[data-show-dropped]', 'click')
+      await t.page.evaluate(d => document.dispatchEvent(new CustomEvent('momentum:rows-command', { detail: d })), 'archived')
+      await t.idle(150)
       t.assert(!(await t.rows()).includes('c:c13'), 'Show dropped off hides them')
       await t.open('')
       t.assert(!(await t.rows()).includes('c:c13'), 'remembered')
@@ -82,8 +83,10 @@ export const us7 = [
       await t.focusCell('c:c13', 'title')
       await t.page.keyboard.press('Home')
       await t.page.keyboard.press('Enter')
-      t.eq(await t.menuItems(), ['restore', 'task'], 'the row menu offers Restore')
+      // As the Content sheet's row menu: Insert above / below, Spaces…, then Restore, Open task and Delete.
+      t.eq(await t.menuItems(), ['above', 'below', 'spaces', 'restore', 'task', 'delete'], 'the row menu offers Restore')
       await t.page.waitForFunction(() => document.activeElement?.matches('[data-sheet-menu] [role="menuitem"]'))
+      for (let i = 0; i < 3; i++) await t.page.keyboard.press('ArrowDown')
       await t.page.keyboard.press('Enter')
       await t.idle(200)
       t.eq((await t.task('c13')).dropped_at, null, 'restored from the Editing set')

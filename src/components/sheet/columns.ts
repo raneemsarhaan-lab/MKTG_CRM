@@ -22,6 +22,7 @@ export const COLUMN_WIDTHS: Record<SheetColumn, number> = {
   title: 320, clipNo: 40, type: 96, status: 156, editor: 112, source: 92, fileName: 250,
   in: 64, out: 64, length: 64, files: 220, published: 130, drop: 72,
   reviewer: 150, due: 90, inStage: 88, doc: 150, design: 150, task: 120, post: 150,
+  start: 120, date: 130, brand: 150, priority: 90, tags: 150,
 }
 export const ROW_NO_WIDTH = 40
 

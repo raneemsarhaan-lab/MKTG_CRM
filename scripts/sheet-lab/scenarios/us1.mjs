@@ -48,7 +48,10 @@ export const us1 = [
   {
     id: 'us1-4',
     async run(t) {
-      await t.page.locator('[data-cell="v:v1|title"] .fx-sheet-caret').click()
+      t.eq(await t.page.locator('[data-cell="v:v1|title"] .fx-sheet-caret').count(), 0, 'no caret in the band')
+      t.eq((await t.page.textContent('[data-video-fold="v1"]')).trim(), '−', 'a − box beside the row number')
+      await t.page.locator('[data-video-fold="v1"]').click()
+      t.eq((await t.page.textContent('[data-video-fold="v1"]')).trim(), '+', 'folded: the box shows +')
       t.eq(await t.rows(), ['v:v1'], 'collapsed: only the video row')
       t.assert((await t.text('v:v1', 'title')).includes('13 clips'), 'says how many clips')
       t.eq(await t.page.getAttribute('[data-row="v:v1"]', 'aria-expanded'), 'false', 'aria-expanded')

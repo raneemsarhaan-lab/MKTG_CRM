@@ -289,6 +289,7 @@
     "gridAllLabel": "Videos and clips",
     "empty": "No clips yet. Paste rows from Google Sheets, or add one with + Clip.",
     "noVideos": "No videos with clips yet. Open a Video task and choose Open sheet.",
+    "noVideosAdmin": "No videos with clips yet. Add one with + Video, or paste clips.",
     "stage": {
       "todo": "To Do",
       "c-prog": "Script",
@@ -325,7 +326,12 @@
       "design": "Design Link",
       "task": "Task Link",
       "post": "LinkedIn Link",
-      "media": "Link task"
+      "media": "Link task",
+      "brand": "Brand",
+      "priority": "Priority",
+      "start": "Start date",
+      "tags": "Tags",
+      "date": "Publishing date"
     },
     "summary": {
       "clips": "{count, plural, one {# clip} other {# clips}}",
@@ -645,7 +651,8 @@
       "design": "Design",
       "post": "LinkedIn",
       "openTask": "Open task",
-      "notALink": "Not a link"
+      "notALink": "Not a link",
+      "published": "Published"
     },
     "addVideo": "+ Video",
     "newVideo": {
@@ -2623,6 +2630,7 @@
       "rowsContent": "This Space’s rows",
       "rowsContentHelp": "Themes, pillars and rows. A row is a plain line of the plan until it is linked to a task; archived tasks show with “Show archived”.",
       "notAStage": "“{text}” isn’t a stage on this sheet. Add it in ⚙ Fields → Stage → Values.",
+      "notAStageList": "“{text}” isn’t a stage on this sheet. Use {list}, or add it in ⚙ Fields → Stage → Values.",
       "notAType": "“{text}” isn’t a content type. Pick one from the list, or add it in ⚙ Fields → Content type → Values.",
       "createTask": "Create task",
       "openTask": "Open task",
