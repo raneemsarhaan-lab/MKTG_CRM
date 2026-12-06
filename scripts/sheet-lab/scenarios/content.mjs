@@ -8,7 +8,13 @@ const C = 'view=content'
 const P2 = '3be798dc-ba7a-4742-a1df-d48722c2b039'
 const SUEZ = '76fd7193-0db7-4564-946d-1fcf2bc72e13'
 const POST1 = 'f51f43c9-069d-46af-95c0-04cba2f72efa'
-const summary = t => t.page.locator('[data-summary]').innerText().then(s => s.replace(/\s+/g, ' '))
+// Sheet look (25 Nov 2026): the desktop summary line is gone. The counts it gave are worked out from the sheet's
+// pieces as the sheet does (summariseContent); on a phone, Published, Missing link and Archived show as chip counts.
+const tally = async t => {
+  const { tasks, themes } = await t.page.evaluate(() => ({ tasks: window.__sheet.tasks, themes: window.__sheet.themes }))
+  return h.summariseContent(themes.flatMap(th => h.piecesOf(tasks, th.id)))
+}
+const chip = (t, name) => t.page.locator(`[data-chip-${name}] .fx-pc-chip-n`).allInnerTexts().then(n => n.join('').trim())
 const themeTip = t => t.page.getAttribute('[data-cell="t:th-strategy|title"] .fx-content-theme', 'title').then(x => x ?? '')
 const stageText = async (t, key) => (await t.page.locator(`[data-cell="${key}|status"] .fx-sheet-ellipsis`).first().innerText()).trim()
 
@@ -66,7 +72,7 @@ export const content = [
       await t.page.locator('[data-bulk-bar] [role="menuitem"]', { hasText: 'AI' }).click()
       await t.idle(300)
       t.eq(await Promise.all([POST1, 'v1'].map(async id => (await t.task(id)).pillar_id)), ['pl-ai', 'pl-ai'], 'Pillar → AI for both')
-      // Archive asks first.
+      // Archive and Delete.
       await t.page.locator('[data-cell="k:v1|title"]').click({ modifiers: ['Shift'] })
       await t.idle(150)
       if (!(await bar())) {
@@ -74,11 +80,18 @@ export const content = [
         await t.page.locator('[data-cell="k:v1|title"]').click({ modifiers: ['Shift'] })
         await t.idle(150)
       }
+      // Delete asks first; Cancel leaves both pieces as they are.
       await t.page.locator('[data-bulk-remove]').click()
-      t.assert((await t.page.locator('[data-bulk-confirm]').innerText()).includes('Archive 2 pieces'), 'Archive asks first')
-      await t.page.locator('[data-bulk-confirm]').click()
+      t.assert((await t.page.locator('[data-bulk-confirm]').innerText()).includes('Delete 2 tasks'), 'Delete asks first')
+      await t.page.locator('[data-bulk-bar] button', { hasText: 'Cancel' }).click()
+      t.eq(await t.page.locator('[data-bulk-confirm]').count(), 0, 'Cancel closes the question')
+      // Archive acts at once, and its message offers Undo.
+      await t.page.locator('[data-bulk-archive]').click()
       await t.idle(300)
-      t.eq(await Promise.all([POST1, 'v1'].map(async id => !!(await t.task(id)).dropped_at)), [true, true], 'then archives them')
+      t.eq(await Promise.all([POST1, 'v1'].map(async id => !!(await t.task(id)).dropped_at)), [true, true], 'Archive archives both')
+      await t.page.locator('[data-sheet-toast] button').click()
+      await t.idle(300)
+      t.eq(await Promise.all([POST1, 'v1'].map(async id => !!(await t.task(id)).dropped_at)), [false, false], 'Undo restores them')
     },
   },
   // ── US1 ──
@@ -118,9 +131,11 @@ export const content = [
   },
   {
     id: 'cus1-4', hash: C,
+    viewport: { width: 390, height: 844 },
+    storage: { 'momentum.sheet.phoneView': 'cards' },
     async run(t) {
-      const s = await summary(t)
-      t.assert(s.includes('2 pieces') && s.includes('1 published (1 no link)') && s.includes('1 in design') && s.includes('0 archived'), s)
+      t.eq(await tally(t), { pieces: 2, published: 1, design: 1, noLink: 1, archived: 0 }, 'the sheet\'s counts')
+      t.eq([await chip(t, 'published'), await chip(t, 'missing'), await chip(t, 'archived')], ['1', '1', ''], 'a phone\'s chips: 1 published, 1 missing its link, none archived')
     },
   },
   {
@@ -291,7 +306,7 @@ export const content = [
       await t.page.keyboard.press('Enter')
       await t.idle(150)
       t.eq((await t.text(`k:${POST1}`, 'published')).trim(), 'forefront.consulting', 'fixed')
-      t.assert(!(await summary(t)).includes('no link'), 'the summary no longer counts it')
+      t.eq((await tally(t)).noLink, 0, 'no longer counted as missing its link')
     },
   },
   {
@@ -368,7 +383,7 @@ export const content = [
     id: 'cus6-3', hash: C,
     async run(t) {
       await t.page.locator('[data-cell="k:v1|title"] .fx-sheet-caret').click()
-      t.assert((await summary(t)).includes('2 pieces'), 'clips are not pieces')
+      t.eq((await tally(t)).pieces, 2, 'clips are not pieces')
     },
   },
   // ── US7 ──
@@ -429,7 +444,7 @@ export const content = [
       await t.page.locator('[data-archive-confirm]').getByRole('button', { name: 'Archive' }).click()
       await t.idle(200)
       t.assert(await t.page.locator(`[data-row="k:${POST1}"].is-dropped`).count() === 1, 'greyed')
-      t.assert((await summary(t)).includes('1 archived'), 'counted as archived')
+      t.eq((await tally(t)).archived, 1, 'counted as archived')
       await t.page.evaluate(() => document.dispatchEvent(new CustomEvent('momentum:rows-command', { detail: 'archived' })))
       t.assert(!(await t.rows()).includes(`k:${POST1}`), 'Show archived off hides it')
       await t.page.evaluate(() => document.dispatchEvent(new CustomEvent('momentum:rows-command', { detail: 'archived' })))
@@ -449,7 +464,8 @@ export const content = [
       await t.idle(150)
       // The Date column is the publishing date (its due date is worked out on the server).
       t.eq((await t.task('v1')).publish_date, '2026-11-20', 'publishing date')
-      t.assert((await t.text('k:v1', 'date')).includes('20 Nov'), 'shown')
+      // Sheet look (user, 25 Nov 2026): dates in full, "Nov 20, 2026".
+      t.assert((await t.text('k:v1', 'date')).includes('Nov 20, 2026'), 'shown in full')
       await t.cell('k:v1', 'pillar').click()
       await t.page.locator('[data-menu-item="pl-ai"]').click()
       await t.idle(150)
