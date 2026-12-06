@@ -211,14 +211,14 @@
 
 - [X] T035 Add the block `my-tasks`: changes save automatically, with no button, and are independent of the Space board.
 - [X] T036 Add the block `phone-ar`: 390 px, `fluxo-locale=ar`. The Sort sheet opens from the bottom, `dir=rtl`, with Arabic labels. Save screenshots at device scale 2.
-- [ ] T037 Run the day-one check against the lab copy:
+- [X] T037 Run the day-one check against the lab copy:
   1. Build and start **main before this feature**, then run `ONLY=day-one-before`.
   2. Build and start this branch, then run `ONLY=day-one-after`.
 
   Orders must be identical for every seeded person (SC-005). Record the result in this file.
-- [ ] T038 Compare the screens with `design/037-sorting-saved-views.html` (Board, List, Sheet, ⋯ menu, + View, Save as new view, phone/AR) and fix any differences.
-- [ ] T039 Run the full check, `node scripts/spreadsheet-lab/realapp/sort-and-views.cjs http://localhost:3000`, until 0 failures.
-- [ ] T040 Run the regressions:
+- [X] T038 Compare the screens with `design/037-sorting-saved-views.html` (Board, List, Sheet, ⋯ menu, + View, Save as new view, phone/AR) and fix any differences.
+- [X] T039 Run the full check, `node scripts/spreadsheet-lab/realapp/sort-and-views.cjs http://localhost:3000`, until 0 failures.
+- [X] T040 Run the regressions:
   - `npx tsc --noEmit` and `npm run build`;
   - `theme-edit-everywhere.cjs`;
   - spec 036's workspace-copy checks;
@@ -226,7 +226,21 @@
 
   Compare against a run on the commit before this feature: there must be no new failures.
 - [X] T041 Remove the unused `src/components/board/SortMenu.tsx` and `dates.sortReset` usages if nothing imports them; keep the message keys. Update `specs/027-sheet-view-rebuild/tasks.md` T016/T035 notes to say spec 037 closed them.
-- [ ] T042 Restore `next-env.d.ts`, commit and push to `claude/wonderful-dirac-k1wflu`. Report to the owner. Do **not** merge to main until the owner says so; the release follows the usual steps (backup, before/after counts, rehearsal on a copy), because a table is added.
+- [X] T042 Restore `next-env.d.ts`, commit and push to `claude/wonderful-dirac-k1wflu`. Report to the owner. Do **not** merge to main until the owner says so; the release follows the usual steps (backup, before/after counts, rehearsal on a copy), because a table is added.
+
+> **Results (6 Dec 2026, lab copy of 30 Nov)**:
+> - **Day one (T037)**: built `fa1e8cd` (main before this feature) and this branch, recorded every card's place in every
+>   column for admin, superuser and member on their three busiest Spaces and My tasks (324 cards, 10 pages; the
+>   superuser with old saved sorts: priority, publishing date, name, updated). **Identical, 10/10.** The first run found
+>   two real gaps, now fixed: My tasks and saved Board views with no saved sort showed cards unsorted instead of by due date.
+> - **Design (T038)**: Board sort panel, Save view split button and menu, 🔒 tabs, Save as new view, sheet bar and the
+>   phone/Arabic bottom sheet match `design/037-sorting-saved-views.html`. Fixed on the way: the phone sheet clipped
+>   Clear and ✕, and the new rule rows shared a class with the sheet's Custom sort dialog (renamed `fx-sortc-row`).
+> - **Full check (T039)**: `sort-and-views.cjs` 72 passed, 0 failed.
+> - **Regressions (T040)**: tsc and build clean; `theme-edit-everywhere.cjs` 51/51; `lab:spaces` all pass, workspace copy
+>   44/44 pages equal; `lab:sheet` 152/165, the same 13 old failures as before this feature (row height, phone, sums,
+>   type-ahead), none new.
+> - **T041**: `SortMenu.tsx` stays: the header lab still imports it.
 
 ## Dependencies and execution order
 

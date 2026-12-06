@@ -60,6 +60,7 @@ import { defaultAssigneeFor } from '@/lib/spaces'
 import { isLinkedMedia } from '@/lib/media'
 import { MediaIndexContext, MediaPanelSection, buildMediaIndex } from '@/components/media/MediaLinks'
 import { TaskRankContext } from '@/components/sheet/useLinkedView'
+const DUE_RULES: import('@/lib/sort').SortRule[] = [{ by: 'due', dir: 'asc' }]
 import { SortControl } from '@/components/views/SortControl'
 import { SaveViewButton } from '@/components/views/SaveViewButton'
 import { useHostView, useViewState } from '@/components/views/useViewState'
@@ -336,7 +337,8 @@ function KanbanBoardInner({
   // On a page with views, the page's open view is shared (one state for the board and its bars).
   const hostView = useHostView()
   const boardView = surface === 'view' && hostView ? hostView : ownView
-  const sortRules = boardView.shown.sort ?? []
+  // A board with no sort saved anywhere sorts by due date, as it always did (day one); [] = sorted by nothing.
+  const sortRules = boardView.shown.sort ?? DUE_RULES
 
   // My Board's "+ Add task" links here with ?new=1 — open the composer on
   // arrival so the action works from off-board.

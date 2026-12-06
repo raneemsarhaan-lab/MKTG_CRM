@@ -579,16 +579,25 @@ BLOCKS.push(['phone-ar', async c => {
 const DAY_ONE_FILE = process.env.DAY_ONE_FILE || require('path').join(require('os').tmpdir(), 'day-one-037.json')
 async function dayOne(c, mode) {
   const people = [['admin', c.ADMIN], ['superuser', c.SUPER], ['user', c.USER]].filter(([, e]) => e)
-  const content = c.sql(`select id from team_spaces where key='content'`)
   const oldSorts = c.SUPER_ID ? c.sql(`select board_sorts::text from members where id='${c.SUPER_ID}'`) : null
-  if (c.SUPER_ID) c.sql(`update members set board_sorts='{"space:${c.DIGITAL}":"priority","space:${content}":"publish","me":"name"}' where id='${c.SUPER_ID}'`)
-  const pages = ['/spaces/digital-media?view=board', '/spaces/content?view=board', '/me']
+  // Per person: the three Spaces they can open with the most tasks, and their My tasks board.
+  const pagesFor = email => c.sql(`select s.key from team_spaces s join members m on m.email='${email}'
+      where m.access='admin' or s.settings->>'visibility'='everyone' or exists (select 1 from team_space_members x where x.space_id=s.id and x.member_id=m.id)
+      order by (select count(*) from task_spaces t join tasks k on k.id=t.task_id where t.space_id=s.id and k.dropped_at is null) desc, s.key limit 3`)
+    .split('\n').filter(Boolean).map(k => `/spaces/${k}?view=board`).concat('/me?view=board')
   const seeded = new Set(c.seeded.tasks)
   const out = {}
+  // Old-style saved sorts for the superuser on the Spaces they will see (priority, publishing date, name) and My tasks.
+  if (c.SUPER_ID) {
+    const keys = pagesFor(c.SUPER).filter(x => x.startsWith('/spaces/')).map(x => x.split('/')[2].split('?')[0])
+    const ids = keys.map(k => c.sql(`select id from team_spaces where key='${k}'`))
+    const old = Object.fromEntries(ids.map((id, i) => [`space:${id}`, ['priority', 'publish', 'name'][i % 3]]).concat([['board', 'updated']]) /* My tasks' board read the 'board' key before spec 037 */)
+    c.sql(`update members set board_sorts='${JSON.stringify(old)}' where id='${c.SUPER_ID}'`)
+  }
   try {
     for (const [who, email] of people) {
       const ctx = await c.login(c.browser, email), page = await ctx.newPage()
-      for (const path of pages) {
+      for (const path of pagesFor(email)) {
         await page.goto(`${c.BASE}${path}`)
         await page.waitForSelector('[data-task-card], [data-column-head]', { timeout: 60000 }).catch(() => {})
         await page.waitForTimeout(2500)
@@ -603,11 +612,14 @@ async function dayOne(c, mode) {
   } finally {
     if (c.SUPER_ID) c.sql(`update members set board_sorts='${oldSorts.replace(/'/g, "''")}' where id='${c.SUPER_ID}'`)
   }
+  // The new build keeps each person's first-load choices as view rows; none of them stays behind.
+  if (mode === 'after') c.sql(`delete from view_settings where updated_at > now() - interval '30 minutes' and who <> 'all'`)
   if (mode === 'before') {
     require('fs').writeFileSync(DAY_ONE_FILE, JSON.stringify(out))
     const n = Object.values(out).reduce((a, cols) => a + cols.flat().length, 0)
     return c.ok(null, n > 0, 'recorded every person\'s board order before the change', `${Object.keys(out).length} pages, ${n} cards → ${DAY_ONE_FILE}`)
   }
+  require('fs').writeFileSync(DAY_ONE_FILE + '.after', JSON.stringify(out))
   const before = JSON.parse(require('fs').readFileSync(DAY_ONE_FILE, 'utf8'))
   for (const key of Object.keys(before)) {
     const a = JSON.stringify(before[key]), b = JSON.stringify(out[key])

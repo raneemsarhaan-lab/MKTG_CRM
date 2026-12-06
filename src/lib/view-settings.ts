@@ -134,8 +134,9 @@ export function resolveView(rows: ViewRows | undefined, node: string, viewKey: s
 /** A saved view's config (SavedView.config) as view settings: its sort rules (or its old single key as one rule). */
 export function configToSettings(config: unknown): ViewSettingsJson {
   const c = cleanConfig(config)
-  const sort = c.rules ?? (c.sort ? cleanSortRules(c.sort) : [])
-  return { filters: c.filters, ...(c.fieldFilters ? { fieldFilters: c.fieldFilters } : {}), group: c.group, fields: c.fields, sort }
+  // No sort saved on the view = the page's default (a board: due date), as before spec 037.
+  const sort = c.rules ?? (c.sort ? cleanSortRules(c.sort) : undefined)
+  return { filters: c.filters, ...(c.fieldFilters ? { fieldFilters: c.fieldFilters } : {}), group: c.group, fields: c.fields, ...(sort ? { sort } : {}) }
 }
 
 /** Everything a page needs to run one view (useViewState), for a built-in tab or a saved view. */
