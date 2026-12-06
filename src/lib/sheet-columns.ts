@@ -70,7 +70,8 @@ export const BUILT_INS: Record<'content' | 'video', BuiltInColumn[]> = {
     { key: 'editor', width: 150, en: 'Owner', sets: ['editing', 'copy', 'full', 'sheet'] },
     { key: 'reviewer', width: 150, en: 'Reviewer', sets: ['sheet'] },
     { key: 'due', width: 90, en: 'Due', sets: ['sheet'] },
-    { key: 'inStage', width: 88, en: 'In stage', sets: ['sheet'] },
+    // Owner, 6 Dec 2026 ("follow the Content Space"): no In stage on show; a clip is late by its due date, as a piece.
+    { key: 'inStage', width: 88, en: 'In stage', sets: ['sheet'], hidden: true },
     { key: 'files', width: 220, en: 'File', sets: ['editing', 'full', 'sheet'] },
     { key: 'doc', width: 150, en: 'Working Doc', sets: ['sheet'] },
     { key: 'design', width: 150, en: 'Design Link', sets: ['sheet'] },

@@ -17,7 +17,7 @@
  * what the server would accept. Everything scenarios assert on is on
  * `window.__sheet`.
  */
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { NextIntlClientProvider } from 'next-intl'
 import en from '../../messages/en.json'
@@ -28,6 +28,22 @@ import type { SheetClipRow } from '@/components/sheet/types'
 import { placeIn, type LineRec } from './harness/lines'
 import { clipsOf } from '@/components/sheet/rows'
 import { CardFieldsProvider } from '@/components/fields/CardFields'
+import { LinkedFormatsContext, type LinkedFormatsApi } from '@/components/sheets/format/context'
+import type { SheetView } from '@/types/index'
+
+/** `view=1`: an in-memory store for the sheet's view (Group by, sort, filter), as the workbook hands one down. */
+function labViewStore(): LinkedFormatsApi {
+  let view: SheetView = {} as SheetView
+  return {
+    async loadLinkedSheetExtras(sheetId) {
+      return { success: true, sheetId, extras: { formats: [], merges: [], view, threads: [], rules: [] } } as Awaited<ReturnType<LinkedFormatsApi['loadLinkedSheetExtras']>>
+    },
+    async applyLinkedFormats(_sheetId, changes) {
+      if (changes.view) view = { ...view, ...changes.view } as SheetView
+      return { success: true, updatedAt: new Date().toISOString() }
+    },
+  }
+}
 import { allowedStages, holdsStage } from '@/lib/stage-moves'
 import { NINE_STAGE, EIGHT_STAGE } from '@/lib/stage-meta'
 import { parseClipFileName, fileNameKey } from '@/lib/clip-file-name'
@@ -395,7 +411,9 @@ function App() {
     me, members: MEMBERS, lab, seed: withCols ? columnFixtures() : params.get('plain') === '1' ? { records: [], values: {} } : videoAllColumns(),
     types: ['Post', 'Video', 'Reel', 'Design', 'Story'].map(l => ({ id: l, label: l })),
   })
+  const viewStore = useMemo(() => (params.get('view') === '1' ? labViewStore() : null), []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
+    <LinkedFormatsContext.Provider value={viewStore}>
     <CardFieldsProvider types={cols.types as unknown as import('@/types/index').ContentType[]} members={MEMBERS} tags={TAGS}>
     <VideoSheet
       tasks={tasks}
@@ -418,6 +436,7 @@ function App() {
       api={api}
     />
     </CardFieldsProvider>
+    </LinkedFormatsContext.Provider>
   )
 }
 

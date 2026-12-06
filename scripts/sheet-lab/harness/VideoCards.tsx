@@ -9,9 +9,10 @@
  */
 import { useMemo, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
-import type { Member, SLAConfig, StageId, Task } from '@/types/index'
+import type { Member, StageId, Task } from '@/types/index'
 import { contentTypeColor } from '@/lib/tokens'
-import { businessDaysBetween } from '@/lib/utils'
+import { isLatePiece } from '@/components/content/ContentCards'
+import { dtf } from '@/lib/intl-cache'
 import { PersonChip } from '@/components/sheet/PersonChip'
 import { StagePill } from '@/components/sheet/StatusCell'
 import { splitFiles, hostOf } from '@/components/sheet/FilesCell'
@@ -20,24 +21,16 @@ import { CardDrawer, CardGroup, DraftCard, DrawerField } from '@/components/shee
 import type { GridCol } from './SheetGrid'
 import type { VideoRow } from './lines'
 
-/** Days in the current stage, and whether that is past the stage's limit (as the In stage column counts it). */
-export function clipInStage(task: Pick<Task, 'status' | 'stage_date' | 'content_type_label'>, sla?: SLAConfig, now = new Date()):
-  { hours: number; days: number; late: boolean } | null {
-  if (task.status === 'todo' || task.status === 'publish' || !task.stage_date) return null
-  const from = new Date(task.stage_date)
-  const hours = Math.max(0, Math.floor((now.getTime() - from.getTime()) / 3_600_000))
-  const days = businessDaysBetween(from, now)
-  const limit = sla?.[task.status]?.[task.content_type_label ?? '']
-  return { hours, days, late: limit != null && days > limit }
-}
+/** Owner, 6 Dec 2026 ("follow the Content Space"): a clip is late as a piece is, past its due date and not yet published. */
+export const isLateClip = (task: Pick<Task, 'due_date' | 'status' | 'dropped_at'>, today: string) => isLatePiece(task, today)
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 type ClipRow = Extract<VideoRow, { kind: 'clip' }>
 
-export function VideoCards({ rows, members, sla, stuckOnly, stageName, canEdit, onOpen, onOpenTask, onToggle, onAddClip, onCommitDraft, onCancelDraft }: {
+export function VideoCards({ rows, members, lateOnly, stageName, canEdit, onOpen, onOpenTask, onToggle, onAddClip, onCommitDraft, onCancelDraft }: {
   rows: VideoRow[]
   members: Member[]
-  sla?: SLAConfig
-  stuckOnly: boolean
+  lateOnly: boolean
   stageName(id: StageId): string
   canEdit(task: Task): boolean
   onOpen(row: VideoRow, col: GridCol, anchor: HTMLElement): void
@@ -51,28 +44,22 @@ export function VideoCards({ rows, members, sla, stuckOnly, stageName, canEdit, 
   const ts = useTranslations('sheet')
   const locale = useLocale()
   const byId = useMemo(() => new Map(members.map(m => [m.id, m])), [members])
-  const nf = (unit: 'hour' | 'day') => new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-GB', { style: 'unit', unit, unitDisplay: 'narrow' })
-  const hoursFmt = useMemo(() => nf('hour'), [locale]) // eslint-disable-line react-hooks/exhaustive-deps
-  const daysFmt = useMemo(() => nf('day'), [locale]) // eslint-disable-line react-hooks/exhaustive-deps
+  const today = ymd(new Date())
+  const dayFmt = useMemo(() => dtf(locale === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }), [locale])
+  const dueText = (d: string) => dayFmt.format(new Date(`${d.slice(0, 10)}T00:00:00Z`))
   const [openKey, setOpenKey] = useState<string | null>(null)
 
   const shown = useMemo(() => {
-    if (!stuckOnly) return rows
-    const keep = rows.filter(r => r.kind !== 'add' && r.kind !== 'line' && (r.kind !== 'clip' || !!clipInStage(r.task, sla)?.late))
-    return keep.filter((r, i) => r.kind !== 'video' || keep[i + 1]?.kind === 'clip')
-  }, [rows, stuckOnly, sla])
+    if (!lateOnly) return rows
+    const keep = rows.filter(r => r.kind !== 'add' && r.kind !== 'line' && r.kind !== 'draft' && (r.kind !== 'clip' || isLateClip(r.task, today)))
+    return keep.filter((r, i) => (r.kind !== 'video' && r.kind !== 'group') || keep[i + 1]?.kind === 'clip')
+  }, [rows, lateOnly, today])
 
   const open = openKey ? rows.find(r => r.key === openKey && r.kind === 'clip') as ClipRow | undefined : undefined
-  const stageText = (task: Task) => {
-    const s = clipInStage(task, sla)
-    if (!s) return null
-    return { text: t('inStage', { time: s.hours < 24 ? hoursFmt.format(Math.max(1, s.hours)) : daysFmt.format(s.days) }), late: s.late }
-  }
-
   function card(r: ClipRow) {
     const task = r.task
     const status = task.status as StageId
-    const s = stageText(task)
+    const late = isLateClip(task, today)
     const { links, files } = splitFiles(task.attachments)
     const first = links[0]
     return (
@@ -87,7 +74,7 @@ export function VideoCards({ rows, members, sla, stuckOnly, stageName, canEdit, 
         <span className="fx-pc-foot">
           <span className="fx-pc-foot-l">
             <PersonChip member={task.assignee_id ? byId.get(task.assignee_id) : undefined} empty={ts('unassigned')} />
-            {s && <span className={s.late ? 'fx-pc-late' : 'fx-pc-muted'}>{s.text}</span>}
+            {task.due_date && <span className={late ? 'fx-pc-late' : 'fx-pc-muted'}>{t('due', { date: dueText(task.due_date) })}</span>}
           </span>
           {first?.url
             ? <a className="fx-pc-tag is-green" href={first.url} target="_blank" rel="noopener noreferrer">{hostLabel(first.url)} <span aria-hidden="true">↗</span></a>
@@ -102,7 +89,7 @@ export function VideoCards({ rows, members, sla, stuckOnly, stageName, canEdit, 
   const anyCard = shown.some(r => r.kind === 'clip' || r.kind === 'draft')
   return (
     <div className="fx-pc-list" data-video-cards="">
-      {!anyCard && stuckOnly && <p className="fx-pc-empty">{t('empty')}</p>}
+      {!anyCard && lateOnly && <p className="fx-pc-empty">{t('empty')}</p>}
       {shown.map(r => {
         switch (r.kind) {
           case 'video': {
