@@ -310,6 +310,9 @@ export function SheetGrid(p: SheetGridProps) {
       }
     },
     letters: true,
+    // Today's sheet look (spec 029/030, design/linked-sheet-google.html), as on the app's Space sheets:
+    // 25 px rows and headings, a letters row, thin lines and small chips.
+    look: 'google',
     ...cl.grid,
     tailHeader: <button type="button" className="fx-fd-plus" data-add-field="" aria-haspopup="menu" aria-label={tf('addTitle')} title={tf('addTitle')}
                         onPointerDown={e => e.stopPropagation()} onClick={e => setAddAt(e.currentTarget)}>＋</button>,
