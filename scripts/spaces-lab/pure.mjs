@@ -32,7 +32,9 @@ check('pure-spaces-for-assignee', () => {
   eq(m.spacesForAssignee({ kind: 'pipeline' }, 'karim', lab.spaces, lab.bySpace), [S.video], 'editor')
   eq(m.spacesForAssignee({ kind: 'pipeline' }, 'noran', lab.spaces, lab.bySpace), [S.content], 'Planning skipped for pipeline')
   eq(m.spacesForAssignee({ kind: 'simple' }, 'noran', lab.spaces, lab.bySpace), [S.content], 'every task skips Planning (kind no longer decides)')
-  eq(m.spacesForAssignee({ kind: 'pipeline' }, 'raneem', lab.spaces, lab.bySpace), [], 'an admin outside every Space adds none')
+  // QA 25 Nov 2026 (F01): the Marketing Manager starts in Content and Planning, like the other content titles.
+  eq(m.spacesForAssignee({ kind: 'pipeline' }, 'raneem', lab.spaces, lab.bySpace), [S.content], 'the Marketing Manager adds Content')
+  eq(m.spacesForAssignee({ kind: 'pipeline' }, 'outsider', lab.spaces, lab.bySpace), [], 'a member outside every Space adds none')
   eq(m.spacesForAssignee({ kind: 'pipeline' }, null, lab.spaces, lab.bySpace), [], 'no assignee')
   const archived = lab.spaces.map(s => s.key === 'video' ? { ...s, archived_at: '2026-11-01' } : s)
   eq(m.spacesForAssignee({ kind: 'pipeline' }, 'karim', archived, lab.bySpace), [], 'archived Space not added')
@@ -81,7 +83,8 @@ check('pure-media-gate', () => {
 check('pure-creator-spaces', () => {
   eq(m.creatorSpaces('noran', 'pipeline', lab.spaces, lab.bySpace), [S.content], 'pipeline task → Content')
   eq(m.creatorSpaces('noran', 'simple', lab.spaces, lab.bySpace), [S.content], 'a new (simple) task → the creator\'s working Space')
-  eq(m.creatorSpaces('raneem', 'pipeline', lab.spaces, lab.bySpace), [], 'admin outside every Space')
+  eq(m.creatorSpaces('raneem', 'pipeline', lab.spaces, lab.bySpace), [S.content], 'the Marketing Manager → Content (QA 25 Nov, F01)')
+  eq(m.creatorSpaces('outsider', 'pipeline', lab.spaces, lab.bySpace), [], 'a member outside every Space')
 })
 
 check('pure-feature-on', () => {

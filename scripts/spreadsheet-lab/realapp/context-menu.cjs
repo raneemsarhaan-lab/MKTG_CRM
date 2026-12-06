@@ -123,7 +123,11 @@ const closeMenu = async page => { await page.keyboard.press('Escape'); await pag
     // Filter by cell value on a cell that has one.
     const typeCell = page.locator(`[data-row^="k:"] [data-col="type"]`).filter({ hasText: /\S/ }).first()
     const colId = await typeCell.getAttribute('data-col')
-    const before = await page.locator('[data-sheet-grid] [data-row^="k:"]').count()
+    const value = (await typeCell.innerText()).trim()
+    // The sheet draws only the rows near the viewport, so a filtered sheet can show more rows than before while
+    // holding fewer. What a filter does: every row left has the value, and the sheet gets shorter.
+    const height = () => page.evaluate(() => document.querySelector('[data-sheet-grid]')?.closest('.fx-sheet-scroll')?.scrollHeight ?? 0)
+    const before = await height()
     await typeCell.click()
     await typeCell.click({ button: 'right' })
     await page.waitForSelector(MENU)
@@ -131,8 +135,9 @@ const closeMenu = async page => { await page.keyboard.press('Escape'); await pag
     if (await fb.count()) {
       await fb.click()
       await page.waitForTimeout(1200)
-      const after = await page.locator('[data-sheet-grid] [data-row^="k:"]').count()
-      ok(after > 0 && after <= before, `Filter by cell value keeps matching rows (${colId})`, `${before} → ${after}`)
+      const left = await page.$$eval(`[data-sheet-grid] [data-row^="k:"] [data-col="${colId}"]`, els => els.map(e => e.textContent.trim()))
+      const after = await height()
+      ok(left.length > 0 && left.every(v => v === value) && after < before, `Filter by cell value keeps only rows with "${value}" (${colId})`, `${left.length} rows shown, height ${before} → ${after}`)
       await shot(page, 'menu-linked-filtered')
       // Remove the filter (Create a filter toggles it off), as Data › Remove filter does.
       const anyCell = page.locator('[data-sheet-grid] [data-row^="k:"] [data-col="title"]').first()
@@ -142,7 +147,7 @@ const closeMenu = async page => { await page.keyboard.press('Escape'); await pag
       ok(/remove filter/i.test(await page.locator(`${MENU} [data-item="createFilter"]`).innerText()), 'with a filter on, the line reads Remove filter')
       await page.locator(`${MENU} [data-item="createFilter"]`).click()
       await page.waitForTimeout(1200)
-      ok(await page.locator('[data-sheet-grid] [data-row^="k:"]').count() >= before, 'removing the filter brings the rows back')
+      ok(await height() >= before, 'removing the filter brings the rows back')
     } else { ok(false, 'Filter by cell value shown on a cell with a value', colId) ; await closeMenu(page) }
 
     // Show edit history.
