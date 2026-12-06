@@ -82,3 +82,28 @@ export function placeIn(order: string[], id: string, anchor: { id: string; where
   rest.splice(anchor!.where === 'above' ? k : k + 1, 0, id)
   return rest
 }
+
+/**
+ * Owner, 6 Dec 2026 ("for the Video sheet the theme = video"): Group by Stage, Assignee or Type, or None,
+ * as the Content sheet groups its pieces (regroupContent): the video bands give way, and each clip or plain
+ * row goes under its group (`keyOf(null)` for a plain row), numbered again. `keyOf` null: one flat list.
+ */
+export function regroupClips(rows: VideoRow[], keyOf: ((task: Task | null) => { key: string; label: string; order: string }) | null): VideoRow[] {
+  const items = rows.filter(r => r.kind === 'clip' || r.kind === 'line')
+  let n = 1
+  const number = (r: VideoRow): VideoRow => ({ ...r, n: n++ } as VideoRow)
+  if (!keyOf) return items.map(number)
+  const groups = new Map<string, { label: string; order: string; rows: VideoRow[] }>()
+  for (const r of items) {
+    const k = keyOf(r.kind === 'clip' ? r.task : null)
+    const g = groups.get(k.key)
+    if (g) g.rows.push(r); else groups.set(k.key, { label: k.label, order: k.order, rows: [r] })
+  }
+  const out: VideoRow[] = []
+  for (const [key, g] of [...groups.entries()].sort((a, b) => a[1].order.localeCompare(b[1].order))) {
+    const count = g.rows.filter(r => r.kind !== 'clip' || !r.task.dropped_at).length
+    out.push({ kind: 'group', key: `g:${key}`, label: g.label, count, n: n++ })
+    out.push(...g.rows.map(number))
+  }
+  return out
+}

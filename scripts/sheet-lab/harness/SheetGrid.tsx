@@ -20,8 +20,8 @@ import type { ContentTheme, Member, SheetColumn, SLAConfig, Task, TaskField, Wor
 import type { MutableRefObject } from 'react'
 import { businessDaysBetween } from '@/lib/utils'
 import { COLUMN_WIDTHS, ROW_NO_WIDTH } from '@/components/sheet/columns'
-import { regroupVideos, type SheetRow } from '@/components/sheet/rows'
-import type { LineRec, VideoRow } from './lines'
+import type { SheetRow } from '@/components/sheet/rows'
+import { regroupClips, type LineRec, type VideoRow } from './lines'
 import { useCardFields } from '@/components/fields/CardFields'
 import { TypePill, useTypeLook } from '@/components/types/TypePill'
 import { siteName } from '@/lib/content-plan'
@@ -144,6 +144,8 @@ export interface SheetGridProps {
   onCancelDraft(key: string): void
   onOpen(row: VideoRow, col: GridCol, anchor: HTMLElement): void
   onToggle(videoId: string): void
+  /** The sheet's Group by: 'video' (the theme here), or 'stage', 'assignee', 'type' or 'none'. */
+  onGroupMode?(by: string): void
   onAddClip(videoId: string): void
   onOpenVideo(videoId: string): void
   onDelete(row: VideoRow, anchor: HTMLElement): void
@@ -238,6 +240,12 @@ export function SheetGrid(p: SheetGridProps) {
     return STAGE_ORDER.find(id => normTitle(stageNames.video(id as StageId)) === k)
       ?? matchStage(text, STAGE_ORDER.map(id => ({ id, names: [STAGE_META[id as StageId].label_en, STAGE_META[id as StageId].label_ar] })))
   }
+  /** Owner, 6 Dec 2026 (spec 021: "a word that matches nothing is refused with a message listing the valid words"). */
+  const notAStage = (text: string) => {
+    const words = p.stages?.entries.length ? p.stages.entries.map(e => e.name) : STAGE_ORDER.map(id => stageWord(id))
+    const list = new Intl.ListFormat(sheetLocale(locale), { type: 'disjunction' }).format([...new Set(words)])
+    return tf('notAStageList', { text: text.trim(), list })
+  }
   function commitWord(row: VideoRow, col: GridCol, value: string): Promise<string | null> {
     const lfc = linkedOf(col)
     if (lfc) return row.kind === 'clip' && p.boardField ? p.boardField(row.task, lfc, value) : Promise.resolve(null)
@@ -251,14 +259,14 @@ export function SheetGrid(p: SheetGridProps) {
     if (col === 'status' && row.kind === 'line') {
       if (!value.trim()) return p.onCommit(row, col, '')
       const v = p.stages?.match(value)?.stage_id ?? readStage(value)
-      if (v === null) return Promise.resolve(tf('notAStage', { text: value.trim() }))
+      if (v === null) return Promise.resolve(notAStage(value))
       return p.onCommit(row, col, v)
     }
     if (col === 'status' && (row.kind === 'clip' || row.kind === 'video')) {
       const done = commitSpaceStage(row, col, value)
       if (done) return done
       const v = readStage(value)
-      if (!v) return Promise.resolve(tf('notAStage', { text: value.trim() }))
+      if (!v) return Promise.resolve(notAStage(value))
       if (v === row.task.status) return Promise.resolve(null)
       return p.onCommit(row, col, v)
     }
@@ -714,14 +722,19 @@ export function SheetGrid(p: SheetGridProps) {
   })
   viewRef.current = lv.store.view
   const by = lv.store.view.groupBy?.by ?? 'video'
-  /** Spec 019 stage 3: the videos grouped by stage or editor, each with its clips. */
+  useEffect(() => { p.onGroupMode?.(by) }, [by]) // eslint-disable-line react-hooks/exhaustive-deps
+  /** Owner, 6 Dec 2026 ("the theme = video"): as the Content sheet, Group by Stage, Assignee or Type, or None,
+   *  groups the clips themselves; Video keeps each video's band. */
   const rows = useMemo(() => {
-    if (by !== 'stage' && by !== 'assignee') return lv.rows
-    return regroupVideos(lv.rows as SheetRow[], v => {
-      if (by === 'stage') return { key: v.status, label: stageWord(v.status), order: String(STAGE_ORDER.indexOf(v.status)).padStart(3, '0') }
-      const n = v.assignee_id ? membersById.get(v.assignee_id)?.name ?? '' : ''
-      return n ? { key: `a${v.assignee_id}`, label: n, order: `0${n.toLowerCase()}` } : { key: 'none', label: tf('bandUnassigned'), order: '1' }
-    }) as VideoRow[]
+    if (by !== 'stage' && by !== 'assignee' && by !== 'type' && by !== 'none') return lv.rows
+    if (by === 'none') return regroupClips(lv.rows, null)
+    return regroupClips(lv.rows, task => {
+      if (!task) return { key: 'notask', label: tct('rows.noTask'), order: '2' }
+      if (by === 'stage') return { key: task.status, label: stageWord(task.status), order: String(STAGE_ORDER.indexOf(task.status)).padStart(3, '0') }
+      if (by === 'assignee') { const n = task.assignee_id ? membersById.get(task.assignee_id)?.name ?? '' : ''; return n ? { key: `a${task.assignee_id}`, label: n, order: `0${n.toLowerCase()}` } : { key: 'none', label: tf('bandUnassigned'), order: '1' } }
+      const ty = task.content_type_label ?? ''
+      return ty ? { key: `t${ty}`, label: typeWord(ty), order: `0${ty.toLowerCase()}` } : { key: 'none', label: tf('bandNoType'), order: '1' }
+    })
   }, [lv.rows, by, lv.store.view.words, lv.store.view.show]) // eslint-disable-line react-hooks/exhaustive-deps
   model.rows = rows
   const colName = (col: GridCol) => { const h = model.header(col); return h.label ?? (typeof h.text === 'string' ? h.text : col) }
@@ -906,9 +919,12 @@ export function SheetGrid(p: SheetGridProps) {
     {drawer && (
       <PresetFieldsDrawer
         rowsName={tf('rowsVideo')} rowsHelp={tf('rowsVideoHelp', { set: p.setName ?? '' })}
-        groups={[{ value: 'video', label: tf('groupVideo') }, { value: 'stage', label: tf('names.stage') }, { value: 'assignee', label: tf('groupEditor') }]}
-        group={by === 'stage' || by === 'assignee' ? by : 'video'}
-        onGroup={v => saveView({ groupBy: v === 'video' ? null : { by: v as 'stage' | 'assignee' } })}
+        groups={[
+          { value: 'video', label: tf('groupVideo') }, { value: 'stage', label: tf('names.stage') },
+          { value: 'assignee', label: tf('names.assignee') }, { value: 'type', label: tf('names.type') }, { value: 'none', label: tf('groupNone') },
+        ]}
+        group={by === 'stage' || by === 'assignee' || by === 'type' || by === 'none' ? by : 'video'}
+        onGroup={v => saveView({ groupBy: v === 'video' ? null : { by: v as 'stage' | 'assignee' | 'type' | 'none' } })}
         fields={laid.filter(c => !c.kind && (!p.addColumn || (!p.addColumn.offHere(c.key) && p.addColumn.classFor(c.key) === 'standard'))).map(asRow)}
         custom={p.addColumn ? laid.filter(c => !c.kind && !p.addColumn!.offHere(c.key) && p.addColumn!.classFor(c.key) === 'custom').map(asRow) : undefined}
         view={p.addColumn?.view}

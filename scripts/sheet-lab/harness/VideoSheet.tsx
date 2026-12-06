@@ -24,7 +24,7 @@ import type { Priority, SheetColumnSet, StageId, Task } from '@/types/index'
 import { MAX_INLINE_BYTES, MAX_UPLOAD_BYTES } from '@/lib/attachments'
 import { formatBytes } from '@/components/kanban/attachments/limits'
 import { nextFreeName, sameName } from '@/components/kanban/attachments/names'
-import { buildRows, clipsOf, videosWithClips } from '@/components/sheet/rows'
+import { buildRows, clipsOf } from '@/components/sheet/rows'
 import { orderId, placeRows, type LineRec, type VideoDraft, type VideoRow } from './lines'
 import { ViewPair } from '@/components/board/ViewPair'
 import { formatLength, parseClipTime } from '@/components/sheet/time'
@@ -61,7 +61,7 @@ import { clipLink, CLIP_LINK_COLS } from './SheetGrid'
 import type { LinkRole } from '@/types/index'
 import { useMoveError, type MoveRefusal } from '@/components/fields/moveErrors'
 import { Chip, usePhone, usePhoneView, ViewSwitch } from '@/components/sheet/PhoneCards'
-import { VideoCards, clipInStage } from './VideoCards'
+import { VideoCards, isLateClip } from './VideoCards'
 
 /** The Content sheet's link columns on the Video sheet (design/video-sheet-v4.html). */
 type LinkCol = typeof CLIP_LINK_COLS[number]
@@ -171,14 +171,17 @@ export function VideoSheet(p: LabVideoProps) {
   }
 
   // ── rows ────────────────────────────────────────────────────────────────
-  const [collapsed, setCollapsed] = useState<Set<string>>(() =>
-    new Set(p.videoId ? [] : videosWithClips(p.tasks).slice(3).map(g => g.video.id)))
+  // Owner, 6 Dec 2026 ("like the Content sheet"): every video starts open.
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
+  /** Grouped another way, every video shows all its clips (as the Content sheet's themes). */
+  const [groupMode, setGroupMode] = useState('video')
+  const noneCollapsed = useMemo(() => new Set<string>(), [])
   const [drafts, setDrafts] = useState<VideoDraft[]>([])
   const [editDraft, setEditDraft] = useState<string | null>(null)
   const shownTasks = useMemo(() => (showPublished ? p.tasks : p.tasks.filter(x => !(x.parent_task_id && x.status === 'publish'))), [p.tasks, showPublished])
   const rows: VideoRow[] = useMemo(() => placeRows(buildRows(shownTasks, {
-    videoId: p.videoId, mine, showDropped, me: me.id, collapsed, drafts, query: p.query,
-  }), { lines: p.lines ?? [], order: p.order ?? {}, drafts, query: p.query }), [shownTasks, p.videoId, mine, showDropped, me.id, collapsed, drafts, p.query, p.lines, p.order])
+    videoId: p.videoId, mine, showDropped, me: me.id, collapsed: groupMode === 'video' ? collapsed : noneCollapsed, drafts, query: p.query,
+  }), { lines: p.lines ?? [], order: p.order ?? {}, drafts, query: p.query }), [shownTasks, p.videoId, mine, showDropped, me.id, collapsed, groupMode, noneCollapsed, drafts, p.query, p.lines, p.order])
 
   const [active, setActive] = useState<ActiveCell | null>(null)
 
@@ -186,9 +189,12 @@ export function VideoSheet(p: LabVideoProps) {
   const phone = usePhone()
   const [phoneView, setPhoneView] = usePhoneView()
   const cards = phone && phoneView === 'cards'
-  const [stuckOnly, setStuckOnly] = useState(false)
+  const [lateOnly, setLateOnly] = useState(false)
   const clipTasks = useMemo(() => p.tasks.filter(x => x.parent_task_id && p.tasks.some(v => v.id === x.parent_task_id && v.content_type_label === 'Video' && !v.parent_task_id)), [p.tasks])
-  const stuckCount = useMemo(() => clipTasks.filter(x => !x.dropped_at && clipInStage(x, p.slaConfig)?.late).length, [clipTasks, p.slaConfig])
+  const lateCount = useMemo(() => {
+    const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    return clipTasks.filter(x => isLateClip(x, today)).length
+  }, [clipTasks])
   const publishedCount = useMemo(() => clipTasks.filter(x => !x.dropped_at && x.status === 'publish').length, [clipTasks])
   const droppedCount = useMemo(() => clipTasks.filter(x => x.dropped_at).length, [clipTasks])
   const activeRow = active ? rows.find(r => r.key === active.key) : undefined
@@ -841,7 +847,7 @@ export function VideoSheet(p: LabVideoProps) {
           {cards && (
             <span className="fx-pc-chips" role="group" aria-label={tp('filters')}>
               <Chip on={mine} label={t('mine')} onClick={() => setMine(v => !v)} data="mine" />
-              <Chip on={stuckOnly} label={tp('stuck')} count={stuckCount} tone="red" onClick={() => setStuckOnly(v => !v)} data="stuck" />
+              <Chip on={lateOnly} label={tp('late')} count={lateCount} tone="red" onClick={() => setLateOnly(v => !v)} data="late" />
               <Chip on={showPublished} label={tp('published')} count={publishedCount} onClick={() => setShowPublished(!showPublished)} data="published" />
               <Chip on={showDropped} label={tp('archived')} count={droppedCount} onClick={toggleDropped} data="archived" />
             </span>
@@ -897,8 +903,7 @@ export function VideoSheet(p: LabVideoProps) {
           <VideoCards
             rows={rows}
             members={p.members}
-            sla={p.slaConfig}
-            stuckOnly={stuckOnly}
+            lateOnly={lateOnly}
             stageName={id => names.video(id)}
             canEdit={canEdit}
             onOpen={onOpen}
@@ -946,6 +951,7 @@ export function VideoSheet(p: LabVideoProps) {
             onCancelDraft={key => setDrafts(d => d.filter(x => x.key !== key))}
             onOpen={onOpen}
             onToggle={id => setCollapsed(c => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n })}
+            onGroupMode={setGroupMode}
             onAddClip={addClip}
             onOpenVideo={id => p.onOpenVideo(id)}
             onDelete={(row, anchor) => {
@@ -1018,22 +1024,28 @@ export function VideoSheet(p: LabVideoProps) {
         popup.mode !== 'files' ? (() => {
           const col = popup.mode
           const label = t('links.edit', { label: t(`links.${col}`), name: popupTask.name })
+          // Owner, 6 Dec 2026 (as the Content sheet): after the published link, a Post is asked for its LinkedIn link too.
+          const askPost = () => {
+            if (!popup.prompt || col !== 'published' || popupTask.content_type_label !== 'Post' || clipLink(popupTask, 'post')) return false
+            setPopup({ ...popup, mode: 'post' })
+            return true
+          }
           return (
             <SheetPopover anchor={popup.anchor} label={label} onClose={closePopup}>
               <LinkPrompt
                 key={`${popup.taskId}-${col}-${popup.prompt ? 'p' : ''}`}
-                title={popup.prompt ? tct('links.publishPrompt') : label}
+                title={popup.prompt ? tct(col === 'post' ? 'links.postPrompt' : 'links.publishPrompt') : label}
                 initial={popup.prompt ? '' : clipLink(popupTask, col) ?? ''}
                 saveLabel={t('links.save')}
                 savingLabel={t('columns.saving')}
                 skipLabel={popup.prompt ? t('published.skip') : t('links.cancel')}
                 badLink={t('err.bad_link')}
                 placeholder="https://…"
-                onSkip={() => closePopup(true)}
+                onSkip={() => { if (!askPost()) closePopup(true) }}
                 onSave={async url => {
                   const err = await saveClipLink(popupTask.id, col, url)
                   if (err) return err
-                  closePopup(true)
+                  if (!askPost()) closePopup(true)
                   return null
                 }}
               />
