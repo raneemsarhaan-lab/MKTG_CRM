@@ -63,6 +63,38 @@ module.exports = (EMAIL, psql, ok) => {
       },
     },
     {
+      // Research R8, follow-up: the first page of a visit came with its tasks. Once the copy is saved it is fetched
+      // again as a marker, so coming back to it builds the board from the copy (outline first) instead of drawing
+      // the router's server-data page inside the click.
+      id: '036-first-page-leaves-the-router', as: 'admin',
+      async run({ page, ctx, go }) {
+        const markers = []
+        page.on('response', async res => {
+          if (!res.request().headers()['rsc'] || !new URL(res.url()).pathname.startsWith('/spaces/content')) return
+          try { if ((await res.body()).toString().includes('copyPage')) markers.push(res.url()) } catch {}
+        })
+        await go('/spaces/content')
+        ok(await copyReady(page, ctx), 'copy ready')
+        ok(await within(page, 10000, async () => markers.length > 0), 'the first page is fetched again as a marker once the copy is saved')
+        await page.click('a[href="/spaces/design"]')
+        await page.waitForURL('**/spaces/design')
+        await page.waitForSelector('[data-task-card], [data-cell]', { timeout: 20000 })
+        await page.waitForTimeout(500)
+        const outline = await page.evaluate(async () => {
+          let seen = false
+          const mo = new MutationObserver(() => { if (document.querySelector('[data-page-frame]')) seen = true })
+          mo.observe(document.body, { childList: true, subtree: true })
+          document.querySelector('a[href="/spaces/content"]').click()
+          const t0 = performance.now()
+          while (performance.now() - t0 < 10000 && !(location.pathname === '/spaces/content' && document.querySelector('[data-task-card], [data-cell]') && !document.querySelector('[data-page-frame]'))) await new Promise(r => setTimeout(r, 10))
+          mo.disconnect()
+          return seen
+        })
+        ok(outline, 'coming back to it shows the outline first, as a page built from the copy does')
+        await page.waitForSelector('[data-task-card], [data-cell]', { timeout: 20000 })
+      },
+    },
+    {
       id: '036-colleague-changes-show', as: 'admin',
       async run({ page, ctx, go }) {
         await go('/spaces/design?view=board')
