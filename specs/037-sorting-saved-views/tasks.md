@@ -30,7 +30,7 @@
   - **Cleanup**: in `finally`, delete the seeded tasks, field values, `saved_views` and `view_settings` rows.
   - **Counts**: compare `saved_views` and `members` before and after, and check that `members.board_sorts` is unchanged.
   - **Running**: `ONLY=` block selection; the summary line `N passed, M failed`; exit 1 on failure.
-- [ ] T002 [P] Add `day-one` capture helpers to the check: `orderOf(page, view)` returns the card or row ids in order for Board (per column), List and Content sheet. `ONLY=day-one-before` writes a JSON baseline to the scratchpad; `ONLY=day-one-after` compares against it.
+- [X] T002 [P] (done as the `day-one-before` / `day-one-after` blocks; they capture Board columns and My tasks — List and the Content sheet keep their old order by design, so they are covered by `us1-list-view` and `us4-sheet`) Add `day-one` capture helpers to the check: `orderOf(page, view)` returns the card or row ids in order for Board (per column), List and Content sheet. `ONLY=day-one-before` writes a JSON baseline to the scratchpad; `ONLY=day-one-after` compares against it.
 
 ## Phase 2: Foundational (blocks every story)
 
