@@ -19,6 +19,8 @@ export const CHANGE_SEQ = 'momentum_changes'
 const WATCHED = new Set([
   'Task', 'TaskComment', 'TaskAttachment', 'TaskSpace', 'TaskAssignee', 'TaskFollower', 'TaskTag', 'TaskFieldValue',
   'TaskSpaceStage', 'TaskClip', 'SheetValue', 'ContentRow', 'ContentSheetTheme', 'ContentPillar', 'Project', 'ProjectStep',
+  // Spec 037: a view's saved settings and unsaved changes (the workspace copy must see them after a reload).
+  'ViewSettings', 'SavedView',
   'Brand', 'TeamSpace', 'TeamSpaceMember', 'SpaceStage', 'Stage', 'ContentType', 'TaskField', 'TaskTypeField', 'Milestone', 'Tag',
 ])
 const WRITES = new Set(['create', 'createMany', 'createManyAndReturn', 'update', 'updateMany', 'upsert', 'delete', 'deleteMany'])

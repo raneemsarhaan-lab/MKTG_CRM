@@ -5,6 +5,7 @@
  *
  * Server-only: it reads the database directly.
  */
+import { loadViewRows } from '@/lib/view-settings-server'
 import { homeSpace, slaFor, stageRoles } from '@/lib/space-settings'
 import { setWorkWeekend } from '@/lib/utils'
 import { syncContentSheet } from '@/lib/content-rows-server'
@@ -222,7 +223,7 @@ export async function loadBoardData(member: SessionMember, opts: { withTasks?: b
   const byTask = ids === null ? {} : { task_id: { in: ids } }
   // Spec 034 (R7): the change number this data is built at, read before the data, so a page shown later from the browser's memory knows whether to refresh.
   const builtAt = await versionNow()
-  const [tasks, shared, reads, snoozes, prefs, sheetColumns, sheetValues, rowHeights, taskSpaces, taskSpaceStages, fieldValues, index] = await Promise.all([
+  const [tasks, shared, reads, snoozes, prefs, sheetColumns, sheetValues, rowHeights, taskSpaces, taskSpaceStages, fieldValues, index, viewRows] = await Promise.all([
     withTasks ? prisma.task.findMany({
       ...(ids === null ? {} : { where: { id: { in: ids } } }),
       include: TASK_INCLUDE,
@@ -249,6 +250,8 @@ export async function loadBoardData(member: SessionMember, opts: { withTasks?: b
     prisma.taskFieldValue.findMany({ where: byTask, select: { task_id: true, field_id: true, value: true } }),
     // Spec 034 (T011): a scoped page still reaches every task's name for links and pickers.
     withTasks && scope !== 'all' ? taskIndex() : Promise.resolve(null),
+    // Spec 037: views' saved settings and this member's unsaved changes.
+    loadViewRows(member.id),
   ])
   const { members, brands, contentTypes, slaRows, themes, spaces, spaceMembers, ws, spaceStages, taskFields, typeFields, milestones, tags, templates, contentRows } = shared
   // Spec 032 (T029): each board sheet's own heights, by its key; Content and Video also under their names.
@@ -283,6 +286,7 @@ export async function loadBoardData(member: SessionMember, opts: { withTasks?: b
     workspaceNineStage: ws?.nine_stage_default ?? false,
     // This member's sort per board; a missing board means due date (the default).
     boardSorts: (prefs?.board_sorts ?? {}) as Record<string, string>,
+    viewRows,
     // The due-date rule (Settings › Due Dates).
     dueRule: (() => { const r = ruleFromSettings(ws); setWorkWeekend(r.weekend); return r })(),
     contentTypes: [...contentTypes].sort((a, b) => (a.position ?? 0) - (b.position ?? 0) || a.label.localeCompare(b.label)).map(mapContentType),

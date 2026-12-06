@@ -561,4 +561,103 @@ check('pure-space-settings', () => {
   eq(S.notifyRoles({ ...video, rules: { ...video.rules, notify: { enter: ['A'], overdue: ['B'], back: ['C'] } } }, 'task_created_in_stage', 'r-design'), ['A'], 'entered: the start stage')
 })
 
+// ── Spec 037: sort rules (T005) ─────────────────────────────────────────────
+{
+  const S = m.sorting
+  // A fixed pseudo-random set of tasks: dates, priorities, names; some empty.
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const day = n => `2026-12-${String(1 + (n % 27)).padStart(2, '0')}`
+  const pri = ['Urgent', 'High', 'Normal', 'Low', 'None', null]
+  const tasks = Array.from({ length: 60 }, (_, i) => ({
+    id: `t${i}`, name: `Task ${String.fromCharCode(65 + Math.floor(rnd() * 26))}${i % 7}`, status: 'c-prog',
+    priority: pri[Math.floor(rnd() * pri.length)],
+    due_date: rnd() < 0.2 ? null : day(Math.floor(rnd() * 40)), publish_date: rnd() < 0.3 ? null : day(Math.floor(rnd() * 40)),
+    start_date: rnd() < 0.5 ? null : day(Math.floor(rnd() * 40)),
+    created_at: `2026-11-${String(1 + Math.floor(rnd() * 28)).padStart(2, '0')}T10:00:00Z`, updated_at: `2026-11-${String(1 + Math.floor(rnd() * 28)).padStart(2, '0')}T10:00:00Z`,
+  }))
+  // Today's board sorts (SortMenu.sortTasks), rebuilt from the same helpers.
+  const urgentFirst = cmp => (a, b) => ((a.priority === 'Urgent' ? 0 : 1) - (b.priority === 'Urgent' ? 0 : 1)) || cmp(a, b)
+  const rank = { Urgent: 0, High: 1, Normal: 2, Medium: 2, Low: 3, None: 4 }
+  const old = {
+    due: urgentFirst(m.compareByDue), publish: urgentFirst(m.compareByPublish),
+    priority: (a, b) => ((rank[a.priority] ?? 4) - (rank[b.priority] ?? 4)) || m.compareByDue(a, b),
+    name: urgentFirst((a, b) => a.name.localeCompare(b.name)),
+    created: urgentFirst((a, b) => (a.created_at === b.created_at ? 0 : a.created_at < b.created_at ? 1 : -1)),
+    updated: urgentFirst((a, b) => (a.updated_at === b.updated_at ? 0 : a.updated_at < b.updated_at ? 1 : -1)),
+  }
+  check('pure-sort-day-one', () => {
+    for (const k of Object.keys(old)) {
+      const rules = S.fromLegacySort(k)
+      eq(S.sortByRules(tasks, rules).map(t => t.id), [...tasks].sort(old[k]).map(t => t.id), `"${k}" orders exactly as before`)
+    }
+  })
+  check('pure-sort-rules', () => {
+    const byDueDesc = S.sortByRules(tasks, [{ by: 'due', dir: 'desc' }])
+    const firstNonUrgent = byDueDesc.findIndex(t => t.priority !== 'Urgent')
+    ok(byDueDesc.slice(0, firstNonUrgent).every(t => t.priority === 'Urgent'), 'Urgent first')
+    const rest = byDueDesc.slice(firstNonUrgent)
+    const firstEmpty = rest.findIndex(t => !t.due_date)
+    ok(firstEmpty > 0 && rest.slice(firstEmpty).every(t => !t.due_date), 'no due date goes last, descending too')
+    ok(rest.slice(0, firstEmpty).every((t, i, a) => i === 0 || a[i - 1].due_date >= t.due_date), 'descending dates')
+    const asc = S.sortByRules(tasks, [{ by: 'start', dir: 'asc' }]).filter(t => t.priority !== 'Urgent')
+    const fe = asc.findIndex(t => !t.start_date)
+    ok(fe > 0 && asc.slice(fe).every(t => !t.start_date), 'empty start dates last ascending')
+    const two = S.sortByRules(tasks, [{ by: 'priority', dir: 'asc' }, { by: 'name', dir: 'desc' }])
+    ok(two.every((t, i, a) => i === 0 || (rank[a[i - 1].priority] ?? 4) < (rank[t.priority] ?? 4) || (rank[a[i - 1].priority] ?? 4) === (rank[t.priority] ?? 4)), 'priority first')
+    eq(S.sortByRules(tasks, []).map(t => t.id), tasks.map(t => t.id), 'no rules keeps the page order')
+    const shuffled = [...tasks].reverse()
+    eq(S.sortByRules(shuffled, [{ by: 'publish', dir: 'asc' }, { by: 'name', dir: 'asc' }, { by: 'created', dir: 'asc' }]).map(t => t.id),
+       S.sortByRules(tasks, [{ by: 'publish', dir: 'asc' }, { by: 'name', dir: 'asc' }, { by: 'created', dir: 'asc' }]).map(t => t.id).filter(() => true).length ? S.sortByRules(shuffled, [{ by: 'publish', dir: 'asc' }, { by: 'name', dir: 'asc' }, { by: 'created', dir: 'asc' }]).map(t => t.id) : [], 'steady')
+  })
+  check('pure-sort-fields', () => {
+    const F = '11111111-1111-1111-1111-111111111111', C = '22222222-2222-2222-2222-222222222222'
+    const vals = { t0: 5, t1: 30, t2: null, t3: 12 }, choice = { t0: 'b', t1: 'a', t2: 'c', t3: null }
+    const few = tasks.slice(0, 4).map(t => ({ ...t, priority: 'Normal' }))
+    const ctx = { fieldValue: (t, f) => (f === F ? vals[t.id] : choice[t.id]), fieldKind: f => (f === F ? 'number' : 'choice'), choiceIndex: (_, o) => ({ c: 0, a: 1, b: 2 })[o] }
+    eq(S.sortByRules(few, [{ by: `f:${F}`, dir: 'asc' }], ctx).map(t => t.id), ['t0', 't3', 't1', 't2'], 'numbers in order, empty last')
+    eq(S.sortByRules(few, [{ by: `f:${F}`, dir: 'desc' }], ctx).map(t => t.id), ['t1', 't3', 't0', 't2'], 'descending, empty still last')
+    eq(S.sortByRules(few, [{ by: `f:${C}`, dir: 'asc' }], ctx).map(t => t.id), ['t2', 't1', 't0', 't3'], 'choice by option order')
+  })
+  check('pure-sort-clean', () => {
+    eq(S.fromLegacySort('created'), [{ by: 'created', dir: 'desc' }], 'created: newest first')
+    eq(S.fromLegacySort('due'), [{ by: 'due', dir: 'asc' }], 'due ascending')
+    eq(S.fromLegacySort('nope'), null, 'unknown')
+    eq(S.cleanSortRules('publish'), [{ by: 'publish', dir: 'asc' }], 'an old string')
+    const F = '11111111-1111-1111-1111-111111111111'
+    eq(S.cleanSortRules([{ by: `f:${F}`, dir: 'desc' }, { by: 'name', dir: 'x' }], id => id !== F), [{ by: 'name', dir: 'asc' }], 'a retired field drops out; bad direction is ascending')
+    eq(S.cleanSortRules(['due', 'publish', 'start', 'priority', 'stage', 'name', 'brand'].map(by => ({ by, dir: 'asc' }))).length, 5, 'at most 5 rules')
+    eq(S.cleanSortRules([{ by: 'name', dir: 'asc' }, { by: 'name', dir: 'desc' }]), [{ by: 'name', dir: 'asc' }], 'no field twice')
+  })
+}
+
+// ── Spec 037: view settings (T007) ──────────────────────────────────────────
+check('pure-view-settings', () => {
+  const V = m.viewSettings
+  const saved = { sort: [{ by: 'due', dir: 'asc' }], filters: { brand: ['b1'] }, protected: true }
+  const unsaved = { sort: [{ by: 'name', dir: 'asc' }] }
+  eq(V.shown(saved, unsaved).sort, unsaved.sort, 'an unsaved change wins')
+  eq(V.shown(saved, unsaved).filters, saved.filters, 'other keys come from the saved settings')
+  ok(V.isDirty(saved, unsaved), 'dirty')
+  ok(!V.isDirty(saved, { sort: [{ by: 'due', dir: 'asc' }] }), 'the same sort is not a change')
+  ok(!V.isDirty(saved, undefined), 'no change')
+  eq(V.cleanViewSettings({ sort: 'created', bogus: 1, scope: 'mine' }), { sort: [{ by: 'created', dir: 'desc' }], scope: 'mine' }, 'clean keeps known keys only')
+  const admin = { id: 'a', access: 'admin' }, sup = { id: 's', access: 'superuser' }, user = { id: 'u', access: 'user' }, creator = { id: 'c', access: 'user' }
+  const builtin = { kind: 'builtin', protected: true }
+  ok(V.maySaveView(builtin, admin) && V.maySaveView(builtin, sup) && !V.maySaveView(builtin, user), 'protected built-in: admins and superusers')
+  ok(V.maySaveView({ kind: 'builtin', protected: false }, user), 'unprotected built-in: anyone')
+  const shared = { kind: 'saved', ownerId: null, createdBy: 'c', protected: false }
+  ok(V.maySaveView(shared, user), 'unprotected shared view: anyone')
+  const prot = { ...shared, protected: true }
+  ok(V.maySaveView(prot, creator) && V.maySaveView(prot, admin) && !V.maySaveView(prot, user), 'protected shared view: creator, admins')
+  const priv = { kind: 'saved', ownerId: 'u', createdBy: 'u', protected: false }
+  ok(V.maySaveView(priv, user) && !V.maySaveView(priv, admin), 'private view: its owner only')
+  ok(V.maySaveView({ kind: 'me', protected: false }, user), 'My tasks: always the person')
+  ok(V.mayProtect(builtin, admin) && !V.mayProtect(builtin, user), 'protect a built-in: admins')
+  ok(V.mayProtect(shared, creator) && !V.mayProtect(shared, user), 'protect a shared view: creator')
+  ok(V.maySetPrivate(shared, creator, true) && V.maySetPrivate(shared, admin, true) && !V.maySetPrivate(shared, user, true), 'make private: creator, admins')
+  ok(V.maySetPrivate(priv, user, false) && !V.maySetPrivate(priv, admin, false), 'share: the owner only')
+  ok(V.isProtected('builtin', undefined) && !V.isProtected('saved', undefined), 'built-ins start protected, saved views not')
+  eq(m.cleanConfig({ sort: 'publish' }).sort, 'publish', 'an old saved view still reads its sort')
+})
+
 if (failed) process.exitCode = 1

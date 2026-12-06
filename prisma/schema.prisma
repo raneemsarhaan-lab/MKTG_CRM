@@ -94,6 +94,9 @@ model Member {
   assignments       TaskAssignee[]
   views_owned       SavedView[]       @relation("SavedViewOwner")
   views_created     SavedView[]       @relation("SavedViewCreator")
+  /// Spec 037: this member's unsaved view changes (and their own My tasks settings).
+  view_settings     ViewSettings[]    @relation("ViewSettingsMember")
+  view_settings_by  ViewSettings[]    @relation("ViewSettingsUpdater")
 
   work_days          WorkDay[]    @relation("WorkDayMember")
   work_days_updated  WorkDay[]    @relation("WorkDayUpdater")
@@ -1340,6 +1343,29 @@ model SavedView {
 
   @@index([node, owner_id])
   @@map("saved_views")
+}
+
+/// Spec 037 (ClickUp way): a page's built-in tab's saved settings (who = 'all') and each person's unsaved
+/// change to any view (who = their member id). Saved views keep their saved settings in SavedView.config.
+/// view_key: board · list · calendar · sheet · v:<saved view id> · sheet:<sheet id>.
+model ViewSettings {
+  id         String   @id @default(uuid()) @db.Uuid
+  node       String
+  view_key   String
+  /// 'all' or a member id.
+  who        String
+  member_id  String?  @db.Uuid
+  /// sort rules, sheet sort, filters, group, fields, scope, byBrand, protected (src/lib/view-settings.ts).
+  settings   Json     @default("{}")
+  updated_by String?  @db.Uuid
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+
+  member  Member? @relation("ViewSettingsMember", fields: [member_id], references: [id], onDelete: Cascade)
+  updater Member? @relation("ViewSettingsUpdater", fields: [updated_by], references: [id], onDelete: SetNull)
+
+  @@unique([node, view_key, who])
+  @@index([node, who])
+  @@map("view_settings")
 }
 
 /// Spec 023 (R2): the workspace field library. Values belong to the task.

@@ -6,6 +6,7 @@
  * Space, so nothing here touches a task: deleting a Space removes only its
  * Shows in rows.
  */
+import { syncSpaceBoardSort } from '@/lib/view-settings-server'
 import { revalidatePath } from 'next/cache'
 import { prisma } from '@/lib/prisma'
 import { requireAdmin, requireLead } from '@/lib/authz'
@@ -202,6 +203,9 @@ export async function updateSpaceSettings(id: string, patch: DeepPartial<SpaceSe
   // The owner is a real member of the workspace, and of the Space (so its page and sheet open for them).
   if (next.owner_id && !(await prisma.member.findUnique({ where: { id: next.owner_id }, select: { id: true } }))) next.owner_id = null
   await prisma.teamSpace.update({ where: { id }, data: { settings: next as unknown as object, updated_at: new Date() } })
+  // Spec 037 (FR-009): the Space default sort is also the Board's saved sort.
+  const sortPatch = (patch as { views?: { sort?: unknown } }).views?.sort
+  if (typeof sortPatch === 'string' && auth.member) await syncSpaceBoardSort(id, next.views.sort, auth.member.id)
   if (next.owner_id) await prisma.teamSpaceMember.createMany({ data: [{ space_id: id, member_id: next.owner_id }], skipDuplicates: true })
   revalidateSpaces(space.key)
   return { success: true }

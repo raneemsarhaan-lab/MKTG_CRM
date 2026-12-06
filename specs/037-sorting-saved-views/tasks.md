@@ -24,7 +24,7 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 [P] Write the running-app check skeleton `scripts/spreadsheet-lab/realapp/sort-and-views.cjs`, following `scripts/spreadsheet-lab/realapp/theme-edit-everywhere.cjs`:
+- [X] T001 [P] Write the running-app check skeleton `scripts/spreadsheet-lab/realapp/sort-and-views.cjs`, following `scripts/spreadsheet-lab/realapp/theme-edit-everywhere.cjs`:
   - **Logins**: admin, superuser and a plain user in Digital Media, all with the lab password.
   - **Seeding**: 8 tasks on Digital Media with distinct due and publish dates, priorities (one Urgent), one task without dates, and a number custom field switched on for the Space with values on 5 tasks.
   - **Cleanup**: in `finally`, delete the seeded tasks, field values, `saved_views` and `view_settings` rows.
@@ -34,20 +34,20 @@
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T003 Add model `ViewSettings` (`@@map("view_settings")`) to `prisma/schema.prisma`, following data-model.md:
+- [X] T003 Add model `ViewSettings` (`@@map("view_settings")`) to `prisma/schema.prisma`, following data-model.md:
   - fields: `id`, `node`, `view_key`, `who`, `member_id` (FK to Member, onDelete Cascade, nullable), `settings` Json default `{}`, `updated_by` (nullable FK, SetNull), `updated_at`;
   - `@@unique([node, view_key, who])` and `@@index([node, who])`;
   - the back-relations on `Member`.
 
   Run `bash scripts/schema-guard.sh` (it must report "only adds"), then `npx prisma db push` and `npx prisma generate` on the lab DB.
-- [ ] T004 [P] Create `src/lib/sort.ts`:
+- [X] T004 [P] Create `src/lib/sort.ts`:
   - `type SortBy`, `interface SortRule`, `const SORT_FIELDS` (standard order as in contracts/ui.md §5), `isSortRule`;
   - `fromLegacySort(x)`: an old string becomes one rule; due/publish ascending, created/updated descending;
   - `cleanSortRules(raw, fieldIds)`: at most 5 rules; unknown and retired or off `f:` fields are dropped;
   - `compareTasks(rules, ctx)`: urgentFirst (`src/lib/priorities.ts`), then each rule with empty values last in either direction, then name, then created ascending, then id.
   - `ctx` carries: `stageIndex(task)`, `brandName`, `assigneeName`, `themeName`, `fieldValue(taskId, fieldId)` and `fieldKind(fieldId)`. Sort by kind: number and date by value, choice by option order, text by `localeCompare`, checkbox ticked first.
   - Reuse `compareByDue` and `compareByPublish` from `src/lib/due-dates.ts` only for date parsing. Ties are decided here, not there.
-- [ ] T005 [P] Add `pure-sort-*` tests to `scripts/spaces-lab/pure.mjs`, and export `src/lib/sort.ts` through `scripts/spaces-lab/pure-entry.ts`. Cover:
+- [X] T005 [P] Add `pure-sort-*` tests to `scripts/spaces-lab/pure.mjs`, and export `src/lib/sort.ts` through `scripts/spaces-lab/pure-entry.ts`. Cover:
   - Urgent first;
   - empty values last when ascending and when descending;
   - a two-rule tie;
@@ -55,7 +55,7 @@
   - choice option order;
   - `fromLegacySort` for all 6 old keys;
   - `cleanSortRules` dropping a retired field and capping at 5.
-- [ ] T006 Create `src/lib/view-settings.ts`:
+- [X] T006 Create `src/lib/view-settings.ts`:
   - `interface ViewSettingsJson`, from data-model.md;
   - `cleanViewSettings(raw, ctx)`, reusing `cleanConfig` pieces from `src/lib/view-config.ts` for filters, fieldFilters, group and fields; sort goes through `cleanSortRules`;
   - `shown(saved, unsaved)`: unsaved wins key by key where set;
@@ -68,12 +68,12 @@
     - node `me`: always the person.
 
   Reuse `isLead` from `src/lib/theme-rights.ts`.
-- [ ] T007 [P] Add `pure-view-settings-*` tests to `scripts/spaces-lab/pure.mjs`. Cover:
+- [X] T007 [P] Add `pure-view-settings-*` tests to `scripts/spaces-lab/pure.mjs`. Cover:
   - `shown` precedence;
   - `isDirty`;
   - the rights table in research R4, with one case per row;
   - reading old `SavedView.config.sort` strings.
-- [ ] T008 Create `src/lib/view-settings-server.ts`, `loadViewSettings(member, node)`:
+- [X] T008 Create `src/lib/view-settings-server.ts`, `loadViewSettings(member, node)`:
   - One query: `prisma.viewSettings.findMany({ where: { node, who: { in: ['all', member.id] } } })`.
   - Fallbacks from data-model.md "What a person sees":
     - Board saved sort ← Space settings `views.sort`, through `fromLegacySort`;
@@ -81,7 +81,7 @@
     - `sheet:<id>` saved ← `Sheet.view.sort`.
   - Return `{ saved, unsaved }`.
   - In `src/lib/board-data.ts`, add `viewSettings` to `BoardData` (type in `src/components/views/types.ts`), using the page's node: `space:<id>`, `space:<id>:brand:<id>`, `brand:<id>` or `me`. Check that spec 036's copy (`src/lib/workspace/pieces.ts`) carries it as an `l:` piece. Add it if pieces are listed explicitly.
-- [ ] T009 Create `src/actions/view-settings.ts`, following contracts/server-actions.md:
+- [X] T009 Create `src/actions/view-settings.ts`, following contracts/server-actions.md:
   - **The actions**: `saveUnsaved(node, viewKey, settings)`, `revertView(node, viewKey)`, `saveViewSettings(node, viewKey, settings)` and `setViewProtected(node, viewKey, on)`.
   - **Node and view checks**: `mayUseNode` and the view checks from `src/actions/views.ts` L20–26; export them from there.
   - **`saveViewSettings` writes**:
@@ -90,8 +90,8 @@
     - `sheet:<id>`: `Sheet.view.sort`.
   - **Afterwards** it deletes the caller's own unsaved row.
   - **Errors**: `view_protected`, `may_not_protect`, `bad_view`, `not_found`.
-  - **Revalidation**: call the same paths as `src/actions/views.ts`. Writes to `view_settings` must **not** bump the shared change counter for others: leave `ViewSettings` out of `WATCHED` in `src/lib/change-signal.ts`.
-- [ ] T010 In `src/actions/views.ts`:
+  - **Revalidation**: call the same paths as `src/actions/views.ts`. Built: `ViewSettings` and `SavedView` **are** in `WATCHED` (`src/lib/change-signal.ts`): a page rebuilt from the spec 036 browser copy must see the person's own change after a reload. The write helpers live in `src/lib/view-settings-server.ts`, not in the `'use server'` file, so the browser can't call them directly.
+- [X] T010 In `src/actions/views.ts`:
   - **`saveView`** keeps `sort` as `SortRule[]` for every type and keeps `protected`. Extend `cleanConfig` in `src/lib/view-config.ts` (L160–191) to keep `order`, `protected` and rule arrays, while still reading old strings.
   - **`setViewPrivate(viewId, on, { preview })`**:
     - off: owner only, sets `owner_id = null`;
@@ -100,7 +100,7 @@
   - **`duplicateView(viewId)`** makes a private copy.
   - **`deleteView`** also deletes the view's `view_settings` rows.
   - **`setBoardSort`** now calls `saveUnsaved(node, 'board', { sort: [fromLegacySort(key)] })`, and `null` calls `revertView`.
-- [ ] T011 In `src/actions/spaces.ts` `updateSpaceSettings` (L184–186): when `views.sort` changes, also upsert the Space's `view_settings` row `(space:<id>, board, all)` with `sort: [fromLegacySort(..)]` (FR-009).
+- [X] T011 In `src/actions/spaces.ts` `updateSpaceSettings` (L184–186): when `views.sort` changes, also upsert the Space's `view_settings` row `(space:<id>, board, all)` with `sort: [fromLegacySort(..)]` (FR-009).
 
 **Checkpoint**: tsc passes; `npm run lab:spaces` passes the new pure tests; nothing visible changes yet.
 

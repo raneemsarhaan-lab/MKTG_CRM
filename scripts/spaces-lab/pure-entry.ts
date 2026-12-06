@@ -28,3 +28,6 @@ export * as templates from '@/lib/templates'
 export * as recurrence from '@/lib/recurrence'
 export * as contentRows from '@/lib/content-rows'
 export * as spaceSettings from '@/lib/space-settings'
+// Spec 037: sort rules and view settings.
+export * as sorting from '@/lib/sort'
+export * as viewSettings from '@/lib/view-settings'

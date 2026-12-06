@@ -4,6 +4,7 @@
  * it shows. A view's `config` comes from the database as plain JSON; every
  * reader goes through `cleanConfig`, so a bad or old value never breaks a page.
  */
+import { cleanSortRules, sortByRules, type SortableTask, type SortRule } from '@/lib/sort'
 import { NINE_STAGE } from '@/lib/stage-meta'
 import { statusGroupOf } from '@/lib/status-groups'
 
@@ -56,8 +57,14 @@ export interface ViewConfig {
   fieldFilters?: Record<string, string[]>
   group: ViewGroup | null
   sort: ViewSort | null
+  /** Spec 037: the view's sort rules (stored as an array in `sort`); when set they win over the old single key. */
+  rules?: SortRule[]
   /** Sheet fields shown (Task always is); null = all. */
   fields: string[] | null
+  /** Spec 021: the column order of a saved Sheet view. */
+  order?: string[]
+  /** Spec 037: only admins, superusers and its creator can save it. */
+  protected?: boolean
 }
 
 export const EMPTY_CONFIG: ViewConfig = { filters: {}, group: null, sort: null, fields: null }
@@ -79,7 +86,10 @@ export function cleanConfig(raw: unknown): ViewConfig {
     ...(Object.keys(fieldFilters).length ? { fieldFilters } : {}),
     group: o.group === 'stage' || o.group === 'brand' || o.group === 'statusGroup' || isFieldViewKey(o.group) ? o.group as ViewGroup : null,
     sort: VIEW_SORTS.includes(o.sort as ViewSort) || isFieldViewKey(o.sort) ? o.sort as ViewSort : null,
+    ...(Array.isArray(o.sort) ? { rules: cleanSortRules(o.sort) } : Array.isArray(o.rules) ? { rules: cleanSortRules(o.rules) } : {}),
     fields,
+    ...(Array.isArray(o.order) ? { order: strings(o.order, 80) } : {}),
+    ...(o.protected === true ? { protected: true } : {}),
   }
 }
 
@@ -130,6 +140,14 @@ export function applyView<T extends ViewableTask>(tasks: T[], c: ViewConfig, val
   const out = tasks.filter(x =>
     hit(c.filters.brand, x.brand_id) && anyHit(c.filters.assignee, x.assignee_ids?.length ? x.assignee_ids : x.assignee_id ? [x.assignee_id] : []) && anyHit(c.filters.tag, x.tag_ids ?? []) &&
     hit(c.filters.type, x.content_type_label) && hit(c.filters.campaign, x.project_id) && hit(c.filters.statusGroup, statusGroupOf(x.status)) && fieldOk(x))
+  // Spec 037: sort rules win over the old single key (which stays for views saved before).
+  if (c.rules?.length) {
+    const rules = c.rules
+    return sortByRules(out as unknown as (T & SortableTask)[], rules, {
+      stageIndex: t => NINE_STAGE.indexOf(t.status as never),
+      fieldValue: (t, fieldId) => val(t as unknown as T, `f:${fieldId}` as FieldViewKey),
+    }) as unknown as T[]
+  }
   if (!c.sort) return out
   const key = (x: T): [number, string] => {
     switch (c.sort) {
