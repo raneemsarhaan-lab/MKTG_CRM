@@ -5,8 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sorting and saved views</title>
 <style>
-  :root { --ink:#18233F; --label:#68738D; --faint:#929CB0; --line:#E9EDF4; --hover:#F3F6FD; --chip:#F3F6FD; --blue:#3563E9; --page:#EEF1F6; --red:#D22040; --lime:#C6F432; --grid:#E2E3E3; --band:#F2F8D9; --bandInk:#3B5B0B; --amber:#FDF3E1; --amberInk:#8A5300;
-    --campaign-1:#C8102E; --campaign-4:#1D4ED8 }
+  :root { --ink:#18233F; --label:#68738D; --faint:#929CB0; --line:#E9EDF4; --hover:#F3F6FD; --chip:#F3F6FD; --blue:#3563E9; --page:#EEF1F6; --red:#D22040; --grid:#E2E3E3; --band:#F2F8D9; --bandInk:#3B5B0B; --amber:#FDF3E1; --amberInk:#8A5300 }
   * { box-sizing: border-box } body { margin: 0; font: 14px/1.45 Inter, system-ui, sans-serif; color: var(--ink); background: var(--page) }
   .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 24px 60px }
   h1.page { font-size: 22px; margin: 0 0 4px } p.intro { color: var(--label); margin: 0 0 18px; max-width: 880px }
@@ -15,216 +14,154 @@
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; align-items: start }
   .box { background: #fff; border-radius: 14px; padding: 16px; box-shadow: 0 6px 20px rgba(24,35,63,.08); position: relative } .box > b { display: block; margin-bottom: 10px }
   .muted { color: var(--label); font-size: 12.5px }
-  /* toolbar */
   .tabs { display: flex; gap: 18px; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 10px; font-size: 13px; color: var(--label); flex-wrap: wrap }
   .tabs .on { color: var(--ink); font-weight: 700; border-bottom: 2px solid var(--ink); padding-bottom: 6px; margin-bottom: -9px }
   .tool { display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
+  .sp { flex: 1 }
   .tb { border: 1px solid var(--line); background: #fff; border-radius: 9px; padding: 6px 11px; font-weight: 600; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; white-space: nowrap }
   .tb.on { border-color: var(--blue); color: var(--blue); background: #EEF3FF }
-  .tb .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--blue) }
-  /* popover */
-  .pop { background: #fff; border-radius: 12px; box-shadow: 0 10px 30px rgba(24,35,63,.18); padding: 14px; width: 320px; display: grid; gap: 10px; font-size: 13px }
+  .tb .n { background: var(--blue); color: #fff; border-radius: 9px; font-size: 11px; padding: 0 6px }
+  .save { background: var(--blue); color: #fff; border-radius: 9px; padding: 6px 12px; font-weight: 700; font-size: 13px; display: inline-flex; gap: 8px; align-items: center }
+  .save i { font-style: normal; border-inline-start: 1px solid rgba(255,255,255,.4); padding-inline-start: 8px }
+  .pop { background: #fff; border-radius: 12px; box-shadow: 0 10px 30px rgba(24,35,63,.18); padding: 12px; width: 380px; display: grid; gap: 8px; font-size: 13px }
   .pop .t { font-weight: 800 } .row2 { display: flex; gap: 6px; align-items: center }
   .sel { flex: 1; border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; display: flex; justify-content: space-between; background: #fff }
-  .dir { border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font-weight: 700; min-width: 64px; text-align: center; background: #fff }
-  .x { color: var(--faint); padding: 0 4px }
-  .add { color: var(--blue); font-weight: 600 }
-  .sw { display: flex; justify-content: space-between; align-items: center } .tog { width: 34px; height: 20px; border-radius: 10px; background: var(--blue); position: relative; display: inline-block } .tog::after { content: ""; position: absolute; top: 2px; inset-inline-end: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff }
-  .hr { border-top: 1px solid var(--line) } .link { color: var(--label); font-weight: 600 }
-  .list { border: 1px solid var(--line); border-radius: 10px; padding: 6px; display: grid; gap: 2px; font-size: 13px }
-  .list .h { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); padding: 6px 8px 2px }
-  .list .i { padding: 5px 8px; border-radius: 6px } .list .i.on { background: var(--hover); font-weight: 700 }
-  /* cards */
+  .sel.s { flex: 0 0 120px }
+  .grip { color: var(--faint); cursor: grab } .x { color: var(--faint); padding: 0 4px }
+  .add { color: var(--blue); font-weight: 600 } .clear { color: var(--label); font-weight: 600 }
+  .menu { background: #fff; border-radius: 10px; box-shadow: 0 10px 30px rgba(24,35,63,.18); padding: 6px; min-width: 240px; font-size: 13.5px }
+  .menu .i { padding: 7px 10px; border-radius: 7px; display: flex; align-items: center; gap: 8px } .menu .i.on { background: var(--hover) } .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0 } .menu .h { font-size: 11px; color: var(--faint); padding: 4px 10px }
+  .menu small { color: var(--label); display: block; font-size: 11.5px }
+  .tog { width: 32px; height: 18px; border-radius: 9px; background: #C6CEDD; position: relative; display: inline-block; margin-inline-start: auto; flex: none } .tog::after { content: ""; position: absolute; top: 2px; inset-inline-start: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff }
+  .tog.on { background: var(--blue) } .tog.on::after { inset-inline-start: auto; inset-inline-end: 2px }
   .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px }
   .col { background: #F6F7FB; border-radius: 12px; padding: 8px; display: grid; gap: 7px; align-content: start } .colh { font-size: 11px; font-weight: 800; color: var(--label) }
-  .card { background: #fff; border-radius: 9px; box-shadow: 0 1px 3px rgba(24,35,63,.12); padding: 8px 10px; font-size: 12.5px; display: grid; gap: 3px } .card .d { color: var(--label); font-size: 11.5px } .urg { color: var(--red); font-weight: 800; font-size: 11px }
-  /* changes bar */
-  .bar { display: flex; align-items: center; gap: 10px; background: #EEF3FF; border: 1px solid #D6E1FF; border-radius: 10px; padding: 8px 12px; font-size: 13px; flex-wrap: wrap }
-  .bar .who { font-weight: 700; color: var(--blue); display: inline-flex; gap: 6px; align-items: center }
-  .bar .sp { flex: 1 }
-  .btn { border: 1px solid var(--line); border-radius: 8px; padding: 5px 12px; font-weight: 600; background: #fff; font-size: 12.5px }
-  .btn.p { background: var(--ink); color: #fff; border-color: var(--ink) }
-  .toast { display: inline-block; background: var(--ink); color: #fff; border-radius: 8px; padding: 8px 12px; font-size: 12.5px; font-weight: 600 }
-  /* menu */
-  .menu { background: #fff; border-radius: 10px; box-shadow: 0 10px 30px rgba(24,35,63,.18); padding: 6px; min-width: 220px; font-size: 13.5px }
-  .menu .i { padding: 7px 10px; border-radius: 7px } .menu .i.on { background: var(--hover) } .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0 } .menu .dim { color: var(--faint) }
+  .card { background: #fff; border-radius: 9px; box-shadow: 0 1px 3px rgba(24,35,63,.12); padding: 8px 10px; font-size: 12.5px; display: grid; gap: 3px } .card .d { color: var(--label); font-size: 11.5px }
   .dlg { background: #fff; border-radius: 12px; box-shadow: 0 10px 30px rgba(24,35,63,.18); padding: 16px; width: 340px; display: grid; gap: 10px; font-size: 13px } .dlg .t { font-weight: 800; font-size: 14.5px }
-  .radio { display: flex; gap: 8px; align-items: center } .rd { width: 15px; height: 15px; border-radius: 50%; border: 2px solid #8A94AA } .rd.on { border: 5px solid var(--blue) }
-  .tag { font-size: 11px; color: var(--label); background: var(--chip); border-radius: 6px; padding: 1px 6px; margin-inline-start: 4px }
-  /* sheet */
+  .inp { border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px }
+  .btn { border: 1px solid var(--line); border-radius: 8px; padding: 5px 12px; font-weight: 600; background: #fff; font-size: 12.5px } .btn.p { background: var(--blue); color: #fff; border-color: var(--blue) }
+  .lock { font-size: 11px } .tag { font-size: 11px; color: var(--label); background: var(--chip); border-radius: 6px; padding: 1px 6px }
   table.sh { border-collapse: collapse; width: 100%; font-size: 12.5px } .sh td, .sh th { border: 1px solid var(--grid); padding: 5px 8px; text-align: start } .sh th { background: #F8F9FA; color: var(--label); font-weight: 600 } .sh .band td { background: var(--band); color: var(--bandInk); font-weight: 800 }
-  .chk { width: 14px; height: 14px; border: 1.5px solid #8A94AA; border-radius: 3px; display: inline-grid; place-items: center; font-size: 10px; flex: none } .chk.on { background: var(--blue); border-color: var(--blue); color: #fff }
-  /* phone */
-  .phone { width: 390px; max-width: 100%; border: 10px solid #1B2133; border-radius: 34px; background: #fff; overflow: hidden; position: relative; padding: 14px 12px 20px; min-height: 560px; font-size: 13px }
+  .phone { width: 390px; max-width: 100%; border: 10px solid #1B2133; border-radius: 34px; background: #fff; overflow: hidden; position: relative; padding: 14px 12px 20px; min-height: 520px; font-size: 13px }
   .phone .top { font-weight: 800; font-size: 15px; margin-bottom: 8px } .sheetM { position: absolute; inset-inline: 0; bottom: 0; background: #fff; border-radius: 18px 18px 0 0; box-shadow: 0 -10px 30px rgba(24,35,63,.2); padding: 14px; display: grid; gap: 10px }
   .grab { width: 40px; height: 4px; border-radius: 2px; background: #D5DAE5; margin: 0 auto 2px }
   .ask { background: var(--amber); border-radius: 12px; padding: 12px 14px; color: var(--amberInk); margin-top: 26px } .ask b { color: #5C3800 } .ask ol { margin: 6px 0 0; padding-inline-start: 20px } .ask li { margin: 4px 0 }
   .abs { position: absolute }
-  @media (max-width: 700px) { .wrap { padding: 20px 16px 40px } .abs { position: static; margin-top: 10px } .pop, .dlg { width: 100% } .cols { grid-template-columns: 1fr } }
+  @media (max-width: 700px) { .wrap { padding: 20px 16px 40px } .abs { position: static; margin-top: 10px } .pop, .dlg { width: 100% } .cols { grid-template-columns: 1fr } .sel.s { flex-basis: 96px } }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1 class="page">Sorting, and views for everyone or just me</h1>
-  <p class="intro">Spec 037, preview for the owner. Today each view sorts differently (or not at all), and some changes are shared with the whole team while others stay on one device. After this: one <b>Sort</b> button everywhere, your changes are yours, and <b>Save for everyone</b> shares them. Nothing changes in the app until you approve this preview.</p>
+  <h1 class="page">Sorting and saved views (ClickUp style)</h1>
+  <p class="intro">Spec 037, simplified preview. Works like ClickUp: a <b>Sort</b> button with sort rules, a <b>Save view</b> button when you change a view, and <b>Private</b> / <b>Protect</b> switches in each view's settings. Nothing changes in the app until you approve.</p>
 
   <!-- 1 -->
-  <h2 class="sec"><span class="num">1</span>One Sort button, with the same choices everywhere</h2>
-  <p class="sub">The button shows how the view is sorted. It opens: <b>Sort by</b> with ascending/descending, an optional <b>Then by</b>, <b>Urgent first</b> (on by default), and <b>Reset</b>. Choices: every standard field and the custom fields switched on for the Space.</p>
+  <h2 class="sec"><span class="num">1</span>Sort</h2>
+  <p class="sub">The <b>Sort</b> button in every view's toolbar (Board, List, Sheet, Calendar, My tasks, brand pages). Each rule is a field and a direction; <b>+ Add sort</b> adds another (drag to reorder). <b>Clear</b> removes them all.</p>
   <div class="grid">
-    <div class="box" style="min-height:470px"><b>Digital Media › Board</b>
+    <div class="box" style="min-height:330px"><b>Digital Media › Board</b>
       <div class="tabs"><span class="on">Board</span><span>Sheet</span><span>Calendar</span><span>+ View</span></div>
-      <div class="tool"><span class="tb">⏚ Filters</span><span class="tb on">⇅ Sort: Publishing date ↓ · Name</span><span class="tb">Mine ▾</span></div>
-      <div class="pop abs" style="top:118px;inset-inline-start:110px;z-index:2">
+      <div class="tool"><span class="tb">Filter</span><span class="tb on">⇅ Sort <span class="n">2</span></span><span class="tb">Group: Stage</span><span class="sp"></span><span class="save">Save view <i>▾</i></span></div>
+      <div class="pop abs" style="top:118px;inset-inline-start:70px;z-index:2">
         <span class="t">Sort</span>
-        <span class="muted">Sort by</span>
-        <span class="row2"><span class="sel">Publishing date <span>▾</span></span><span class="dir">↓ Newest</span></span>
-        <span class="muted">Then by</span>
-        <span class="row2"><span class="sel">Name <span>▾</span></span><span class="dir">↑ A–Z</span><span class="x">✕</span></span>
-        <span class="sw"><span>Urgent first</span><span class="tog"></span></span>
-        <span class="hr"></span>
-        <span class="link">↺ Reset to the view's sort</span>
+        <span class="row2"><span class="grip">⠿</span><span class="sel">Publishing date <span>▾</span></span><span class="sel s">Descending <span>▾</span></span><span class="x">✕</span></span>
+        <span class="row2"><span class="grip">⠿</span><span class="sel">Name <span>▾</span></span><span class="sel s">Ascending <span>▾</span></span><span class="x">✕</span></span>
+        <span class="row2"><span class="add">+ Add sort</span><span class="sp"></span><span class="clear">Clear</span></span>
       </div>
     </div>
-    <div class="box"><b>"Sort by" choices (the same in every view)</b>
-      <div class="list">
-        <div class="h">Standard</div>
-        <div class="i">Due date</div><div class="i on">Publishing date</div><div class="i">Start date</div><div class="i">Priority</div><div class="i">Stage</div><div class="i">Name</div><div class="i">Brand</div><div class="i">Assignee</div><div class="i">Type</div><div class="i">Theme</div><div class="i">Created</div><div class="i">Last updated</div>
-        <div class="h">Custom fields</div>
+    <div class="box"><b>Fields you can sort by (the same in every view)</b>
+      <div class="menu" style="box-shadow:none;border:1px solid var(--line)">
+        <div class="h">STANDARD</div>
+        <div class="i">Due date</div><div class="i on">Publishing date</div><div class="i">Start date</div><div class="i">Priority</div><div class="i">Stage</div><div class="i">Name</div><div class="i">Brand</div><div class="i">Assignee</div><div class="i">Type</div><div class="i">Theme</div><div class="i">Date created</div><div class="i">Date updated</div>
+        <div class="h">CUSTOM FIELDS</div>
         <div class="i">Budget (EGP)</div><div class="i">Channels</div>
       </div>
-      <p class="muted" style="margin:10px 0 0">Empty values (no date, no budget) always go last. Ties keep a steady order (name, then created).</p>
+      <p class="muted" style="margin:10px 0 0">Empty values go last. Urgent tasks stay first, as today.</p>
     </div>
-  </div>
-  <div class="box" style="margin-top:16px"><b>Where the same button appears</b>
-    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
-      <div><span class="muted">Board</span><div class="tool" style="margin-top:4px"><span class="tb">⇅ Sort: Due date ↑</span></div></div>
-      <div><span class="muted">List</span><div class="tool" style="margin-top:4px"><span class="tb">⇅ Sort: Priority · Due date</span></div></div>
-      <div><span class="muted">Sheet</span><div class="tool" style="margin-top:4px"><span class="tb">⇅ Sort: Title A–Z</span></div></div>
-      <div><span class="muted">Calendar (inside a day, and "No date")</span><div class="tool" style="margin-top:4px"><span class="tb">⇅ Sort: Name ↑</span></div></div>
-      <div><span class="muted">My tasks · Brand pages · saved views</span><div class="tool" style="margin-top:4px"><span class="tb">⇅ Sort: Due date ↑</span></div></div>
-    </div>
-  </div>
-  <div class="box" style="margin-top:16px"><b>Sorted by Publishing date (newest first), Urgent first</b>
-    <div class="cols">
-      <div class="col"><span class="colh">C-IN PROGRESS</span>
-        <div class="card"><span class="urg">⚑ URGENT</span><b>Black Friday reel</b><span class="d">Publishing Thu 10 Dec</span></div>
-        <div class="card"><b>Galal Carousel</b><span class="d">Publishing Thu 17 Dec</span></div>
-        <div class="card"><b>Galal Reel 1</b><span class="d">Publishing Tue 15 Dec</span></div>
-        <div class="card"><b>Consulting Videos</b><span class="d">No publishing date</span></div>
-      </div>
-      <div class="col"><span class="colh">C-REVIEW</span>
-        <div class="card"><b>Omar Reel 2</b><span class="d">Publishing Tue 29 Dec</span></div>
-        <div class="card"><b>Mo'men Reel 1</b><span class="d">Publishing Mon 21 Dec</span></div>
-      </div>
-      <div class="col"><span class="colh">C-CHECK</span>
-        <div class="card"><b>A CEO Guide</b><span class="d">Publishing Wed 30 Dec</span></div>
-      </div>
-    </div>
-    <p class="muted" style="margin:10px 0 0">Every column follows the sort; the Urgent card leads (turn "Urgent first" off to sort it like the rest); cards with no date go last.</p>
   </div>
 
   <!-- 2 -->
-  <h2 class="sec"><span class="num">2</span>Your changes are yours; "Save for everyone" shares them</h2>
-  <p class="sub">Change the sort, filters, grouping or fields and it's saved <b>for you</b> (on every device) — nobody else's view moves. A bar says so, with <b>Reset</b> (back to what everyone sees) and, for admins and superusers, <b>Save for everyone</b>.</p>
+  <h2 class="sec"><span class="num">2</span>Save view</h2>
+  <p class="sub">When you change a view's sort, filters or grouping, a <b>Save view</b> button appears (as in ClickUp). Until you save, the change is only yours. Its menu:</p>
   <div class="grid">
-    <div class="box"><b>A member who changed the sort</b>
-      <div class="tabs"><span class="on">Board</span><span>Sheet</span><span>Calendar</span></div>
-      <div class="bar"><span class="who">● Your changes</span><span class="muted">Sort: Name ↑ · only you see this</span><span class="sp"></span><span class="btn">↺ Reset</span></div>
-      <p class="muted" style="margin:10px 0 0">No "Save for everyone": members change their own view only.</p>
+    <div class="box" style="min-height:250px"><b>Save view ▾</b>
+      <div class="tool"><span class="sp"></span><span class="save">Save view <i>▾</i></span></div>
+      <div class="menu abs" style="top:86px;inset-inline-end:16px">
+        <div class="i on">💾 Save view<small>Everyone who uses this view sees the change</small></div>
+        <div class="i">＋ Save as new view<small>Keep the original; make a new one</small></div>
+        <hr><div class="i">↺ Revert changes</div>
+      </div>
     </div>
-    <div class="box"><b>An admin or superuser</b>
-      <div class="tabs"><span class="on">Board</span><span>Sheet</span><span>Calendar</span></div>
-      <div class="bar"><span class="who">● Your changes</span><span class="muted">Sort: Publishing date ↓</span><span class="sp"></span><span class="btn">↺ Reset</span><span class="btn p">Save for everyone</span></div>
-      <div style="margin-top:12px"><span class="toast">✓ Saved for everyone</span></div>
-      <p class="muted" style="margin:10px 0 0">Everyone who hasn't changed their own view now sees Publishing date. People with their own changes keep them until they press Reset.</p>
+    <div class="box"><b>Save as new view</b>
+      <div class="dlg" style="width:100%"><span class="t">Save as new view</span>
+        <span class="muted">Name</span><span class="inp">Reels by publishing date</span>
+        <span style="display:flex;align-items:center;gap:8px">Private view <small class="muted">(only you see it)</small><span class="tog on"></span></span>
+        <span style="display:flex;gap:8px;justify-content:flex-end"><span class="btn">Cancel</span><span class="btn p">Save</span></span></div>
+    </div>
+    <div class="box"><b>A protected view</b>
+      <div class="tabs"><span class="on">Board <span class="lock">🔒</span></span><span>Sheet</span></div>
+      <div class="tool"><span class="tb on">⇅ Sort <span class="n">1</span></span><span class="sp"></span><span class="save">Save as new view</span><span class="btn">Revert</span></div>
+      <p class="muted" style="margin:10px 0 0">Only admins and superusers (and the view's creator) can save a protected view. Everyone else can still sort and filter for themselves, and Save as new view.</p>
     </div>
   </div>
 
   <!-- 3 -->
-  <h2 class="sec"><span class="num">3</span>Saved views: for everyone or just me — and change it later</h2>
-  <p class="sub">"+ View" still asks <b>Who sees it</b>. The view's ⋯ menu adds <b>Share with everyone…</b> (on your own view) and <b>Make it only mine…</b> (on a shared view you created, or as an admin/superuser). <b>Duplicate…</b> asks who sees the copy.</p>
+  <h2 class="sec"><span class="num">3</span>View settings (the ⋯ on a view tab)</h2>
+  <p class="sub"><b>Private view</b>: only you see it. <b>Protect view</b>: only admins, superusers and its creator can change it. A Space's own Board, Sheet, List and Calendar start protected (as only admins set a Space's defaults today).</p>
   <div class="grid">
-    <div class="box" style="min-height:300px"><b>The view's ⋯ menu</b>
-      <div class="tabs"><span>Board</span><span>Sheet</span><span class="on">Reels this month <span class="tag">only me</span> ⋯</span></div>
-      <div class="menu abs" style="top:92px;inset-inline-start:150px">
-        <div class="i">Rename</div><div class="i">Duplicate…</div><div class="i on">👥 Share with everyone…</div>
-        <hr><div class="i">Set as my default</div><div class="i">Pin</div><div class="i">Hide</div>
-        <hr><div class="i" style="color:var(--red)">Delete</div>
+    <div class="box" style="min-height:360px"><b>View settings</b>
+      <div class="tabs"><span>Board</span><span>Sheet</span><span class="on">Reels this month <span class="tag">Private</span> ⋯</span></div>
+      <div class="menu abs" style="top:92px;inset-inline-start:120px">
+        <div class="i">✎ Rename</div><div class="i">⧉ Duplicate</div>
+        <hr>
+        <div class="i">🔒 Private view<span class="tog on"></span></div>
+        <div class="i">🛡 Protect view<span class="tog"></span></div>
+        <hr>
+        <div class="i">★ Set as default view</div><div class="i">📌 Pin view</div>
+        <hr><div class="i" style="color:var(--red)">🗑 Delete view</div>
       </div>
     </div>
-    <div class="box"><b>Confirms</b>
-      <div class="dlg"><span class="t">Share "Reels this month" with everyone?</span><span>Everyone who can open Digital Media will see this view.</span><span style="display:flex;gap:8px;justify-content:flex-end"><span class="btn">Cancel</span><span class="btn p">Share</span></span></div>
-      <div class="dlg" style="margin-top:12px"><span class="t">Make "Campaign list" only yours?</span><span>3 people use it now. It will disappear for them.</span><span style="display:flex;gap:8px;justify-content:flex-end"><span class="btn">Cancel</span><span class="btn p">Make it only mine</span></span></div>
-    </div>
-    <div class="box"><b>Duplicate…</b>
-      <div class="dlg"><span class="t">Duplicate "Campaign list"</span><span class="muted">Who sees the copy</span>
-        <span class="radio"><span class="rd"></span>Only me</span><span class="radio"><span class="rd on"></span>Everyone</span>
-        <span style="display:flex;gap:8px;justify-content:flex-end"><span class="btn">Cancel</span><span class="btn p">Duplicate</span></span></div>
-      <p class="muted" style="margin:10px 0 0">Saved Board and Calendar views now keep their sort too.</p>
+    <div class="box"><b>+ View</b>
+      <div class="dlg" style="width:100%"><span class="t">New view</span>
+        <span class="muted">Name</span><span class="inp">Campaign list</span>
+        <span class="muted">Type</span><span class="inp">List ▾</span>
+        <span style="display:flex;align-items:center;gap:8px">Private view<span class="tog"></span></span>
+        <span style="display:flex;gap:8px;justify-content:flex-end"><span class="btn">Cancel</span><span class="btn p">Create</span></span></div>
     </div>
   </div>
 
   <!-- 4 -->
-  <h2 class="sec"><span class="num">4</span>Sheets: the same rule</h2>
-  <p class="sub">Sorting a Content-look sheet (column header A→Z, or Custom sort…) changes <b>your</b> sheet only. Admins and superusers can tick <b>For everyone</b>. Spreadsheet-style tabs keep today's behaviour: sorting reorders the rows for everyone, and Undo puts them back.</p>
-  <div class="grid">
-    <div class="box"><b>Content › Sheet, sorted by you</b>
-      <div class="bar" style="margin-bottom:10px"><span class="who">● Your changes</span><span class="muted">Sort: Title A–Z</span><span class="sp"></span><span class="btn">↺ Reset</span></div>
-      <table class="sh"><tr><th>Title ↑</th><th>Stage</th><th>Publishing</th></tr>
-        <tr class="band"><td colspan="3">Strategy · 3</td></tr>
-        <tr><td>A CEO Guide</td><td>C-Check</td><td>30 Dec</td></tr>
-        <tr><td>Decision making 101</td><td>C-Review</td><td>18 Dec</td></tr>
-        <tr><td>Leading in uncertainty</td><td>Design</td><td>22 Dec</td></tr></table>
-      <p class="muted" style="margin:10px 0 0">Rows sort inside each theme; themes stay in place.</p>
-    </div>
-    <div class="box"><b>Custom sort… (an admin)</b>
-      <div class="dlg" style="width:100%"><span class="t">Sort range</span>
-        <span class="row2"><span class="muted" style="width:60px">Sort by</span><span class="sel">Publishing <span>▾</span></span><span class="dir">↑ A–Z</span></span>
-        <span class="row2"><span class="muted" style="width:60px">Then by</span><span class="sel">Title <span>▾</span></span><span class="dir">↑ A–Z</span></span>
-        <span class="add">+ Add another sort column</span>
-        <span class="radio"><span class="chk on">✓</span>For everyone <span class="muted">(only admins and superusers see this)</span></span>
-        <span style="display:flex;gap:8px;justify-content:flex-end"><span class="btn">Cancel</span><span class="btn p">Sort</span></span></div>
-    </div>
+  <h2 class="sec"><span class="num">4</span>Sheets work the same way</h2>
+  <p class="sub">Sorting a Content-look sheet (Sort button, or a column's A→Z) shows <b>Save view</b> too. Spreadsheet-style tabs keep today's behaviour (sorting reorders the rows; Undo puts them back).</p>
+  <div class="box" style="max-width:620px">
+    <div class="tool"><span class="tb on">⇅ Sort <span class="n">1</span></span><span class="sp"></span><span class="save">Save view <i>▾</i></span></div>
+    <table class="sh" style="margin-top:10px"><tr><th>Title ↑</th><th>Stage</th><th>Publishing</th></tr>
+      <tr class="band"><td colspan="3">Strategy · 3</td></tr>
+      <tr><td>A CEO Guide</td><td>C-Check</td><td>30 Dec</td></tr>
+      <tr><td>Decision making 101</td><td>C-Review</td><td>18 Dec</td></tr>
+      <tr><td>Leading in uncertainty</td><td>Design</td><td>22 Dec</td></tr></table>
   </div>
 
   <!-- 5 -->
-  <h2 class="sec"><span class="num">5</span>Space settings: the same setting</h2>
-  <p class="sub">Space settings › Views › Default sort is the Board's "for everyone" sort — changing one changes the other.</p>
-  <div class="box" style="max-width:520px">
-    <div style="display:grid;grid-template-columns:130px 1fr;gap:8px;align-items:center">
-      <span class="muted">Default view</span><span class="sel">Sheet <span>▾</span></span>
-      <span class="muted">Default sort</span><span class="row2"><span class="sel">Publishing date <span>▾</span></span><span class="dir">↓ Newest</span></span>
-      <span class="muted">Then by</span><span class="row2"><span class="sel">Name <span>▾</span></span><span class="dir">↑ A–Z</span></span>
-    </div>
-  </div>
-
-  <!-- 6 -->
-  <h2 class="sec"><span class="num">6</span>Phone and Arabic</h2>
+  <h2 class="sec"><span class="num">5</span>Phone and Arabic</h2>
   <div class="grid">
     <div class="phone" dir="rtl" lang="ar">
       <div class="top">الإعلام الرقمي › اللوحة</div>
-      <div class="tool"><span class="tb on">⇅ الترتيب: تاريخ النشر ↓</span></div>
-      <div class="bar" style="margin-top:10px"><span class="who">● تغييراتك</span><span class="sp"></span><span class="btn">إعادة ضبط</span><span class="btn p">حفظ للجميع</span></div>
+      <div class="tool"><span class="tb on">⇅ الترتيب <span class="n">2</span></span><span class="sp"></span><span class="save">حفظ العرض <i>▾</i></span></div>
       <div class="sheetM">
         <div class="grab"></div>
         <span style="font-weight:800">الترتيب</span>
-        <span class="muted">ترتيب حسب</span>
-        <span class="row2"><span class="sel">تاريخ النشر <span>▾</span></span><span class="dir">↓ الأحدث</span></span>
-        <span class="muted">ثم حسب</span>
-        <span class="row2"><span class="sel">الاسم <span>▾</span></span><span class="dir">↑ أ–ي</span><span class="x">✕</span></span>
-        <span class="sw"><span>العاجل أولًا</span><span class="tog"></span></span>
-        <span class="link">↺ العودة إلى ترتيب العرض</span>
+        <span class="row2"><span class="sel">تاريخ النشر <span>▾</span></span><span class="sel s">تنازلي <span>▾</span></span><span class="x">✕</span></span>
+        <span class="row2"><span class="sel">الاسم <span>▾</span></span><span class="sel s">تصاعدي <span>▾</span></span><span class="x">✕</span></span>
+        <span class="row2"><span class="add">+ إضافة ترتيب</span><span class="sp"></span><span class="clear">مسح</span></span>
       </div>
     </div>
   </div>
 
-  <div class="ask"><b>To confirm before building:</b>
+  <div class="ask"><b>Two things to confirm:</b>
     <ol>
-      <li>Your changes are <b>saved for you automatically</b> (no Save button), as the board's sort is today. OK?</li>
-      <li><b>Save for everyone</b> on a page's Board / Sheet / List / Calendar: <b>admins and superusers only</b> (as the Space default sort today); on a shared saved view, its creator too. OK?</li>
-      <li>Sorting a <b>Content-look sheet</b> becomes <b>personal</b> (today it reorders it for the whole team), unless an admin ticks "For everyone". OK?</li>
-      <li>Board <b>filters and Mine/Everyone</b> follow you to every device (today they stay on one device). OK?</li>
+      <li>A Space's own <b>Board, Sheet, List and Calendar start protected</b> (only admins, superusers save them), new views start unprotected. OK?</li>
+      <li>A change you haven't saved <b>stays for you</b> (on any device) until you Save or Revert. OK?</li>
     </ol>
   </div>
 </div>
