@@ -2,7 +2,7 @@
 
 **Feature Branch**: `claude/nice-noether-x4rgei` (spec folder `036-workspace-copy`)
 **Created**: 2026-12-05
-**Status**: Built (5 Dec 2026); SC-001 partly met, see research "Results"
+**Status**: Built (5 Dec 2026); all success criteria met after the follow-up of 6 Dec 2026, see research "Results"
 **Input**: Owner, 5 Dec 2026, choosing how to close spec 034's missed targets: "Copy in the browser", and "Save on the device" for where the copy is kept.
 
 **Builds on**: spec 034 (fast navigation), which ended with SC-001 (the frame after a click) and SC-002 (a full load's HTML) still missed, and named a browser-side copy of the workspace as the next step (spec 034 research R8).

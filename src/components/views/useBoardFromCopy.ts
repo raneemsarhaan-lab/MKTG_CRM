@@ -27,6 +27,17 @@ export type PageData = BoardData | CopyPage
 export const isCopyPage = (d: PageData): d is CopyPage => (d as CopyPage).copyPage === 1
 
 const getRev = () => copyState()?.rev ?? 0
+
+/**
+ * Run `fn` once the member isn't typing and has no menu or dialog open, as the board's own refresh does.
+ * Gives up after a minute: by then the router no longer reuses the page (staleTimes.dynamic).
+ */
+function whenIdle(fn: () => void, tries = 60) {
+  const a = document.activeElement as HTMLElement | null
+  const busy = (!!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable)) || !!document.querySelector('[role="dialog"], [role="listbox"], [role="menu"]')
+  if (!busy && document.visibilityState === 'visible') fn()
+  else if (tries > 0) window.setTimeout(() => whenIdle(fn, tries - 1), 1000)
+}
 const built = new Map<string, BoardData>()
 
 export function useBoardFromCopy(data: PageData): BoardData | null {
@@ -53,7 +64,12 @@ export function useBoardFromCopy(data: PageData): BoardData | null {
 
   useEffect(() => {
     if (!member) return
-    if (!copyPage) { startCopy(member); return }
+    if (!copyPage) {
+      // Once the copy is saved, this page is fetched again, as a marker: otherwise the router keeps it with its
+      // tasks, and coming back to it draws the whole board inside the click (research R8, follow-up).
+      void startCopy(member).then(saved => { if (saved) whenIdle(() => router.refresh()) })
+      return
+    }
     let gone = false
     void readCopy(member, copyPage.release).then(st => {
       if (gone) return
@@ -95,7 +111,9 @@ export function useBoardFromCopy(data: PageData): BoardData | null {
     if (!copyPage) return data as BoardData
     void rev
     const st = copyState()
-    if (!ready || !st || !painted) return null
+    if (!ready || !st) return null
+    // A view already showing a board (from the server, then from the copy) is not sent back to its outline.
+    if (!painted && !shown.current) return null
     // First showing: wait until the copy has caught up with this page.
     if (!shown.current && caughtUp !== copyPage && !copyHasBeenAt(copyPage.at)) return null
     const key = `${st.rev}|${JSON.stringify(copyPage.scope)}|${String(copyPage.today)}`

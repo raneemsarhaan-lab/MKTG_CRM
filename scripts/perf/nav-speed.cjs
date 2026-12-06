@@ -67,8 +67,17 @@ const VIEW = process.env.VIEW || 'board'
 
   // One click: from the click to the page's data being in, the address changed and two frames painted.
   // The frame (spec 034 FR-004) is timed separately: the first paint of [data-page-frame] or the new page.
+  // Spec 036 follow-up: the frame is also timed inside the page, from the click event to the first animation frame
+  // that has the outline or the new address. Timed from here, it also counts the wait for this script's own
+  // request to reach a busy page (a real click is input, which the browser serves first) and the polling.
   const nav = async href => {
     const before = wire
+    await p.evaluate(h => {
+      const n = window.__nav = { click: 0, frame: 0 }
+      document.addEventListener('click', e => { n.click = e.timeStamp }, { capture: true, once: true })
+      const check = () => { if (n.click && (location.pathname === h || document.querySelector('[data-page-frame]'))) n.frame = performance.now(); else requestAnimationFrame(check) }
+      requestAnimationFrame(check)
+    }, href)
     const s = Date.now()
     const frame = p.waitForFunction(h => location.pathname === h || !!document.querySelector('[data-page-frame]'), href, { timeout: 180000, polling: 16 }).then(() => Date.now() - s)
     await p.evaluate(h => { const a = document.querySelector(`a[href="${h}"]`); if (a) a.click(); else location.href = h }, href)
@@ -77,13 +86,14 @@ const VIEW = process.env.VIEW || 'board'
     await p.evaluate(() => new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res))))
     const ms = Date.now() - s
     await p.waitForTimeout(400)
-    return { ms, frameMs: await frame, kb: Math.round((wire - before) / 1024) }
+    const inPage = await p.evaluate(() => Math.round(window.__nav.frame - window.__nav.click))
+    return { ms, frameMs: inPage, driverFrameMs: await frame, kb: Math.round((wire - before) / 1024) }
   }
   const route = [['Content → Design', '/spaces/design'], ['Design → Content', '/spaces/content'], ['Content → folder', `/spaces/content/${BRAND}`], ['Folder → brand', `/brands/${BRAND}`], ['Brand → Content', '/spaces/content']]
   const res = {}
   for (let round = 0; round < 3; round++) for (const [name, href] of route) (res[name] ??= []).push(await nav(href))
-  console.log(`\nClicks${THROTTLE ? ' (40 ms / 9 Mbps, CPU 4x)' : ''}: page ready ms / frame ms / KB page data received`)
-  for (const [name, v] of Object.entries(res)) console.log(`  ${name.padEnd(18)} ${v.map(x => `${x.ms} / ${x.frameMs} / ${x.kb}KB`).join('   ')}`)
+  console.log(`\nClicks${THROTTLE ? ' (40 ms / 9 Mbps, CPU 4x)' : ''}: page ready ms / frame ms from the click, in the page (from this script) / KB page data received`)
+  for (const [name, v] of Object.entries(res)) console.log(`  ${name.padEnd(18)} ${v.map(x => `${x.ms} / ${x.frameMs} (${x.driverFrameMs}) / ${x.kb}KB`).join('   ')}`)
 
   // Spec 036: full loads again, now that the browser holds a copy (the request carries its cookie).
   const fullCopy = []

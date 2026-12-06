@@ -205,11 +205,12 @@ export function readCopy(member: string, release: string): Promise<CopyState | n
 
 /**
  * A page came with its tasks (the browser had no copy). Once the page is idle, read the copy back or
- * fetch one, so the next pages come without tasks.
+ * fetch one, so the next pages come without tasks. Resolves true once the copy is saved and the cookie set
+ * (only for the call that started it).
  */
 let started = false
-export function startCopy(member: string) {
-  if (started || broken || typeof window === 'undefined') return
+export function startCopy(member: string): Promise<boolean> {
+  if (started || broken || typeof window === 'undefined') return Promise.resolve(false)
   started = true
   const go = async () => {
     try {
@@ -224,10 +225,14 @@ export function startCopy(member: string) {
       }
     } catch { /* fetch a fresh one */ }
     await syncCopy(member)
+    return !!state && state.member === member && document.cookie.includes(`${COOKIE}=${member}.`)
   }
-  const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }
-  if (w.requestIdleCallback) w.requestIdleCallback(() => void go(), { timeout: 4000 })
-  else setTimeout(() => void go(), 1500)
+  return new Promise(resolve => {
+    const run = () => { go().then(resolve, () => resolve(false)) }
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }
+    if (w.requestIdleCallback) w.requestIdleCallback(run, { timeout: 4000 })
+    else setTimeout(run, 1500)
+  })
 }
 
 /** The copy can't be used on this device: stop trying for this tab, and load pages from the server. */
