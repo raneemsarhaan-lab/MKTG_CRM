@@ -1480,6 +1480,8 @@ body:has(.fx-sheet-menu, .fx-sheet-pop) .fx-sheet-tip { display: none !important
   position: absolute; top: calc(100% + 2px); inset-inline-start: 0; z-index: 7; max-width: 280px; white-space: normal;
   background: var(--sheet-danger); color: var(--sheet-panel); font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: 4px;
 }
+/* design/stage-note-list.html: a note that lists the stages may grow to 360px, so it stays about four lines. */
+.fx-sheet-cellnote.is-long { width: max-content; max-width: 360px; }
 
 /* Spec 020 (approved design power-tips-a): the fill handle, its drag, Auto Fill Options, the validation ▾ and input message */
 .fx-sheet-td.has-fill-ui { z-index: 4; }

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stage Note List</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800&family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap">
+<style>
+/* One change on the live Content sheet: when a typed word isn't a stage, the
+   red note under the cell names the stages that are. Everything else on the
+   grid is as it is today (globals.css .fx-sheet-cellnote, .has-note). */
+:root {
+  --page: #F3F3F7; --panel: #FFFFFF; --ink: #14131A; --text: #1F2430; --muted: #6B7280;
+  --line: #ECECF1; --input: #E3E3EA; --grid-head: #F8F8FB; --grid-line: #E8E8EE;
+  --purple: #7C3AED; --purple-soft: #F0EBFE; --focus: #1A73E8; --danger: #C5221F; --on-danger: #FFFFFF;
+  --chip: #EEF0F5; --ok: #15803D;
+  --f-head: Montserrat, "Segoe UI", Arial, sans-serif; --f-body: Inter, "Segoe UI", Arial, sans-serif; --f-ar: "IBM Plex Sans Arabic", Tahoma, Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --page: #0F0F14; --panel: #17171E; --ink: #F4F4F7; --text: #DADAE2; --muted: #9A9AA8; --line: #2A2A34; --input: #34343F;
+  --grid-head: #1C1C24; --grid-line: #2A2A34; --purple: #A78BFA; --purple-soft: #2A2145; --focus: #8AB4F8; --danger: #F28B82; --on-danger: #1B0B0A;
+  --chip: #262631; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --page: #0F0F14; --panel: #17171E; --ink: #F4F4F7; --text: #DADAE2; --muted: #9A9AA8; --line: #2A2A34; --input: #34343F;
+  --grid-head: #1C1C24; --grid-line: #2A2A34; --purple: #A78BFA; --purple-soft: #2A2145; --focus: #8AB4F8; --danger: #F28B82; --on-danger: #1B0B0A;
+  --chip: #262631; color-scheme: dark }
+
+* { box-sizing: border-box; }
+body { background: var(--page); color: var(--text); font-family: var(--f-body); margin: 0; padding: 20px 16px 40px; }
+.wrap { max-width: 1040px; margin: 0 auto; display: grid; gap: 14px; }
+h1 { margin: 0; font: 800 24px/1.2 var(--f-head); color: var(--ink); }
+.lede { margin: 4px 0 0; color: var(--muted); font-size: 14px; line-height: 1.55; max-width: 80ch; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.ctl { display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.seg { display: inline-flex; border: 1px solid var(--input); border-radius: 999px; padding: 3px; background: var(--panel); }
+.seg button { border: 0; background: none; border-radius: 999px; padding: 5px 12px; font-weight: 600; font-size: 12.5px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--purple-soft); color: var(--purple); }
+
+.frame { background: var(--panel); border-radius: 16px; box-shadow: 0 1px 2px rgba(20,19,26,.06), 0 14px 40px rgba(20,19,26,.10); overflow: hidden; }
+.frame[dir="rtl"], .frame[dir="rtl"] button { font-family: var(--f-ar); }
+.title { display: flex; align-items: center; gap: 10px; padding: 12px 16px 10px; flex-wrap: wrap; }
+.title .crumb { color: var(--muted); font-size: 13.5px; }
+.title b { font: 800 18px var(--f-head); color: var(--ink); }
+.frame[dir="rtl"] .title b { font-family: var(--f-ar); }
+.gw { overflow-x: auto; border-top: 1px solid var(--line); padding-bottom: 120px; }
+.g { display: grid; grid-template-columns: 44px 280px 110px 190px 140px 130px; font-size: 13px; min-width: max-content; }
+.c { border-bottom: 1px solid var(--grid-line); border-inline-end: 1px solid var(--grid-line); padding: 6px 8px; min-height: 38px; display: flex; align-items: center; gap: 6px; position: relative; min-width: 0; white-space: nowrap; }
+.h { background: var(--grid-head); font-weight: 600; color: var(--ink); }
+.n { justify-content: center; color: var(--muted); background: var(--grid-head); font-size: 12px; }
+.t { overflow: hidden; text-overflow: ellipsis; }
+.tag { border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 600; background: var(--chip); }
+.tag.reel { background: #FDE4EC; color: #A3154B; }
+.tag.post { background: #E3ECFF; color: #1D4ED8; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tag.reel { background: #4A1830; color: #F9A8C9 } :root:not([data-theme="light"]) .tag.post { background: #1B2B52; color: #A9C2FF } }
+.muted { color: var(--muted); }
+
+/* the cell being edited, then refused — as today */
+.c.typing { box-shadow: inset 0 0 0 2px var(--focus); z-index: 3; }
+.c.has-note { box-shadow: inset 0 0 0 2px var(--danger); z-index: 3; }
+.cellnote {
+  position: absolute; top: calc(100% + 2px); inset-inline-start: 0; z-index: 7; white-space: normal;
+  background: var(--danger); color: var(--on-danger); font-size: 11px; font-weight: 600; line-height: 1.45; padding: 4px 8px; border-radius: 4px;
+  max-width: 280px; width: max-content;
+}
+.cellnote.wide { max-width: 360px; }
+.new { outline: 2px dashed var(--purple); outline-offset: 3px; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.card { background: var(--panel); border-radius: 14px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(20,19,26,.06); }
+.card h2 { margin: 0 0 8px; font: 700 15px var(--f-head); color: var(--ink); }
+.card ul { margin: 0; padding-inline-start: 18px; display: grid; gap: 6px; font-size: 13.5px; line-height: 1.5; }
+.card code { font-size: 12px; background: var(--chip); border-radius: 4px; padding: 0 4px; }
+.legend { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.legend i { width: 14px; height: 10px; outline: 2px dashed var(--purple); outline-offset: 1px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1>The stage note names the stages</h1>
+    <p class="lede">Live Content sheet. When a word typed or pasted into Stage isn't one of this sheet's stages, the red note under the cell now lists the stages that are, in the reader's language. Spec 021 asks for the valid words; the owner said yes on 6 Dec 2026. The lab's Video sheet already does this.</p>
+  </div>
+
+  <div class="ctl">
+    <span>View</span>
+    <div class="seg" role="group" aria-label="Before or after">
+      <button type="button" data-v="before" aria-pressed="false">Before</button>
+      <button type="button" data-v="after" aria-pressed="true">After</button>
+    </div>
+    <span>Language</span>
+    <div class="seg" role="group" aria-label="Language">
+      <button type="button" data-l="en" aria-pressed="true">English</button>
+      <button type="button" data-l="ar" aria-pressed="false">العربية</button>
+    </div>
+    <span class="legend" id="legend"><i></i>Changed</span>
+  </div>
+
+  <div class="frame" id="frame" dir="ltr">
+    <div class="title"><span class="crumb" data-t="crumb">Content ›</span><b data-t="sheet">May content</b></div>
+    <div class="gw">
+      <div class="g" id="grid"></div>
+    </div>
+  </div>
+
+  <div class="cards">
+    <section class="card">
+      <h2>What changes</h2>
+      <ul>
+        <li>Only the words of the note. Its place, colour and red cell outline stay as they are.</li>
+        <li>The list is the sheet's own stages, in board order: the Space's stage names when the Space sets them (sub-stages included), otherwise the standard stages.</li>
+        <li>Names are joined by the language's own list rule: commas and a last “or” in English; “<bdi lang="ar">أو</bdi>” between every name in Arabic (the standard Arabic rule, which the browser applies).</li>
+        <li>A note this long may be up to 360px wide (today 280px), so it stays about four lines.</li>
+      </ul>
+    </section>
+    <section class="card">
+      <h2>Where it shows</h2>
+      <ul>
+        <li>A piece's Stage cell, a clip's Stage cell and a plain row's Stage cell, typed or pasted.</li>
+        <li>A word that matches a stage, in either language, still moves the piece as today.</li>
+        <li>The Type note is unchanged: it already says to pick from the list.</li>
+        <li>Message: <code>sheets.fields.notAStageList</code>, already in English and Arabic. <code>notAStage</code> stays for no list.</li>
+      </ul>
+    </section>
+  </div>
+</div>
+
+<script>
+const T = {
+  en: { crumb: 'Content ›', sheet: 'May content', head: ['', 'Title', 'Type', 'Stage', 'Owner', 'Due'],
+        rows: [['1', 'Five habits of fast teams', 'reel', 'Editing', 'Lina', '12 May'],
+               ['2', 'Strategy in one page', 'post', 'Qwzx', 'Omar', '14 May'],
+               ['3', 'Why roles matter', 'reel', 'Script', 'Sara', '16 May'],
+               ['4', 'Behind the scenes', 'reel', 'To Do', '', '19 May']],
+        types: { reel: 'Reel', post: 'Post' }, unassigned: 'Unassigned',
+        before: '“Qwzx” isn’t a stage on this sheet. Add it in ⚙ Fields → Stage → Values.',
+        after: '“Qwzx” isn’t a stage on this sheet. Use To Do, Script, Script Review, Script Check, Ready to Edit, Editing, Edit Review, Final Cut, Ready to Publish, Scheduled or Published, or add it in ⚙ Fields → Stage → Values.' },
+  ar: { crumb: 'المحتوى ›', sheet: 'محتوى مايو', head: ['', 'العنوان', 'النوع', 'المرحلة', 'المسؤول', 'الموعد'],
+        rows: [['1', 'خمس عادات للفرق السريعة', 'reel', 'مونتاج', 'لينا', '12 مايو'],
+               ['2', 'الاستراتيجية في صفحة', 'post', 'Qwzx', 'عمر', '14 مايو'],
+               ['3', 'لماذا تهم الأدوار', 'reel', 'النص', 'سارة', '16 مايو'],
+               ['4', 'خلف الكواليس', 'reel', 'افكار للتنفيذ', '', '19 مايو']],
+        types: { reel: 'ريل', post: 'منشور' }, unassigned: 'غير مسند',
+        before: '«Qwzx» ليست مرحلة في هذه الورقة. أضفها من ⚙ الحقول ← المرحلة ← القيم.',
+        after: '«Qwzx» ليست مرحلة في هذه الورقة. استخدم افكار للتنفيذ أو النص أو مراجعة النص أو اعتماد النص أو جاهز للمونتاج أو مونتاج أو مراجعة المونتاج أو النسخة النهائية أو جاهز للنشر أو مجدول أو تم النشر، أو أضفها من ⚙ الحقول ← المرحلة ← القيم.' },
+}
+let view = 'after', lang = 'en'
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]) }
+function draw() {
+  const L = T[lang], frame = document.getElementById('frame')
+  frame.dir = lang === 'ar' ? 'rtl' : 'ltr'
+  frame.querySelectorAll('[data-t]').forEach(el => { el.textContent = L[el.dataset.t] })
+  let html = L.head.map((h, i) => `<div class="c h${i ? '' : ' n'}">${esc(h)}</div>`).join('')
+  for (const r of L.rows) {
+    const bad = r[3] === 'Qwzx'
+    const note = bad ? `<span class="cellnote${view === 'after' ? ' wide new' : ''}" role="note">${esc(view === 'after' ? L.after : L.before)}</span>` : ''
+    html += `<div class="c n">${r[0]}</div><div class="c"><span class="t">${esc(r[1])}</span></div>`
+      + `<div class="c"><span class="tag ${r[2]}">${esc(L.types[r[2]])}</span></div>`
+      + `<div class="c${bad ? ' has-note' : ''}">${bad ? `<span>${esc(r[3])}</span>` : `<span class="tag">${esc(r[3])}</span>`}${note}</div>`
+      + `<div class="c">${r[4] ? esc(r[4]) : `<span class="muted">${esc(L.unassigned)}</span>`}</div><div class="c">${esc(r[5])}</div>`
+  }
+  document.getElementById('grid').innerHTML = html
+  document.getElementById('legend').style.visibility = view === 'after' ? 'visible' : 'hidden'
+  document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === view)))
+  document.querySelectorAll('[data-l]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === lang)))
+}
+document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { view = b.dataset.v; draw() })
+document.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { lang = b.dataset.l; draw() })
+draw()
+</script>
+</body>
+</html>
