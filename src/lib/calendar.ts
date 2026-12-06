@@ -1,6 +1,6 @@
 /**
  * One continuous calendar (spec 021 FR-014). Pure: no React, no Prisma.
- * Weeks start on Monday. Dates are local calendar days as 'YYYY-MM-DD'.
+ * Weeks start on Sunday and end on Saturday (owner, 6 Dec 2026). Dates are local calendar days as 'YYYY-MM-DD'.
  */
 
 export const isoOf = (d: Date): string =>
@@ -12,19 +12,20 @@ export function dayOf(s: string): Date {
   return new Date(y, (m ?? 1) - 1, d ?? 1)
 }
 
-export function monday(d: Date): Date {
+/** The Sunday that starts the week holding `d`. */
+export function weekStart(d: Date): Date {
   const x = new Date(d.getFullYear(), d.getMonth(), d.getDate())
-  x.setDate(x.getDate() - ((x.getDay() + 6) % 7))
+  x.setDate(x.getDate() - x.getDay())
   return x
 }
 
 export interface CalDay { iso: string; day: number; inMonth: boolean }
 
-/** Whole weeks covering the month, Monday first. */
+/** Whole weeks covering the month, Sunday first. */
 export function monthGrid(year: number, month: number): CalDay[] {
   const first = new Date(year, month, 1)
   const last = new Date(year, month + 1, 0)
-  const start = monday(first)
+  const start = weekStart(first)
   const days: CalDay[] = []
   for (let d = new Date(start); d <= last || days.length % 7 !== 0; d.setDate(d.getDate() + 1)) {
     days.push({ iso: isoOf(d), day: d.getDate(), inMonth: d.getMonth() === month })
@@ -34,7 +35,7 @@ export function monthGrid(year: number, month: number): CalDay[] {
 
 /** The seven days of the week holding `anchor`. */
 export function weekGrid(anchor: string): CalDay[] {
-  const start = monday(dayOf(anchor))
+  const start = weekStart(dayOf(anchor))
   return Array.from({ length: 7 }, (_, i) => {
     const d = new Date(start); d.setDate(start.getDate() + i)
     return { iso: isoOf(d), day: d.getDate(), inMonth: true }

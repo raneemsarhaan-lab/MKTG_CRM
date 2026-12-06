@@ -169,7 +169,8 @@ export function CalendarView({ tasks, brands, colorBy = 'brand', campaigns = [],
     })
   }
 
-  const dow = Array.from({ length: 7 }, (_, i) => new Date(2026, 10, 16 + i).toLocaleDateString(locale, { weekday: 'short' }))
+  // Sunday first (owner, 6 Dec 2026): 15 Nov 2026 is a Sunday.
+  const dow = Array.from({ length: 7 }, (_, i) => new Date(2026, 10, 15 + i).toLocaleDateString(locale, { weekday: 'short' }))
   const chip = (x: ViewTask) => (
     <span key={x.id} className="fx-cal-item" style={{ position: 'relative', display: 'block' }}>
     <button type="button" draggable data-cal-task={x.id}
