@@ -17,6 +17,11 @@ export async function logout(): Promise<void> {
     const { unsubscribeThisDevice } = await import('@/components/notifications/PushOffer')
     await unsubscribeThisDevice()
   } catch { /* sign out regardless */ }
+  // Spec 036 (R7): the workspace copy leaves the device with the person.
+  try {
+    const { wipeCopy } = await import('@/lib/workspace/client')
+    await wipeCopy()
+  } catch { /* the server's Clear-Site-Data still removes it */ }
   try {
     await fetch('/api/logout', { method: 'POST', cache: 'no-store', credentials: 'same-origin' })
   } catch { /* navigate regardless */ }

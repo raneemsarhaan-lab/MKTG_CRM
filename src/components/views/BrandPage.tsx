@@ -12,6 +12,8 @@
 import { hydrateBoard } from '@/lib/board-hydrate'
 import { useWithOpenTask } from '@/components/views/useWithOpenTask'
 import { useFreshOnShow } from '@/components/views/useFreshOnShow'
+import { useBoardFromCopy, type PageData } from '@/components/views/useBoardFromCopy'
+import { PageFrame } from '@/components/views/PageFrame'
 import { ViewFieldEditing } from '@/components/fields/ViewFieldEditing'
 import { isMine, useMineScope } from './mine-scope'
 import { setWorkWeekend } from '@/lib/utils'
@@ -55,7 +57,13 @@ function BrandSections({ brandId, current, admin }: { brandId: string; current: 
   )
 }
 
-export function BrandPage({ data: rawData, brandId, folder }: {
+/** Spec 036: the page from the server's data, or from the workspace copy (its outline while the copy is read). */
+export function BrandPage({ data, ...rest }: { data: PageData; brandId: string | null; folder: BrandFolderSlug | null; assets?: { id: string; filename: string; url: string }[] }) {
+  const board = useBoardFromCopy(data)
+  return board ? <BrandPageView data={board} {...rest} /> : <PageFrame kind="board" />
+}
+
+function BrandPageView({ data: rawData, brandId, folder }: {
   data: BoardData
   brandId: string | null
   folder: BrandFolderSlug | null

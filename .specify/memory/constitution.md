@@ -1,7 +1,23 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 4.1.0 → 4.2.0 (2026-11-23)
+Version change: 4.2.0 → 4.3.0 (2026-12-05)
+Type of bump: MINOR — spec 036: the browser may keep a read-only copy of the
+  workspace in IndexedDB, chosen by the owner on 5 Dec 2026 after spec 034
+  ended with SC-001 and SC-002 missed (spec 034 research R8). The owner also
+  chose that the copy is saved on the device, not kept in memory only.
+
+Modified principles:
+  - §VI: a new "Workspace copy in the browser" rule. The server builds it,
+    per member and per deploy; it is wiped on sign-out and member change;
+    writes still go only through server actions; the change number decides
+    when it is stale; every page renders without it. The first bullet notes
+    that loader output may reach a page from the copy.
+
+Templates: no changes needed (plan, spec and tasks templates read the
+  constitution's principles; none names §VI's rules).
+
+Previous: 4.1.0 → 4.2.0 (2026-11-23)
 Type of bump: MINOR — spec 023 Stage B (T040): a task has several assignees,
   the first is the lead (tasks.assignee_id); any assignee holds a working
   stage and may edit the task; Priority is Urgent | High | Normal | Low | None
@@ -261,7 +277,9 @@ identity and makes completing work feel rewarding.
 
 - **Application data lives in PostgreSQL** and is read in server components
   (loaders such as `loadBoardData`) and written through server actions. Prisma
-  results that feed components go through `src/lib/mappers.ts`.
+  results that feed components go through `src/lib/mappers.ts`. What those
+  loaders build MAY reach a page from the browser's workspace copy (below)
+  instead of on every request.
 - **Zustand (`src/store/useUIStore.ts`) holds UI ephemera only** — the open
   task, the celebration payload, dialogs (such as the hand-off box), pending
   deletes. No `persist` middleware.
@@ -271,6 +289,24 @@ identity and makes completing work feel rewarding.
   correctly without them. They MUST NOT hold application data or anything
   another member needs to see; shared things (saved views, team Space words)
   belong in Postgres, as do team Space stages and each task's sub-stage.
+- **Workspace copy in the browser (spec 036).** To make moving between pages
+  instant, the browser MAY keep a read-only copy of the workspace (the tasks
+  and lists the boards, sheets and panels show) in IndexedDB. Postgres stays
+  the only source of truth, and the copy obeys these rules:
+  - It is built only by the server's own loaders, from the session's member,
+    and holds nothing that member's pages could not already load. Per-member
+    data (private sheet columns, reads, put-offs, prefs) is only ever that
+    member's.
+  - It is kept per member and per deploy. It is wiped on sign-out, when a
+    different member signs in on the device, and when the deploy changes the
+    data's shape.
+  - It is never written to by the browser except with what the server sent.
+    Every change still goes through a server action with its own permission
+    check (§III), and the copy then takes the server's result.
+  - It is checked against the server's change number before it is trusted
+    beyond a short grace period, and a copy the browser cannot read, or one
+    that is older than the server allows, is thrown away and fetched again.
+    Every page MUST still render correctly when there is no copy.
 - **Task types are data (spec 023).** The content types are the task types:
   each has an Arabic name, an icon, a colour, defaults for new tasks and the
   fields attached to it. Field definitions, their attachments, every task's
@@ -289,7 +325,11 @@ identity and makes completing work feel rewarding.
   recorded as tombstones.
 
 **Rationale**: separating server data from UI ephemera prevents stale-state
-bugs and keeps authorization in one place per action.
+bugs and keeps authorization in one place per action. The workspace copy
+(amended 2026-12-05, spec 036) keeps both: the server still builds every byte
+of it and checks every write, and the change number decides when it is stale.
+It exists because spec 034 measured that a page built on the server on every
+click cannot reach the navigation targets (spec 034 research R8).
 
 ## Tech Stack
 
@@ -339,4 +379,4 @@ src/
 - Spec Kit skills (`/speckit-plan`, `/speckit-specify`, …) read this file to
   enforce compliance gates.
 
-**Version**: 4.2.0 | **Ratified**: 2026-07-15 | **Last Amended**: 2026-11-23
+**Version**: 4.3.0 | **Ratified**: 2026-07-15 | **Last Amended**: 2026-12-05

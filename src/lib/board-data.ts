@@ -200,7 +200,7 @@ export async function loadTasksByIds(member: SessionMember, ids: string[]) {
  * workspace: the Task link pickers, the media link box, and linked tasks' names on chips. Kept in memory
  * until anything changes. About 150 bytes a task.
  */
-function taskIndex() {
+export function taskIndex() {
   return freshMemo('board-task-index', async () => (await prisma.task.findMany({
     select: { id: true, name: true, brand_id: true, status: true, kind: true, simple_status: true, dropped_at: true, media_board: true, content_task_id: true, content_type_label: true, assignee_id: true },
     orderBy: { created_at: 'desc' },

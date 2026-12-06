@@ -1168,6 +1168,24 @@ The owner found moving between Spaces slow, folders slower and brands very slow 
 Measuring: `bash scripts/perf/scale-copy.sh serve` builds a 420-task copy (`momentum_scale`) and serves it on :3001; `THROTTLE=1 TARGETS=1 DB=… B=http://localhost:3001 node scripts/perf/nav-speed.cjs` times the clicks against the spec's targets. Tests: `scripts/spreadsheet-lab/realapp/fast-nav.cjs` (scoping by page, opening a task from another Space, reuse within 60 s, refresh after changes, chunked columns and drag, slim cards and the panel's detail, the frame and its Arabic mirror); `board-hydrate` in `npm run lab:sheet`.
 
 
+### 7.zk The workspace copy in the browser (spec 036)
+
+Spec 034 left two targets missed: the frame within 0.1 s after a click, and a full load's HTML (849 KB for a Space). The owner chose a copy of the workspace kept in the browser, saved on the device and wiped on sign-out (5 Dec 2026). Constitution 4.3.0, §VI "Workspace copy in the browser", sets its rules. Spec, plan, research (with before/after numbers) and tasks: `specs/036-workspace-copy/`.
+
+| Rule | Where it lives |
+|---|---|
+| The copy is `loadBoardData(member, { scope: 'all' })` for the signed-in member, plus their follows and the task index, split into pieces: one per task (`t:<id>`) and one per other key (`l:<key>`). Each piece has a fingerprint (cyrb53 of its JSON) | `src/lib/workspace/pieces.ts`, `buildCopy` in `src/lib/workspace/server.ts` |
+| A copy is "at" `changeVersion()` + `\|` + `localWrites()`. The server keeps each member's build per key, and the fingerprint lists of their last 10 keys | `copyKey`, `buildCopy`, `fingerprintsAt` in `server.ts` |
+| `POST /api/workspace/sync` with `{ release, at }` or `{ release, have: fingerprints }`: changed pieces and gone ids, or the whole copy when the browser has none or another release. Signed-in members only, no-store | `src/app/api/workspace/sync/route.ts` |
+| The browser keeps the copy in memory and in IndexedDB `momentum-copy`, then sets the cookie `momentum_copy=<member>.<release>`. Any failure (storage refused, a failed read) means no copy, and pages load from the server as before. The first copy is fetched once a page is idle | `src/lib/workspace/client.ts` |
+| Page routes call `pageData(member, { scope })`. When the cookie matches the member and the running release (`.next/BUILD_ID`), the page gets a marker `{ copyPage: 1, scope, at, release, member, today }` with no tasks; otherwise `loadBoardData`. Address checks (`requireSpace`, …) stay on the server, so a hidden Space is still a 404 | `server.ts`; the Space, folder, brand, my-tasks and me routes |
+| `SpacePage`, `BrandPage`, `MyTasksPage` and `MyTasks` are wrappers: `useBoardFromCopy(data)` returns server data as is, or builds the page from the copy with `assembleBoard`. That gives the same keys, order, narrowed lists and task index as `loadBoardData` (`npm run lab:copy` checks every page, and `lab:spaces` runs it too). The scope rule exists twice: SQL on the server (`scopedTaskIds`) and pure in the browser (`scopeTaskIds`). Change both together | `src/components/views/useBoardFromCopy.ts`, `src/lib/workspace/assemble.ts`, `src/lib/workspace/scope.ts`, `scripts/spaces-lab/copy-equal.ts` |
+| Keeping up: a page whose key differs from the copy's starts a sync. The first pulse a page hears (once the copy is ready) is compared with the copy's change number. After that, the board's own refresh (held while someone types) brings a page with a new key. The copy never listens to the pulse on its own | `useBoardFromCopy.ts` |
+| A view's first showing waits until the copy has been at the page's key (one sync at most), so a page never opens on data older than the server's: the board reads some parts, like the saved sort, only on mount. It commits the outline first and draws the board one frame later (R8). Later updates in the same view show the current board while the copy catches up | `copyHasBeenAt` in `client.ts`; `useBoardFromCopy.ts` |
+| Sign-out deletes the database and the cookie (`logout()`); `/api/logout`, typed or posted, also clears the cookie and sends `Clear-Site-Data: "storage"`. A copy saved by another member is wiped when the next member's page reads it | `src/lib/logout.ts`, `src/app/api/logout/route.ts`, `readCopy` in `client.ts` |
+
+Tests: `scripts/spaces-lab/realapp/scenarios-036.cjs`. They check that full loads and clicks carry no tasks; that a colleague's new task, rename and deletion show; that the member's own new task shows at once and after a reload; that sign-out (menu or typed address) wipes the copy; that another member never uses it; and that a hidden Space is still not found. fast-nav reads pages as a device without a copy, and `scripts/perf/nav-speed.cjs` also times full loads with a saved copy.
+
 ## 8. The Islam Check toggle (9-stage vs 8-stage)
 
 Stage 3, `c-check` — Managing Director sign-off on content — is optional.

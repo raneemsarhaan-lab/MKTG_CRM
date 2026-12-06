@@ -1,4 +1,4 @@
-import { loadBoardData } from '@/lib/board-data'
+import { pageData } from '@/lib/workspace/server'
 import { SpacePage } from '@/components/views/SpacePage'
 import { pageMember, requireSpace } from '@/lib/route-access'
 
@@ -12,6 +12,6 @@ export default async function SpaceRoute({ params }: { params: Promise<{ key: st
   const { key } = await params
   const space = await requireSpace(member, key)
   // Spec 034 (R4): only this Space's tasks (and the tasks they link to).
-  const data = await loadBoardData(member, { scope: { space: space.id } })
+  const data = await pageData(member, { scope: { space: space.id } })
   return <SpacePage data={data} spaceId={space.id} />
 }

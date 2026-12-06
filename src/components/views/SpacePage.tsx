@@ -11,6 +11,8 @@
 import { hydrateBoard, pickableTasks } from '@/lib/board-hydrate'
 import { useWithOpenTask } from '@/components/views/useWithOpenTask'
 import { useFreshOnShow } from '@/components/views/useFreshOnShow'
+import { useBoardFromCopy, type PageData } from '@/components/views/useBoardFromCopy'
+import { PageFrame } from '@/components/views/PageFrame'
 import { ViewFieldEditing } from '@/components/fields/ViewFieldEditing'
 import { isMine, useMineScope } from './mine-scope'
 import { setWorkWeekend } from '@/lib/utils'
@@ -38,7 +40,13 @@ import { CalendarView, ListView, TaskPanel, TaskSheet, NodeWorkbook, TaskForm, S
 
 const brandShort = (b: { name: string; short_name?: string | null }) => b.short_name?.trim() || b.name
 
-export function SpacePage({ data: rawData, spaceId, brandId = null }: {
+/** Spec 036: the page from the server's data, or from the workspace copy (its outline while the copy is read). */
+export function SpacePage({ data, ...rest }: { data: PageData; spaceId: string; brandId?: string | null }) {
+  const board = useBoardFromCopy(data)
+  return board ? <SpacePageView data={board} {...rest} /> : <PageFrame kind="board" />
+}
+
+function SpacePageView({ data: rawData, spaceId, brandId = null }: {
   data: BoardData; spaceId: string
   /** Spec 025: a Space › Brand folder — only this brand's tasks in the Space. */
   brandId?: string | null

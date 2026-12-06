@@ -1,6 +1,12 @@
 // Real-app scenarios: publishing dates, automatic due dates, manual override, Settings › Due Dates, board sort.
 module.exports = (EMAIL, psql, ok) => {
   const spaceId = key => psql(`select id from team_spaces where key='${key}'`)
+  // Every task a scenario seeds is dropped when it ends, so runs don't pile cards into the columns.
+  const seeded = []
+  const dropSeeded = () => {
+    const list = seeded.splice(0).map(i => `'${i}'`).join(',')
+    if (list) psql(`update tasks set dropped_at=now() where id in (${list})`)
+  }
   const seed = (name, extra = {}) => {
     const id = psql(`insert into tasks (id,name,brand_id,content_type_label,task_owner_id,assignee_id,initiator_role,nine_stage,status,stage_date,priority,hours_estimate,updated_at,publish_date,due_date,due_manual)
       select gen_random_uuid(), '${name} ' || floor(random()*1e6)::text, (select id from brands order by name limit 1), 'Design',
@@ -9,6 +15,7 @@ module.exports = (EMAIL, psql, ok) => {
         ${extra.publish ? `'${extra.publish}'` : 'null'}, ${extra.due ? `'${extra.due}'` : 'null'}, ${extra.manual ? 'true' : 'false'} returning id`).split(/\n/)[0]
     psql(`insert into task_spaces (task_id, space_id, added_via) values ('${id}', '${spaceId('design')}', 'manual') on conflict do nothing`)
     psql(`update tasks set media_board='design', entry_stage='r-design' where id='${id}'`)
+    seeded.push(id)
     return id
   }
   const dates = id => psql(`select coalesce(publish_date::text,'') || '|' || coalesce(due_date::text,'') || '|' || due_manual from tasks where id='${id}'`)
@@ -21,7 +28,7 @@ module.exports = (EMAIL, psql, ok) => {
     await page.waitForTimeout(1800)
   }
 
-  return [
+  const scenarios = [
     {
       id: 'dates-publish-sets-due-and-manual-override', as: 'admin',
       async run({ page, go }) {
@@ -145,4 +152,5 @@ module.exports = (EMAIL, psql, ok) => {
       },
     },
   ]
+  return scenarios.map(s => ({ ...s, async run(ctx) { try { await s.run(ctx) } finally { dropSeeded() } } }))
 }
