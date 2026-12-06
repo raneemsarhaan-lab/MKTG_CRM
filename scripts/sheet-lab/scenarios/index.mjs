@@ -10,4 +10,5 @@ import { content } from './content.mjs'
 import { columns } from './columns.mjs'
 import { pipeline } from './pipeline.mjs'
 import { frozen } from './frozen.mjs'
-export const SCENARIOS = [...us1, ...us2, ...us3, ...us4, ...us5, ...us6, ...us7, ...cross, ...content, ...columns, ...pipeline, ...frozen]
+import { unclear } from './unclear.mjs'
+export const SCENARIOS = [...us1, ...us2, ...us3, ...us4, ...us5, ...us6, ...us7, ...cross, ...content, ...columns, ...pipeline, ...frozen, ...unclear]

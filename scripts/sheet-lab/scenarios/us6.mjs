@@ -28,8 +28,11 @@ export const us6 = [
     async run(t) {
       t.eq(await t.page.locator('[data-more-panel]').count(), 0, 'the extras start tucked away')
       await t.page.locator('[data-sheet-more]').click()
-      for (const sel of ['[data-columns-button]', '[data-mine]', '[data-show-published]', '[data-show-dropped]', '[data-paste-clips]'])
+      for (const sel of ['[data-columns-button]', '[data-paste-clips]'])
         t.eq(await t.page.locator(`[data-more-panel] ${sel}`).count(), 1, `⋯ holds ${sel}`)
+      // Spec 026, as the live sheet: Mine, Show published and Show dropped are the Data menu's.
+      for (const sel of ['[data-mine]', '[data-show-published]', '[data-show-dropped]'])
+        t.eq(await t.page.locator(`[data-toolbar] ${sel}`).count(), 0, `${sel} is not on the bar`)
       // As the Content sheet: + Column sits on the bar itself.
       t.eq(await t.page.locator('[data-more-panel] [data-add-column]').count(), 0, '+ Column is not in ⋯')
       t.eq(await t.page.locator('[data-toolbar] [data-add-column]').count(), 1, '+ Column is on the bar')
@@ -53,7 +56,9 @@ export const us6 = [
     id: 'us6-5', hash: 'me=lina',
     async run(t) {
       t.eq((await t.rows()).filter(r => r.startsWith('c:')).length, 14, 'the whole video by default')
-      await t.tool('[data-mine]', 'click')
+      await t.page.evaluate(d => document.dispatchEvent(new CustomEvent('momentum:rows-command', { detail: d })), 'mine')
+      await t.idle(150)
+      t.eq(await t.page.getAttribute('[data-video-sheet]', 'data-mine'), 'true', 'Data › Only my rows is on')
       t.eq((await t.rows()).filter(r => r.startsWith('c:')), ['c:c01', 'c:c02', 'c:c05', 'c:c07'], 'Mine: assigned to or owned by Lina')
       t.eq((await t.rows())[0], 'v:v1', 'the video row stays')
     },

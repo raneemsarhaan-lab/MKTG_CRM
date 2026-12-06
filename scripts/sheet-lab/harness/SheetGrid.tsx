@@ -191,6 +191,7 @@ export function SheetGrid(p: SheetGridProps) {
   const tc = useTranslations('sheet.columns')
   const tct = useTranslations('content')
   const tPriority = useTranslations('priority')
+  const tpc = useTranslations('phoneCards')
   const tPri = (k: string) => tPriority(k as 'Normal')
   const typeLook = useTypeLook()
   const cardTypes = useCardFields()?.types
@@ -375,8 +376,6 @@ export function SheetGrid(p: SheetGridProps) {
     const done = counts.find(b => b.key === 'published')!.n
     return (
       <span className="fx-sheet-title fx-vs-band" data-video-band={task.id}>
-        <span className="fx-sheet-caret" role="button" tabIndex={-1} aria-hidden="true"
-              onClick={e => { e.stopPropagation(); p.onToggle(task.id) }}>{row.collapsed ? '▸' : '▾'}</span>
         <b className="fx-sheet-ellipsis fx-vs-band-name" title={task.name}>{task.name}</b>
         <span className="fx-vs-band-n">{t('band.clips', { n: live.length })}</span>
         {live.length > 0 && (
@@ -650,6 +649,23 @@ export function SheetGrid(p: SheetGridProps) {
       }
       return null
     },
+  }
+
+  // Today's sheet look (design/linked-sheet-google.html: "Themes and pillars fold with a − / + box in a thin
+  // gutter left of the row numbers"; Video gets the same): a video folds from a − / + box beside its row
+  // number, with a line along the rows it holds. The number itself is unchanged.
+  const inVideo = new Set<string>()
+  { let open = false; for (const r of p.rows) { if (r.kind === 'video') { open = !r.collapsed; continue } if (r.kind === 'group') open = false; if (open) inVideo.add(r.key) } }
+  const cellRender = model.render
+  model.render = (row, col, ...more) => {
+    const out = cellRender(row, col, ...more)
+    if (col !== 'rowNo') return out
+    const gut = row.kind === 'video'
+      ? <button type="button" tabIndex={-1} className="fx-gs-fold" data-video-fold={row.task.id}
+                aria-label={row.collapsed ? tpc('expand', { name: row.task.name }) : tpc('collapse', { name: row.task.name })}
+                onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); p.onToggle(row.task.id) }}>{row.collapsed ? '+' : '−'}</button>
+      : inVideo.has(row.key) ? <i className="fx-gs-line" aria-hidden="true" /> : null
+    return <><span className="fx-gs-gut">{gut}</span><span className="fx-gs-no">{out}</span></>
   }
 
   // Spec 021 (US4): a field the task's brand has switched off is a hatched, empty cell.
