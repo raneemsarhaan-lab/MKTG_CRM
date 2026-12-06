@@ -34,6 +34,9 @@ import { TaskPanel } from '@/components/views/TaskPanel'
 import { viewTasks, type BoardData, type ViewTask } from '@/components/views/types'
 import { spaceLabel } from '@/components/shared/NavTree/labels'
 import { dtf } from '@/lib/intl-cache'
+import { SortControl } from '@/components/views/SortControl'
+import { useViewState } from '@/components/views/useViewState'
+import { compareTasks, type SortCtx } from '@/lib/sort'
 
 type Group = 'date' | 'brand' | 'space'
 type Item = { kind: 'task'; id: string; day: string | null; task: ViewTask } | { kind: 'todo'; id: string; day: string | null; todo: Todo }
@@ -92,7 +95,19 @@ function MyTasksPageView({ data: rawData, todos: initialTodos, today: realToday 
   ], [tasks, todos, fading])
   const counts = tileCounts(items.map(i => i.day), today)
   const shown = items.filter(i => inTile(i.day, tile, today))
-  const sortIn = (a: Item, b: Item) => (a.day ?? '9999').localeCompare(b.day ?? '9999') || (a.kind === b.kind ? 0 : a.kind === 'task' ? -1 : 1) || name(a).localeCompare(name(b))
+  // Spec 037 (T018): My tasks' own Sort, kept for this person as they go (no Save view here).
+  const sortView = useViewState({ rows: data.viewRows, node: 'me', viewKey: 'list', rights: { kind: 'me', protected: false }, me, type: 'list' })
+  const rules = sortView.shown.sort ?? []
+  const sortCtx = useMemo<SortCtx>(() => {
+    const brandName = new Map(data.brands.map(b => [b.id, b.name]))
+    const memberName = new Map(data.members.map(m => [m.id, m.name]))
+    const fv = new Map<string, Map<string, unknown>>()
+    for (const v of data.fieldValues ?? []) { let x = fv.get(v.task_id); if (!x) fv.set(v.task_id, (x = new Map())); x.set(v.field_id, v.value) }
+    const kind = new Map((data.taskFields ?? []).map(f => [f.id, f.kind]))
+    return { brandName: id => brandName.get(id), memberName: id => memberName.get(id), fieldValue: (t, f) => fv.get(t.id)?.get(f), fieldKind: f => kind.get(f) }
+  }, [data])
+  const byRules = useMemo(() => compareTasks(rules, sortCtx), [rules, sortCtx])
+  const sortIn = (a: Item, b: Item) => (rules.length && a.kind === 'task' && b.kind === 'task' ? byRules(a.task, b.task) : 0) || (a.day ?? '9999').localeCompare(b.day ?? '9999') || (a.kind === b.kind ? 0 : a.kind === 'task' ? -1 : 1) || name(a).localeCompare(name(b))
   const name = (i: Item) => (i.kind === 'task' ? i.task.name : i.todo.name)
   const spaceOf = (x: ViewTask) => data.spaces.find(s => data.taskSpaces.some(r => r.task_id === x.id && r.space_id === s.id))
   const stageName = (s: string) => { const m = STAGE_META[s as StageId]; return m ? (locale.startsWith('ar') ? m.label_ar : m.label_en) : s }
@@ -278,7 +293,9 @@ function MyTasksPageView({ data: rawData, todos: initialTodos, today: realToday 
           <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: 20, fontWeight: 800, color: C.ink, margin: 0, display: 'flex', gap: 10, alignItems: 'baseline' }}>
             {t(`tiles.${tile}`)} <small style={{ fontFamily: 'inherit', fontSize: 13, color: C.muted, fontWeight: 500 }}>{t('sub', { open: shown.length, todos: openTodos })}</small>
           </h2>
-          <span style={{ display: 'inline-flex', gap: 10, alignItems: 'center', fontSize: 12.5, color: C.muted }}>{t('groupBy')}
+          <span style={{ display: 'inline-flex', gap: 10, alignItems: 'center', fontSize: 12.5, color: C.muted }}>
+            <SortControl rules={rules} onChange={r => sortView.change({ sort: r })} fields={data.taskFields ?? []} />
+            {t('groupBy')}
             <span role="group" aria-label={t('groupBy')} style={{ display: 'inline-flex', background: '#F1F1EE', borderRadius: 10, padding: 3 }}>
               {(['date', 'brand', 'space'] as const).map(g => (
                 <button key={g} type="button" aria-pressed={group === g} data-mt-group={g} onClick={() => setGroup(g)}

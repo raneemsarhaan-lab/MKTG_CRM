@@ -110,23 +110,23 @@
 
 **Independent test**: quickstart `us1-same` and `us1-rules`.
 
-- [ ] T012 [US1] Create `src/components/views/SortControl.tsx`, following contracts/ui.md §1:
+- [X] T012 [US1] Create `src/components/views/SortControl.tsx`, following contracts/ui.md §1:
   - **Props**: `rules`, `onChange(rules)`, `fields` (standard plus the custom fields switched on, from `useCardFields()`).
   - **Toolbar button**: `[data-sort-control]`, with `[data-sort-count]`.
   - **Popover**: `SheetPopover`, or a bottom sheet under 600 px. Rule rows: field `select`, direction `select`, ✕ and drag handle (keyboard: Alt+↑/↓ moves a rule). Then `+ Add sort` (max 5) and `Clear`.
   - **Labels**: `sort.*`. RTL-safe.
-- [ ] T013 [P] [US1] Add the `sort.*` strings to `messages/en.json` and `messages/ar.json` (contracts/ui.md §5), with the Arabic terms as `ar.json` uses them today.
-- [ ] T014 [US1] Board, in `src/components/kanban/KanbanBoard.tsx` (L485–540) and `src/components/board/BoardToolbar.tsx` (L34–35, L60):
+- [X] T013 [P] [US1] Add the `sort.*` strings to `messages/en.json` and `messages/ar.json` (contracts/ui.md §5), with the Arabic terms as `ar.json` uses them today.
+- [X] T014 [US1] Board, in `src/components/kanban/KanbanBoard.tsx` (L485–540) and `src/components/board/BoardToolbar.tsx` (L34–35, L60):
   - replace `SortMenu` with `SortControl`;
   - the board's rules = `shown(saved, unsaved).sort ?? [due asc]` from `data.viewSettings`;
   - `sortTasks` uses `compareTasks`.
   - For now `onChange` updates local state and calls `saveUnsaved(node, 'board', { sort })`, debounced 500 ms. US2 adds the Save view button.
   - Keep `src/components/board/SortMenu.tsx` in place but unused, then remove it in T041 once every caller is moved.
-- [ ] T015 [P] [US1] List: in `src/components/views/ListView.tsx`, sort rows with `compareTasks` inside each group, from a `rules` prop. In `SpacePage.tsx` (L152–156) and `BrandPage.tsx` (L176–184), pass the view's rules and show `SortControl` in the List toolbar.
-- [ ] T016 [P] [US1] Calendar: in `src/components/views/CalendarView.tsx` (L115, L127), order chips inside a day and in "No date" by `compareTasks(rules)`, instead of name only. Add `SortControl` to its toolbar.
-- [ ] T017 [US1] Saved views: in `src/lib/view-config.ts` `applyView` (L231–262), sort with `compareTasks`. In the `ViewHost` config bar (L579–596), show `SortControl` for **every** view type (board and calendar included) instead of the Sort select. Apply a view's rules in `SpacePage`, `BrandPage` and `MyTasks` for every type (FR-010).
-- [ ] T018 [US1] My tasks (`src/components/me/MyTasks.tsx` L95–111) and `/my-tasks` (`src/components/mytasks/MyTasksPage.tsx` L95): use node `me` and `SortControl`. Changes save automatically through `saveUnsaved('me', …)`, with no Save view button. The board passes `boardKey='me'` (fixes the shared `'board'` key).
-- [ ] T019 [US1] Add the blocks `us1-same` and `us1-rules` to `sort-and-views.cjs`:
+- [X] T015 [P] [US1] List: in `src/components/views/ListView.tsx`, sort rows with `compareTasks` inside each group, from a `rules` prop. In `SpacePage.tsx` (L152–156) and `BrandPage.tsx` (L176–184), pass the view's rules and show `SortControl` in the List toolbar.
+- [X] T016 [P] [US1] Calendar: in `src/components/views/CalendarView.tsx` (L115, L127), order chips inside a day and in "No date" by `compareTasks(rules)`, instead of name only. Add `SortControl` to its toolbar.
+- [X] T017 [US1] Saved views: in `src/lib/view-config.ts` `applyView` (L231–262), sort with `compareTasks`. In the `ViewHost` config bar (L579–596), show `SortControl` for **every** view type (board and calendar included) instead of the Sort select. Apply a view's rules in `SpacePage`, `BrandPage` and `MyTasks` for every type (FR-010).
+- [X] T018 [US1] My tasks (`src/components/me/MyTasks.tsx` L95–111) and `/my-tasks` (`src/components/mytasks/MyTasksPage.tsx` L95): use node `me` and `SortControl`. Changes save automatically through `saveUnsaved('me', …)`, with no Save view button. The board passes `boardKey='me'` (fixes the shared `'board'` key).
+- [X] T019 [US1] Add the blocks `us1-same` and `us1-rules` to `sort-and-views.cjs`:
   - `us1-same`: the field lists match across Board, List, Sheet, Calendar, My tasks and the brand page, including the custom field.
   - `us1-rules`: Publishing date descending plus Name ascending; drag; Clear. Check the order in every column, empty dates last and the Urgent card first, and that re-ordering takes under 100 ms (time the `[data-card-id]` order change after the click).
 
@@ -138,26 +138,34 @@
 
 **Independent test**: quickstart `us2-*`.
 
-- [ ] T020 [US2] Create `src/components/views/SaveViewButton.tsx`, following contracts/ui.md §2:
+- [X] T020 [US2] Create `src/components/views/SaveViewButton.tsx`, following contracts/ui.md §2:
   - **Props**: `dirty`, `maySave`, `onSave`, `onSaveNew(name, isPrivate)`, `onRevert`, `hidden` (for My tasks).
   - **States**: a split button with its menu, or "Save as new view" plus "Revert" when it may not save.
   - **Save as new view**: a dialog with Name and a Private switch that starts on.
   - **Toasts**: `views.saved` and `views.protectedNote`.
-- [ ] T021 [P] [US2] Add the `views.saveView`, `saveNew`, `revert`, `saveHint`, `saveNewHint`, `saved` and `protectedNote` strings to EN and AR.
-- [ ] T022 [US2] Board: in `KanbanBoard.tsx`, move filters (L300–380), Mine/Everyone (L467, L476) and group by brand (L469–472) from localStorage into the unsaved change (`saveUnsaved(node, 'board', { filters, scope, byBrand, sort })`).
+- [X] T021 [P] [US2] Add the `views.saveView`, `saveNew`, `revert`, `saveHint`, `saveNewHint`, `saved` and `protectedNote` strings to EN and AR.
+- [X] T022 [US2] Board: in `KanbanBoard.tsx`, move filters (L300–380), Mine/Everyone (L467, L476) and group by brand (L469–472) from localStorage into the unsaved change (`saveUnsaved(node, 'board', { filters, scope, byBrand, sort })`).
   - **First load** (R5): if there's no server value and localStorage has one, adopt it once by saving it as the unsaved change. Leave the localStorage keys in place.
   - **Save view button**: show it in the board toolbar, wired to `saveViewSettings`, `revertView` and `saveView` (new view).
   - **After a save or revert**: `router.refresh()`.
-- [ ] T023 [US2] `ViewHost.tsx`:
+- [X] T023 [US2] `ViewHost.tsx`:
   - **Unsaved changes**: replace the in-memory draft (L119) with the server unsaved change (`data.viewSettings.unsaved['v:<id>']`, or the built-in key), and save it debounced.
   - **Save view button**: show it in the config bar for built-in tabs and saved views.
   - **Read-only text**: remove the old read-only text (`views.readOnlyView`). A protected view now offers Save as new view instead.
-- [ ] T024 [US2] Space settings › Views (`src/components/spaces/SpaceSettings.tsx` L382–385): edit Default sort as rules with `SortControl`. It reads and writes the Board's saved settings (through `updateSpaceSettings` → T011), so both show the same sort.
-- [ ] T025 [US2] Add the blocks `us2-unsaved`, `us2-save`, `us2-revert`, `us2-save-new`, `us2-filters` and `bugs` (the Revert part) to `sort-and-views.cjs`, following quickstart.md:
+- [X] T024 [US2] Space settings › Views (`src/components/spaces/SpaceSettings.tsx` L382–385): edit Default sort as rules with `SortControl`. It reads and writes the Board's saved settings (through `updateSpaceSettings` → T011), so both show the same sort.
+- [X] T025 [US2] Add the blocks `us2-unsaved`, `us2-save`, `us2-revert`, `us2-save-new`, `us2-filters` and `bugs` (the Revert part) to `sort-and-views.cjs`, following quickstart.md:
   - use two browser contexts per person to prove "on every device";
   - read `view_settings` from the DB to prove nothing is left behind after Revert.
 
 **Checkpoint**: US1 and US2 make the MVP.
+
+> **Done (US1 + US2), as built**: strings are `sorting.*` and `viewSave.*` (not `sort.*` / `views.*`). The checks in
+> `scripts/spreadsheet-lab/realapp/sort-and-views.cjs` are `us1-board-sort`, `us1-fields-and-rules`, `us1-calendar`,
+> `us1-list-view`, `us1-my-tasks`, `us2-save-view`, `us2-save-as-new`, `us2-protected` and `us2-space-default` (42 checks).
+> Not measured yet: the under-100 ms re-order timing (T019) and two devices per person (T025); both go in T040.
+> Also fixed on the way: visitors of a Space open to everyone can keep their own view changes (`src/lib/view-access.ts`),
+> and "Save as new view" opens the new tab in place (ViewHost `onCreated`).
+
 
 ## Phase 5: User Story 3 – Private and Protect (P2)
 

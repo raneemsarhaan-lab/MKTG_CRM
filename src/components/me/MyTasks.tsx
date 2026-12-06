@@ -7,6 +7,7 @@
  * Handed off. The List groups them as Working on, Handed off · I own it,
  * Planning and Published.
  */
+import { builtinInfo, savedViewInfo } from '@/lib/view-settings'
 import { hydrateBoard } from '@/lib/board-hydrate'
 import { useWithOpenTask } from '@/components/views/useWithOpenTask'
 import { useFreshOnShow } from '@/components/views/useFreshOnShow'
@@ -93,6 +94,7 @@ function MyTasksView({ data: rawData }: { data: BoardData }) {
         { key: 'sheet', label: tv('sheet') },
       ]}
       node="me"
+      viewState={{ rows: data.viewRows, me: data.currentUser, legacyBoardSort: data.boardSorts.me ?? data.boardSorts.board }}
       viewTypes={['list', 'calendar', 'board', 'sheet']}
       options={viewOptions(data, tasks)}
       fields={fieldsSetup(data, tasks)}
@@ -105,7 +107,9 @@ function MyTasksView({ data: rawData }: { data: BoardData }) {
         const order = view ? applyView(tasks, view.config, fv.valueOf).map(x => x.id) : null
         const narrow = (g: ViewTask[]) => (ids && order ? g.filter(x => ids.has(x.id)).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)) : g)
         const groups = baseGroups.map(([l, g]) => [l, narrow(g)] as [string, ViewTask[]])
-        if (tab === 'board') return <BoardView key={`${show}${view?.id ?? ''}`} data={data} scopeTasks={ids ? (x: Task) => scope(x) && ids.has(x.id) : scope} />
+        // Spec 037: My tasks has its own board sort (it used to share the main board's); its tabs are personal.
+        if (tab === 'board') return <BoardView key={`${show}${view?.id ?? ''}`} data={data} scopeTasks={ids ? (x: Task) => scope(x) && ids.has(x.id) : scope} boardKey="me"
+          viewInfo={view ? savedViewInfo(view.saved, data.currentUser) : builtinInfo('me', 'board', data.viewRows)} />
         // FR-013b: the same groups as the List, with a private My notes column.
         // T081: My tasks' Sheet is my own workbook: the Tasks tab (with My notes), then my blank tabs.
         if (tab === 'sheet') return <><NodeWorkbook key={view?.id} data={data} node="me"

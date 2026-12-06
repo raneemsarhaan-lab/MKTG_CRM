@@ -13,6 +13,12 @@
  * "+ View". A saved view keeps a view type and a config (filters, group, sort,
  * Sheet fields) edited in the bar above it; its tab key is `v:<id>`.
  */
+import { SortControl } from './SortControl'
+import { SaveViewButton } from './SaveViewButton'
+import { useViewState, ViewStateContext, type ViewState } from './useViewState'
+import { builtinInfo, configToPatch, savedViewInfo, settingsToConfig, type ViewInfo, type ViewRows, type ViewSettingsJson } from '@/lib/view-settings'
+import { fromLegacySort } from '@/lib/sort'
+import type { TaskFieldDef } from '@/types/index'
 import { useShowPublished } from '@/lib/use-show-published'
 import { SheetBarMine } from './SheetBarControls'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -42,7 +48,9 @@ export interface SimpleHeader {
 }
 
 export interface ViewTab { key: string; label: string; disabled?: boolean; note?: string }
-export interface OpenView { id: string; type: ViewType; config: ViewConfig }
+export interface OpenView { id: string; type: ViewType; config: ViewConfig
+  /** Spec 037: the saved view itself (who owns it, whether this person made it), for its rights. */
+  saved: SavedView }
 export interface ViewOptions {
   brand: { id: string; name: string }[]
   assignee: { id: string; name: string }[]
@@ -102,11 +110,13 @@ interface ViewHostProps {
   simple?: SimpleHeader
   /** QA 26 Nov 2026 (F12): the page's Mine (shared with its Board and Sheet), shown on List, Calendar and Workload. */
   mine?: { on: boolean; toggle(): void; me: { name: string; color?: string; avatar_url?: string } }
+  /** Spec 037: the page's view rows and who is looking (saved settings, unsaved changes, Save view). */
+  viewState?: { rows: ViewRows | undefined; me: { id: string; access?: string | null }; defaults?: Partial<Record<string, ViewSettingsJson>>; legacyBoardSort?: string | null }
 }
 
 const pill: React.CSSProperties = { border: `1px solid ${PIPE.border}`, background: '#FFFFFF', borderRadius: 8, padding: '5px 9px', fontFamily: 'inherit', fontSize: 12, fontWeight: 600, color: PIPE.ink, cursor: 'pointer' }
 
-export function ViewHost({ crumbs, title, tag, color, mark, sub, actions, tabs, render, node, viewTypes, options, lead = false, fields: fieldSetup, defaultTab, initialPrefs, sections, noViews = false, builtInFields, fieldPicker, simple, mine }: ViewHostProps) {
+export function ViewHost({ crumbs, title, tag, color, mark, sub, actions, tabs, render, node, viewTypes, options, lead = false, fields: fieldSetup, defaultTab, initialPrefs, sections, noViews = false, builtInFields, fieldPicker, simple, mine, viewState }: ViewHostProps) {
   // Sheet look (25 Nov 2026): where a sheet puts its "Saved" and its tools, in this header.
   const [statusSlot, setStatusSlot] = useState<HTMLElement | null>(null)
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null)
@@ -193,6 +203,20 @@ export function ViewHost({ crumbs, title, tag, color, mark, sub, actions, tabs, 
   }, [tab, node, views]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const open = views.find(v => savedKey(v) === tab) ?? null
+  /**
+   * Spec 037: the open view's state, the ClickUp way (one per page, shared with the board, list or calendar it
+   * shows): what shows is this person's unsaved change, or the view's saved settings.
+   */
+  const vMe = viewState?.me ?? { id: '', access: 'user' }
+  const vInfo: ViewInfo = open && viewState ? savedViewInfo(open, vMe) : builtinInfo(node ?? 'everything', tab, viewState?.rows)
+  const hostView = useViewState({
+    rows: viewState?.rows, node: vInfo.node, viewKey: vInfo.key, rights: vInfo, me: vMe, type: (open?.type ?? tab) as ViewType,
+    savedFallback: vInfo.saved ?? viewState?.defaults?.[tab],
+    legacyUnsavedSort: !open && tab === 'board' ? fromLegacySort(viewState?.legacyBoardSort) : null,
+    // Save as new view: the new tab is added and opened like one made with + View.
+    onCreated: key => reload(key),
+  })
+  const hostOn = !!viewState && !!node
   // The simple header is the Sheet view's (built-in or saved) on the pages that offer it.
   const isSimple = !!simple && (open ? open.type : tab) === 'sheet' && !noViews
   // User, 25 Nov 2026: the breadcrumb header (Spaces / Content ☆ • Saved) is on every view of these pages;
@@ -220,7 +244,7 @@ export function ViewHost({ crumbs, title, tag, color, mark, sub, actions, tabs, 
     }
   }
   const menuAt = (e: React.MouseEvent<HTMLElement>) => { const r = e.currentTarget.getBoundingClientRect(); return { x: r.left, y: r.bottom + 4 } }
-  const config = open ? drafts[open.id] ?? cleanConfig(open.config) : null
+  const config = open ? (hostOn ? settingsToConfig(hostView.shown, cleanConfig(open.config)) : drafts[open.id] ?? cleanConfig(open.config)) : null
   const mayChange = (v: SavedView) => (v.owner_id ? true : !!v.mine || lead)
   const typeLabel = (k: string) => tabs.find(x => x.key === k)?.label ?? t(k as 'list')
   // The Fields button (spec 023): a saved view keeps its fields in its config (saved with Save);
@@ -236,7 +260,7 @@ export function ViewHost({ crumbs, title, tag, color, mark, sub, actions, tabs, 
     ? shownFields(open ? config?.fields : prefs.fields?.[tab], viewType, fieldSetup.custom, new Set(fieldSetup.typesOnPage), fieldSetup.links)
     : undefined
   function setShown(keys: string[]) {
-    if (open && config) { setDrafts(d => ({ ...d, [open.id]: { ...config, fields: keys } })); return }
+    if (open && config) { if (hostOn) hostView.change({ fields: keys }); else setDrafts(d => ({ ...d, [open.id]: { ...config, fields: keys } })); return }
     const next = { ...prefsRef.current, fields: { ...(prefsRef.current.fields ?? {}), [tab]: keys } }
     prefsEdits.current++
     prefsRef.current = next
@@ -451,7 +475,8 @@ export function ViewHost({ crumbs, title, tag, color, mark, sub, actions, tabs, 
         <ConfigBar
           view={open} config={config} options={options} editable={mayChange(open)} dirty={!!drafts[open.id]} picker={fieldPicker}
           first={views[0]?.id === open.id} last={views[views.length - 1]?.id === open.id}
-          onChange={c => setDrafts(d => ({ ...d, [open.id]: c }))}
+          host={hostOn ? hostView : undefined} sortFields={fieldSetup?.custom}
+          onChange={c => (hostOn ? hostView.change(configToPatch(c)) : setDrafts(d => ({ ...d, [open.id]: c })))}
           onSave={async () => {
             const r = await saveView({ id: open.id, node: open.node, type: open.type, name: open.name, config, personal: !!open.owner_id }).catch(() => null)
             if (!r?.success) { setSay(t('notSaved', { reason: r?.error ?? 'generic' })); return }
@@ -474,9 +499,18 @@ export function ViewHost({ crumbs, title, tag, color, mark, sub, actions, tabs, 
           }}
         />
       )}
+      {hostOn && !open && (tab === 'list' || tab === 'calendar') && (
+        <div data-view-sortbar="" className="fx-view-sortbar">
+          <SortControl rules={hostView.shown.sort ?? []} onChange={r => hostView.change({ sort: r })} fields={fieldSetup?.custom ?? []} />
+          <span style={{ flex: 1 }} />
+          <SaveViewButton view={hostView} />
+        </div>
+      )}
       {say && <div role="status" data-view-say style={{ padding: '6px 38px', fontSize: 12, color: PIPE.textSecondary }}>{say}</div>}
       <div role="tabpanel" data-view={open ? open.type : tab} data-saved-view={open?.id} style={{ flex: 1, minWidth: 0 }}>
-        {open && config ? render(open.type, { id: open.id, type: open.type, config }, shown) : render(tab, undefined, shown)}
+        <ViewStateContext.Provider value={hostOn ? hostView : null}>
+          {open && config ? render(open.type, { id: open.id, type: open.type, config, saved: open }, shown) : render(tab, undefined, shown)}
+        </ViewStateContext.Provider>
       </div>
     </div>
     </ViewChromeContext.Provider>
@@ -532,8 +566,10 @@ function NewView({ types, typeLabel, onCreate, onCancel }: {
   )
 }
 
-function ConfigBar({ view, config, options, editable, dirty, first, last, onChange, onSave, onDelete, onMove, picker }: {
+function ConfigBar({ view, config, options, editable, dirty, first, last, onChange, onSave, onDelete, onMove, picker, host, sortFields }: {
   view: SavedView; config: ViewConfig; options: ViewOptions; editable: boolean; dirty: boolean; first: boolean; last: boolean; picker?: FieldPicker
+  /** Spec 037: the view's state (Sort rules, Save view); without it the old draft-and-Save applies. */
+  host?: ViewState; sortFields?: TaskFieldDef[]
   onChange: (c: ViewConfig) => void; onSave: () => void; onDelete: () => void; onMove: (dir: -1 | 1) => void
 }) {
   const t = useTranslations('views')
@@ -585,7 +621,10 @@ function ConfigBar({ view, config, options, editable, dirty, first, last, onChan
           </select>
         </label>
       )}
-      {(view.type === 'list' || view.type === 'sheet') && (
+      {host && view.type !== 'board' && (
+        <SortControl rules={host.shown.sort ?? []} onChange={r => host.change({ sort: r })} fields={sortFields ?? []} />
+      )}
+      {!host && (view.type === 'list' || view.type === 'sheet') && (
         <label style={{ fontSize: 12, color: PIPE.textMuted, display: 'inline-flex', gap: 6, alignItems: 'center' }}>{t('sort')}
           <select data-view-sort value={config.sort ?? ''} style={sel} onChange={e => onChange({ ...config, sort: (e.target.value || null) as ViewConfig['sort'] })}>
             <option value="">{t('sortDefault')}</option>
@@ -596,7 +635,14 @@ function ConfigBar({ view, config, options, editable, dirty, first, last, onChan
       )}
       <span style={{ flex: 1 }} />
       {filterCount(config) > 0 && <span style={{ fontSize: 11.5, color: PIPE.textMuted }}>{t('filters')} · {filterCount(config)}</span>}
-      {editable ? (
+      {host && view.type !== 'board' && <span style={{ position: 'relative', zIndex: 31 }}><SaveViewButton view={host} defaultName={view.name} /></span>}
+      {host ? (editable && (
+        <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', position: 'relative', zIndex: 31 }}>
+          <button type="button" style={pill} aria-label={t('moveLeft')} disabled={first} onClick={() => onMove(-1)}>‹</button>
+          <button type="button" style={pill} aria-label={t('moveRight')} disabled={last} onClick={() => onMove(1)}>›</button>
+          <button type="button" data-view-delete style={pill} onClick={onDelete}>{t('deleteView')}</button>
+        </span>
+      )) : editable ? (
         // Above any open filter menu, so a menu from the row above never covers Save.
         <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', position: 'relative', zIndex: 31 }}>
           <button type="button" style={pill} aria-label={t('moveLeft')} disabled={first} onClick={() => onMove(-1)}>‹</button>

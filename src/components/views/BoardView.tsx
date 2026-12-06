@@ -9,9 +9,12 @@
 import { KanbanBoard } from '@/components/kanban/KanbanBoard'
 import type { ContentTheme, Task } from '@/types/index'
 import type { BoardData } from './types'
+import type { ViewInfo } from '@/lib/view-settings'
 import { ShownFieldsProvider } from '@/components/fields/CardFields'
 
-export function BoardView({ data, scopeTasks, spaceId, start = 'board', sheetScope, themeScope, boardKey, fields, defaultBrandId }: {
+export function BoardView({ data, scopeTasks, spaceId, start = 'board', sheetScope, themeScope, boardKey, fields, defaultBrandId, viewInfo }: {
+  /** Spec 037: which view this board is (the page's Board tab or a saved Board view). */
+  viewInfo?: ViewInfo
   /** QA 26 Nov 2026 (F04): a Space › Brand folder's or Brand page's brand, for new tasks. */
   defaultBrandId?: string | null
   /** Spec 023: what the page's Fields button shows on cards. */
@@ -37,6 +40,7 @@ export function BoardView({ data, scopeTasks, spaceId, start = 'board', sheetSco
       themeScope={themeScope}
       boardKey={boardKey}
       defaultBrandId={defaultBrandId}
+      viewInfo={viewInfo}
     />
     </ShownFieldsProvider>
   )

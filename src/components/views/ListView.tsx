@@ -26,6 +26,8 @@ import { TypeIcon } from '@/components/types/TypeIcon'
 import { TagChip } from '@/components/tags/TagPicker'
 import { CardEditTarget } from '@/components/fields/CardEditor'
 import { useCardFields } from '@/components/fields/CardFields'
+import { useHostView } from './useViewState'
+import { sortByRules, type SortCtx } from '@/lib/sort'
 
 type Group = 'brand' | 'project' | 'stage' | 'statusGroup'
 
@@ -76,7 +78,25 @@ export function ListView({ tasks, brands, members, slaConfig, today, canGroupByB
   const tg = useTranslations('statusGroups')
   const [group, setGroup] = useState<Group>(initialGroup ?? (projectGroups ? 'project' : canGroupByBrand ? 'brand' : 'stage'))
   const byId = useMemo(() => new Map(members.map(m => [m.id, m])), [members])
-  const live = tasks.filter(x => !x.dropped_at)
+  // Spec 037: the view's Sort rules order the rows inside every group.
+  const hostView = useHostView()
+  const rules = hostView?.shown.sort ?? []
+  const cardCtx = useCardFields()
+  const sortCtx = useMemo<SortCtx>(() => {
+    const brandName = new Map(brands.map(b => [b.id, b.name]))
+    const memberName = new Map(members.map(m => [m.id, m.name]))
+    const themeName = new Map((cardCtx?.themes ?? []).map(th => [th.id, th.name]))
+    const defs = custom?.fields ?? cardCtx?.fields ?? []
+    const kind = new Map(defs.map(f => [f.id, f.kind]))
+    const choice = new Map(defs.map(f => [f.id, new Map((f.options?.choices ?? []).map((c, i) => [c.id, i]))]))
+    return {
+      stageIndex: t => (spaceStages?.own ? spaceStages.entries.findIndex(e => e.id === spaceStages.of(t as ViewTask)?.id) : NINE_STAGE.indexOf(t.status as StageId)),
+      brandName: id => brandName.get(id), memberName: id => memberName.get(id), themeName: id => themeName.get(id),
+      fieldValue: (t, fid) => custom?.values.get(t.id)?.get(fid) ?? cardCtx?.values.get(t.id)?.get(fid),
+      fieldKind: fid => kind.get(fid), choiceIndex: (fid, o) => choice.get(fid)?.get(o) ?? 999,
+    }
+  }, [brands, members, custom, cardCtx, spaceStages])
+  const live = useMemo(() => sortByRules(tasks.filter(x => !x.dropped_at), rules, sortCtx), [tasks, rules, sortCtx])
   const name = (s: StageId) => stageName?.(s) ?? STAGE_META[s]?.label_en ?? s
 
   // By project: a project's name is the heading (one heading per name, so a theme used on several
@@ -101,7 +121,7 @@ export function ListView({ tasks, brands, members, slaConfig, today, canGroupByB
     }
     const order = (x: ViewTask) => projectGroups?.spacesOf(x.id)[0]?.name ?? '\uffff'
     const when = (x: ViewTask) => x.publish_date ?? x.due_date ?? '9999'
-    const sorted = (list: ViewTask[]) => [...list].sort((a, b) => order(a).localeCompare(order(b)) || when(a).localeCompare(when(b)) || a.name.localeCompare(b.name))
+    const sorted = (list: ViewTask[]) => rules.length ? list : [...list].sort((a, b) => order(a).localeCompare(order(b)) || when(a).localeCompare(when(b)) || a.name.localeCompare(b.name))
     return [
       ...[...names].sort((a, b) => a[1].localeCompare(b[1])).map(([k, n]) => ({ key: `p:${k}`, head: head(k, n), rows: sorted(live.filter(x => !!x.project?.name && key(x) === k)) })),
       { key: 'p:', head: <span data-project-group="">{projectGroups?.noProject ?? ''}</span>, rows: sorted(live.filter(x => !x.project?.name)) },

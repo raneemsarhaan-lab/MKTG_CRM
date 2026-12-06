@@ -56,11 +56,14 @@ import {
 } from './BoardFilters'
 import { BoardHeader } from '@/components/board/BoardHeader'
 import { BoardToolbar } from '@/components/board/BoardToolbar'
-import { setBoardSort } from '@/actions/views'
 import { defaultAssigneeFor } from '@/lib/spaces'
 import { isLinkedMedia } from '@/lib/media'
 import { MediaIndexContext, MediaPanelSection, buildMediaIndex } from '@/components/media/MediaLinks'
-import { SortMenu, sortTasks, DEFAULT_SORT, SORT_KEYS, type SortKey } from '@/components/board/SortMenu'
+import { SortControl } from '@/components/views/SortControl'
+import { SaveViewButton } from '@/components/views/SaveViewButton'
+import { useHostView, useViewState } from '@/components/views/useViewState'
+import { builtinInfo } from '@/lib/view-settings'
+import { fromLegacySort, sortByRules, type SortCtx } from '@/lib/sort'
 import { UserMenu } from '@/components/shared/UserMenu'
 import { HeroCards } from './HeroCards'
 import { InboxButton } from '@/components/inbox/InboxButton'
@@ -165,6 +168,10 @@ interface KanbanBoardProps {
   boardKey?: string
   /** The member's saved sort per board. */
   boardSorts?: Record<string, string>
+  /** Spec 037: views' saved settings and this member's unsaved changes (BoardData.viewRows). */
+  viewRows?: import('@/lib/view-settings').ViewRows
+  /** Spec 037: which view this board is (a page's Board tab, or a saved Board view); derived from boardKey when left out. */
+  viewInfo?: import('@/lib/view-settings').ViewInfo
   /** Spec 022 (US4): Space stages and tasks' sub-stages. */
   spaceStages?: SpaceStage[]
   taskSpaceStages?: TaskSpaceStage[]
@@ -238,6 +245,8 @@ function KanbanBoardInner({
   dueRule,
   boardKey,
   boardSorts,
+  viewRows,
+  viewInfo,
   spaceStages = [],
   taskSpaceStages = [],
   taskIndex = null,
@@ -310,6 +319,24 @@ function KanbanBoardInner({
   const [filters, setFilters] = useState<BoardFilterState>(() =>
     filtersFromParams(surface === 'sheets' ? new URLSearchParams() : searchParams))
 
+  /**
+   * Spec 037 (the ClickUp way): this board is a view. Its sort, quick filters, Mine / Everyone and group by brand
+   * are the person's unsaved change (kept on the server) until they Save view, Save as new view or Revert.
+   */
+  const sortBoard = boardKey ?? (spaceId ? `space:${spaceId}` : 'board')
+  const vInfo = useMemo(() => viewInfo ?? builtinInfo(sortBoard === 'board' ? 'everything' : sortBoard, 'board', viewRows), [viewInfo, sortBoard, viewRows])
+  const spaceDefaultSort = spaceId ? spaces.find(x => x.id === spaceId)?.settings.views.sort : undefined
+  const ownView = useViewState({
+    rows: viewRows, node: vInfo.node, viewKey: vInfo.key, rights: vInfo, me: currentUser, type: 'board',
+    savedFallback: vInfo.saved ?? { sort: fromLegacySort(spaceDefaultSort ?? 'due') ?? [] },
+    // The board sort each person had picked becomes their unsaved change (day one: nobody's order moves).
+    legacyUnsavedSort: vInfo.kind === 'saved' ? null : fromLegacySort(boardSorts?.[sortBoard]),
+  })
+  // On a page with views, the page's open view is shared (one state for the board and its bars).
+  const hostView = useHostView()
+  const boardView = surface === 'view' && hostView ? hostView : ownView
+  const sortRules = boardView.shown.sort ?? []
+
   // My Board's "+ Add task" links here with ?new=1 — open the composer on
   // arrival so the action works from off-board.
   const wantsNewTask = searchParams.get('new') === '1'
@@ -366,12 +393,23 @@ function KanbanBoardInner({
     if (!filtersLoaded.current) {
       filtersLoaded.current = true
       try {
-        const stored = window.localStorage.getItem(filtersKey)
         const fromUrl = !embedded && activeFilterCount(filtersFromParams(searchParams)) > 0
-        if (stored && !fromUrl) { setFilters(filtersFromParams(new URLSearchParams(stored))); return }
+        // Spec 037: the person's filters follow them (server); a device's old ones are adopted once.
+        const onServer = boardView.shown.boardFilters
+        const stored = onServer ?? window.localStorage.getItem(filtersKey)
+        if (stored && !fromUrl) {
+          setFilters(filtersFromParams(new URLSearchParams(stored)))
+          if (onServer === undefined) boardView.change({ boardFilters: stored })
+          return
+        }
       } catch { /* private mode */ }
     }
-    try { const u = new URL('http://x/'); writeFiltersToUrl(u, filters); window.localStorage.setItem(filtersKey, u.search.slice(1)) } catch { /* private mode */ }
+    try {
+      const u = new URL('http://x/'); writeFiltersToUrl(u, filters)
+      const qs = u.search.slice(1)
+      window.localStorage.setItem(filtersKey, qs)
+      if (qs !== (boardView.shown.boardFilters ?? '')) boardView.change({ boardFilters: qs })
+    } catch { /* private mode */ }
   }, [filters, filtersKey]) // eslint-disable-line react-hooks/exhaustive-deps
   // replaceState, not pushState: a filter is a refinement of this page, not
   // a place to go Back to. Typing in search is debounced, and the write is
@@ -468,12 +506,22 @@ function KanbanBoardInner({
   // QA 26 Nov 2026 (F13): group a column's cards by brand (Display options), remembered per page.
   const byBrandKey = `momentum.byBrand.${pageKey ?? 'board'}`
   const [byBrand, setByBrand] = useState(false)
-  useEffect(() => { try { setByBrand(window.localStorage.getItem(byBrandKey) === '1') } catch { /* private mode */ } }, [byBrandKey])
-  const chooseByBrand = (v: boolean) => { setByBrand(v); try { window.localStorage.setItem(byBrandKey, v ? '1' : '0') } catch { /* private mode */ } }
+  useEffect(() => {
+    // Spec 037: the person's choice follows them (server); this device's old one is the fallback.
+    if (boardView.shown.byBrand !== undefined) { setByBrand(boardView.shown.byBrand); return }
+    try { setByBrand(window.localStorage.getItem(byBrandKey) === '1') } catch { /* private mode */ }
+  }, [byBrandKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const chooseByBrand = (v: boolean) => { setByBrand(v); boardView.change({ byBrand: v }); try { window.localStorage.setItem(byBrandKey, v ? '1' : '0') } catch { /* private mode */ } }
   // Owner, 1 Dec 2026: published tasks are hidden until Settings › Show published (the page header).
   const [showPublished] = useShowPublished()
   // QA 26 Nov 2026 (F12): the same Mine as the page's List and Calendar views (useMineScope).
-  const [scope, chooseScope] = useMineScope(scopeKey, hosted || pageKey ? 'team' : 'me')
+  const [scope, chooseScopeLocal] = useMineScope(scopeKey, hosted || pageKey ? 'team' : 'me')
+  // Spec 037: Mine / Everyone is part of the person's view too (it was kept on one device).
+  const chooseScope = (s: 'me' | 'team') => { chooseScopeLocal(s); boardView.change({ scope: s === 'me' ? 'mine' : 'everyone' }) }
+  useEffect(() => {
+    const want = boardView.shown.scope === 'mine' ? 'me' : boardView.shown.scope === 'everyone' ? 'team' : null
+    if (want && want !== scope) chooseScopeLocal(want)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
    * How a column orders its own cards (spec: multiple sort options,
@@ -482,19 +530,20 @@ function KanbanBoardInner({
    * 'due', so there is no first-paint flash while this settles.
    */
   // Saved per person per board, on the server, so it follows them across sessions and devices.
-  const board = boardKey ?? (spaceId ? `space:${spaceId}` : 'board')
-  const savedSort = boardSorts?.[board]
-  // Spec 024 (§5): a Space's default sort, until the member picks their own.
-  const spaceSort = spaceId ? spaces.find(x => x.id === spaceId)?.settings.views.sort : undefined
-  const [sortBy, setSortBy] = useState<SortKey>(savedSort && (SORT_KEYS as string[]).includes(savedSort) ? savedSort as SortKey : spaceSort ?? DEFAULT_SORT)
-  function chooseSort(next: SortKey) {
-    setSortBy(next)
-    void setBoardSort(board, next === DEFAULT_SORT ? null : next)
-  }
-  function resetSort() {
-    setSortBy(DEFAULT_SORT)
-    void setBoardSort(board, null)
-  }
+  // Spec 037: the sort is the view's sort rules (see `view` above); "Clear" keeps the page's own order.
+  const sortCtx = useMemo<SortCtx>(() => {
+    const brandName = new Map(brands.map(b => [b.id, b.name]))
+    const memberName = new Map(members.map(m => [m.id, m.name]))
+    const themeName = new Map(themes.map(th => [th.id, th.name]))
+    const fieldKind = new Map((cardFieldCtx?.fields ?? []).map(f => [f.id, f.kind]))
+    const choice = new Map((cardFieldCtx?.fields ?? []).map(f => [f.id, new Map((f.options?.choices ?? []).map((c, i) => [c.id, i]))]))
+    return {
+      stageIndex: t => (ss ? ss.entries.findIndex(e => e.id === ss.of(t as FullTask)?.id) : ALL_STAGES.indexOf(t.status as StageId)),
+      brandName: id => brandName.get(id), memberName: id => memberName.get(id), themeName: id => themeName.get(id),
+      fieldValue: (t, fid) => cardFieldCtx?.values.get(t.id)?.get(fid),
+      fieldKind: fid => fieldKind.get(fid), choiceIndex: (fid, o) => choice.get(fid)?.get(o) ?? 999,
+    }
+  }, [brands, members, themes, cardFieldCtx, ss]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
    * Dropped clips (spec 008 FR-060) leave the board, the metrics, the alerts,
@@ -527,17 +576,17 @@ function KanbanBoardInner({
   const tasksByStage = useMemo(() => {
     const map: Record<string, FullTask[]> = {}
     ALL_STAGES.forEach(s => { map[s] = [] })
-    sortTasks(filteredTasks, sortBy).forEach(t => { if (map[t.status]) map[t.status].push(t) })
+    sortByRules(filteredTasks, sortRules, sortCtx).forEach(t => { if (map[t.status]) map[t.status].push(t) })
     return map
-  }, [filteredTasks, sortBy])
+  }, [filteredTasks, sortRules, sortCtx])
 
   const tasksByEntry = useMemo(() => {
     const map: Record<string, FullTask[]> = {}
     if (!ss) return map
     ss.entries.forEach(e => { map[e.id] = [] })
-    sortTasks(filteredTasks, sortBy).forEach(t => { const e = ss.of(t); if (e && map[e.id]) map[e.id].push(t) })
+    sortByRules(filteredTasks, sortRules, sortCtx).forEach(t => { const e = ss.of(t); if (e && map[e.id]) map[e.id].push(t) })
     return map
-  }, [filteredTasks, sortBy, ss]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [filteredTasks, sortRules, sortCtx, ss]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleDragStart({ active }: DragStartEvent) {
     setActiveDragId(active.id as string)
@@ -1563,7 +1612,8 @@ function KanbanBoardInner({
           onBrandIds={ids => setFilters(f => ({ ...f, brandIds: ids }))}
           noProject={noProject}
           filters={<FiltersButton filters={filters} onChange={setFilters} tasks={liveTasks} members={members} themes={themes} />}
-          sort={<SortMenu value={sortBy} onChange={chooseSort} onReset={resetSort} noPriority={!featureOnAny(liveTasks.map(x => x.brand), 'priorities')} />}
+          sort={<SortControl rules={sortRules} onChange={r => boardView.change({ sort: r })} fields={cardFieldCtx?.fields ?? []} hide={featureOnAny(liveTasks.map(x => x.brand), 'priorities') ? [] : ['priority']} />}
+          save={<SaveViewButton view={boardView} />}
           search={{ value: filters.search, onChange: v => setFilters(f => ({ ...f, search: v })) }}
           view={hosted && boardLayout === 'list' ? 'sheet' : 'board'}
           onView={v => (hosted ? chooseLayout(v === 'sheet' ? 'list' : 'cards') : setView(v))}

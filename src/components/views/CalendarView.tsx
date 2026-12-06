@@ -24,11 +24,16 @@ import type { ViewTask } from './types'
 import { useCalendarLink, type MediaTaskLike } from '@/components/media/MediaLinks'
 import { useCardEdit } from '@/components/fields/CardEditor'
 import { TaskFieldsPopover, type FieldsTask } from '@/components/fields/TaskFieldsPopover'
+import { useHostView } from './useViewState'
+import { sortByRules, type SortCtx } from '@/lib/sort'
+import { useCardFields } from '@/components/fields/CardFields'
 
 const BY_KEY = 'momentum.calendar.by'
 const MODE_KEY = 'momentum.calendar.mode'
 const SPANS_KEY = 'momentum.calendar.spans'
 const done = (t: ViewTask) => t.status === 'publish'
+
+const NO_RULES: import('@/lib/sort').SortRule[] = []
 
 export function CalendarView({ tasks, brands, colorBy = 'brand', campaigns = [], statusName, onOpen, defaultBy = 'due', link, milestones }: {
   /** Spec 023 (R6): brands' calendar markers — not tasks. Admins and superusers add, rename, move and delete. */
@@ -108,13 +113,26 @@ export function CalendarView({ tasks, brands, colorBy = 'brand', campaigns = [],
   const live = tasks.filter(x => !x.dropped_at && (campaign === 'all' || x.project_id === campaign))
   const field = by === 'publish' ? 'publish_date' : 'due_date'
   const dueOf = (x: ViewTask) => (x.id in moved ? moved[x.id] : x[field] ? x[field]!.slice(0, 10) : null)
+  // Spec 037: the view's Sort rules order the chips inside a day (by name when there are none).
+  const rules = useHostView()?.shown.sort ?? NO_RULES
+  const cardCtx = useCardFields()
+  const sortCtx = useMemo<SortCtx>(() => {
+    const kind = new Map((cardCtx?.fields ?? []).map(f => [f.id, f.kind]))
+    const memberName = new Map((cardCtx?.members ?? []).map(m => [m.id, m.name]))
+    return {
+      brandName: id => brandOf.get(id)?.name, memberName: id => memberName.get(id),
+      themeName: id => cardCtx?.themes?.find(th => th.id === id)?.name,
+      fieldValue: (t, fid) => cardCtx?.values.get(t.id)?.get(fid), fieldKind: fid => kind.get(fid),
+    }
+  }, [brandOf, cardCtx])
+  const inDay = (list: ViewTask[]) => sortByRules(list.sort((a, b) => a.name.localeCompare(b.name)), rules, sortCtx)
   const byDay = useMemo(() => {
     const m = new Map<string, ViewTask[]>()
     for (const x of live) { const d = dueOf(x); if (d) m.set(d, [...(m.get(d) ?? []), x]) }
     // A steady order inside a day, so chips don't shuffle under the pointer after a save.
-    for (const list of m.values()) list.sort((a, b) => a.name.localeCompare(b.name))
+    for (const [d, list] of m) m.set(d, inDay(list))
     return m
-  }, [live, moved]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [live, moved, rules, sortCtx]) // eslint-disable-line react-hooks/exhaustive-deps
   // The days before the placing day that a task spans (start date → its day).
   const spanByDay = useMemo(() => {
     const m = new Map<string, ViewTask[]>()
@@ -124,9 +142,9 @@ export function CalendarView({ tasks, brands, colorBy = 'brand', campaigns = [],
       if (!d || !x.start_date) continue
       for (const day of spanDays(x.start_date.slice(0, 10), d)) if (day !== d) m.set(day, [...(m.get(day) ?? []), x])
     }
-    for (const list of m.values()) list.sort((a, b) => a.name.localeCompare(b.name))
+    for (const [d, list] of m) m.set(d, inDay(list))
     return m
-  }, [live, moved, spans]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [live, moved, spans, rules, sortCtx]) // eslint-disable-line react-hooks/exhaustive-deps
   const undatedAll = live.filter(x => !dueOf(x))
   const undatedDone = undatedAll.filter(done).length
   const undated = undatedAll

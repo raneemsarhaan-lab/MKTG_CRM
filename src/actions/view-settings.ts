@@ -15,6 +15,7 @@ import { mayUseSheet } from '@/lib/sheet-access'
 import { cleanConfig } from '@/lib/view-config'
 import { cleanViewSettings, isProtected, isViewKey, mayProtect, maySaveView, type ViewRights, type ViewSettingsJson } from '@/lib/view-settings'
 import { upsertViewRow as upsert } from '@/lib/view-settings-server'
+import { isLead } from '@/lib/theme-rights'
 
 type Fail = { success: false; error: 'not_authenticated' | 'bad_view' | 'not_found' | 'view_protected' | 'may_not_protect' }
 type Ok = { success: true }
@@ -94,17 +95,38 @@ export async function saveViewSettings(node: string, viewKey: string, settings: 
       const sheet = await prisma.sheet.findUnique({ where: { id: v.sheetId }, select: { view: true } })
       await prisma.sheet.update({ where: { id: v.sheetId }, data: { view: { ...((sheet?.view ?? {}) as object), sort: patch.sheetSort } as unknown as object } })
     }
-    // FR-009: a Space's default sort and its Board's saved sort are one setting.
     const sp = viewKey === 'board' ? SPACE_BOARD.exec(node) : null
-    const first = patch.sort?.[0]
-    if (sp && first && OLD_SORTS.includes(first.by)) {
-      const space = await prisma.teamSpace.findUnique({ where: { id: sp[1] }, select: { settings: true } })
-      const s = (space?.settings && typeof space.settings === 'object' ? space.settings : {}) as Record<string, unknown>
-      const views = (s.views && typeof s.views === 'object' ? s.views : {}) as Record<string, unknown>
-      await prisma.teamSpace.update({ where: { id: sp[1] }, data: { settings: { ...s, views: { ...views, sort: first.by } } as object } })
-    }
+    if (sp && patch.sort) await keepSpaceDefault(sp[1], patch.sort)
   }
   await dropUnsaved(node, viewKey, m.id)
+  return { success: true }
+}
+
+/** FR-009: a Space's default sort and its Board's saved sort are one setting (the old key keeps the first rule). */
+async function keepSpaceDefault(spaceId: string, sort: NonNullable<ViewSettingsJson['sort']>) {
+  const first = sort[0]
+  if (!first || !OLD_SORTS.includes(first.by)) return
+  const space = await prisma.teamSpace.findUnique({ where: { id: spaceId }, select: { settings: true } })
+  const s = (space?.settings && typeof space.settings === 'object' ? space.settings : {}) as Record<string, unknown>
+  const views = (s.views && typeof s.views === 'object' ? s.views : {}) as Record<string, unknown>
+  if (views.sort === first.by) return
+  await prisma.teamSpace.update({ where: { id: spaceId }, data: { settings: { ...s, views: { ...views, sort: first.by } } as object } })
+}
+
+/**
+ * Space settings › Views › Default sort (T024): the Board's saved sort, set from the Space's settings
+ * (admins and superusers, as every Space setting). It leaves the person's own unsaved Board change alone.
+ */
+export async function saveSpaceDefaultSort(spaceId: string, sort: unknown): Promise<Ok | Fail> {
+  const m = await getSessionMember()
+  if (!m) return { success: false, error: 'not_authenticated' }
+  if (!isLead(m.access)) return { success: false, error: 'view_protected' }
+  const node = `space:${spaceId}`
+  if (!SPACE_BOARD.test(node) || !(await prisma.teamSpace.findUnique({ where: { id: spaceId }, select: { id: true } }))) return { success: false, error: 'not_found' }
+  const patch = cleanViewSettings({ sort })
+  if (!patch.sort) return { success: false, error: 'bad_view' }
+  await upsert(node, 'board', 'all', { sort: patch.sort }, m.id)
+  await keepSpaceDefault(spaceId, patch.sort)
   return { success: true }
 }
 

@@ -8,6 +8,8 @@
  * The Content and Video Spaces' Sheet tab is today's Content sheet and Video
  * sheet, unchanged (FR-012). Other Spaces get the task Sheet (TaskSheet).
  */
+import { builtinInfo, savedViewInfo } from '@/lib/view-settings'
+import { fromLegacySort } from '@/lib/sort'
 import { hydrateBoard, pickableTasks } from '@/lib/board-hydrate'
 import { useWithOpenTask } from '@/components/views/useWithOpenTask'
 import { useFreshOnShow } from '@/components/views/useFreshOnShow'
@@ -84,6 +86,8 @@ function SpacePageView({ data: rawData, spaceId, brandId = null }: {
   const showTaskForm = useUIStore(s => s.showTaskForm)
   const setShowTaskForm = useUIStore(s => s.setShowTaskForm)
   const memberIds = data.spaceMembers.filter(r => r.space_id === spaceId).map(r => r.member_id)
+  // Spec 037: the page's node, for its views' saved settings and unsaved changes.
+  const pageNode = folderBrand ? `space:${spaceId}:brand:${folderBrand.id}` : `space:${spaceId}`
   const mayCreate = mayCreateIn(space.settings, data.currentUser, memberIds)
   // Spec 021 (US3): this Space's own words for the stages. Boards keep the board names.
   const locale = useLocale()
@@ -143,7 +147,8 @@ function SpacePageView({ data: rawData, spaceId, brandId = null }: {
         { key: 'sheet', label: tv('sheet') },
         { key: 'calendar', label: tv('calendar') },
       ]}
-      node={folderBrand ? `space:${spaceId}:brand:${folderBrand.id}` : `space:${spaceId}`}
+      node={pageNode}
+      viewState={{ rows: data.viewRows, me: data.currentUser, defaults: { board: { sort: fromLegacySort(space.settings.views.sort) ?? [] } }, legacyBoardSort: data.boardSorts[`space:${spaceId}`] }}
       viewTypes={['board', 'sheet', 'calendar', 'list']}
       // The built-in Sheet tab is the Space's workbook, with its own Fields; the page's Fields is for the Board and saved views.
       builtInFields={['board', 'list']}
@@ -158,7 +163,8 @@ function SpacePageView({ data: rawData, spaceId, brandId = null }: {
         const shownTasks = tab === 'list' || tab === 'calendar' || view?.type === 'list' || view?.type === 'calendar' ? (mineScope === 'me' ? viewed.filter(x => isMine(x, data.currentUser.id)) : viewed) : viewed
         const ids = view ? new Set(shownTasks.map(x => x.id)) : null
         const inView = ids ? (x: Task) => scope(x) && ids.has(x.id) : scope
-        if (tab === 'board') return <BoardView key={view?.id} fields={shownKeys} data={data} scopeTasks={inView} spaceId={spaceId} defaultBrandId={folderBrand?.id ?? null} />
+        if (tab === 'board') return <BoardView key={view?.id} fields={shownKeys} data={data} scopeTasks={inView} spaceId={spaceId} defaultBrandId={folderBrand?.id ?? null}
+          viewInfo={view ? savedViewInfo(view.saved, data.currentUser) : builtinInfo(pageNode, 'board', data.viewRows)} />
         // Spec 026: every Space's Sheet view is its sheet of rows — themes, pillars, plain and linked rows —
         // inside a full workbook (tabs, toolbar, formatting, comments, blank tabs). The Content and Video
         // Spaces keep the workbooks their sheets always had, so formatting and comments carry over.

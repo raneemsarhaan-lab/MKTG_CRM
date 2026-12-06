@@ -24,6 +24,10 @@ import { setSpaceMembers, updateSpace, updateSpaceSettings } from '@/actions/spa
 import { Modal } from '@/components/sheets/Dialogs'
 import { SpaceStagesPanel } from './SpaceStages'
 import type { BoardData } from '@/components/views/types'
+import { SortControl } from '@/components/views/SortControl'
+import { saveSpaceDefaultSort } from '@/actions/view-settings'
+import { fromLegacySort, type SortRule } from '@/lib/sort'
+import { rowKey } from '@/lib/view-settings'
 
 const SECTIONS = ['basics', 'flow', 'newTasks', 'panel', 'views', 'linking', 'rules'] as const
 type Section = typeof SECTIONS[number]
@@ -53,6 +57,8 @@ export function SpaceSettingsPanel({ space, data, onClose }: { space: TeamSpace;
   const [busy, start] = useTransition()
   const [tab, setTab] = useState<Section>('basics')
   const [s, setS] = useState<SpaceSettings>(space.settings)
+  const [defaultRules, setDefaultRules] = useState<SortRule[]>(() =>
+    data.viewRows?.saved[rowKey(`space:${space.id}`, 'board')]?.sort ?? fromLegacySort(space.settings.views.sort) ?? [])
   const [name, setName] = useState(space.name)
   const [color, setColor] = useState(space.color)
   const [role, setRole] = useState(space.default_assignee_role ?? '')
@@ -379,11 +385,13 @@ export function SpaceSettingsPanel({ space, data, onClose }: { space: TeamSpace;
                   {(['board', 'sheet', 'calendar'] as const).map(v => <option key={v} value={v}>{t(`view.${v}`)}</option>)}
                 </select>
               </label>
-              <label style={label}>{t('defaultSort')}
-                <select style={input} value={s.views.sort} data-default-sort onChange={e => { const views = { ...s.views, sort: e.target.value as SpaceSettings['views']['sort'] }; save({ views }, { ...s, views }) }}>
-                  {(['due', 'publish', 'priority', 'name', 'created', 'updated'] as const).map(v => <option key={v} value={v}>{t(`sort.${v}`)}</option>)}
-                </select>
-              </label>
+              {/* Spec 037 (T024): the default sort is the Board's saved sort, as rules. */}
+              <div style={label} data-default-sort="">{t('defaultSort')}
+                <SortControl rules={defaultRules} fields={data.taskFields ?? []} onChange={r => {
+                  setDefaultRules(r)
+                  start(async () => { const res = await saveSpaceDefaultSort(space.id, r); if (res.success) router.refresh() })
+                }} />
+              </div>
               <label style={label}>{t('defaultGroup')}
                 <select style={input} value={s.views.group} data-default-group onChange={e => { const views = { ...s.views, group: e.target.value as SpaceSettings['views']['group'] }; save({ views }, { ...s, views }) }}>
                   {(['none', 'stage', 'brand', 'statusGroup'] as const).map(v => <option key={v} value={v}>{t(`group.${v}`)}</option>)}

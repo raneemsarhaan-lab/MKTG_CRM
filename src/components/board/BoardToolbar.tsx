@@ -15,7 +15,9 @@ import type { Brand } from '@/types/index'
 import { BrandMenu } from './BrandMenu'
 import { SheetBarMine } from '@/components/views/SheetBarControls'
 
-export function BoardToolbar({ me, scope, onScope, brands, brandIds, onBrandIds, noProject, filters, sort, display, hideBrands = false, noViewPair = false, search }: {
+export function BoardToolbar({ me, scope, onScope, brands, brandIds, onBrandIds, noProject, filters, sort, save, display, hideBrands = false, noViewPair = false, search }: {
+  /** Spec 037: the Save view button (shown once the view has an unsaved change). */
+  save?: ReactNode
   /** Owner, 1 Dec 2026: the search box beside Filters and Sort (it was inside the Filters menu). */
   search?: { value: string; onChange(v: string): void }
   /** QA 26 Nov 2026 (F12): who "Mine" is — the avatar button replaces Mine / Everyone. */
@@ -65,6 +67,7 @@ export function BoardToolbar({ me, scope, onScope, brands, brandIds, onBrandIds,
         </span>
       )}
       <div className="fx-hd-end">
+        {save}
         {/* Owner, 26 Nov 2026: no Cards | List (or Board | Sheet) pair on any view — the view tabs switch views. */}
         {!noViewPair && display}
       </div>

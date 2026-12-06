@@ -17,7 +17,9 @@ export interface ViewSettingsJson {
   fieldFilters?: Record<string, string[]>
   group?: ViewGroup | null
   fields?: string[] | null
-  /** The board's Mine / Everyone and group by brand (they were kept on one device). */
+  /** The board's own quick filters, as their address form (?q=…&brand=…), and Mine / Everyone and group by
+   *  brand (they were kept on one device). */
+  boardFilters?: string
   scope?: 'mine' | 'everyone'
   byBrand?: boolean
   /** A built-in tab's saved row only: protected (default true). */
@@ -51,6 +53,7 @@ export function cleanViewSettings(raw: unknown, fieldOk?: (fieldId: string) => b
     if ('group' in o) out.group = c.group
     if ('fields' in o) out.fields = c.fields
   }
+  if (typeof o.boardFilters === 'string' && o.boardFilters.length <= 2000) out.boardFilters = o.boardFilters
   if (o.scope === 'mine' || o.scope === 'everyone') out.scope = o.scope
   if (typeof o.byBrand === 'boolean') out.byBrand = o.byBrand
   if (typeof o.protected === 'boolean') out.protected = o.protected
@@ -127,3 +130,40 @@ export function resolveView(rows: ViewRows | undefined, node: string, viewKey: s
   if (!unsaved && fallback.unsavedSort?.length && !sameRules(fallback.unsavedSort, saved.sort ?? [])) unsaved = { sort: fallback.unsavedSort }
   return { saved, unsaved, shown: shown(saved, unsaved), dirty: isDirty(saved, unsaved) }
 }
+
+/** A saved view's config (SavedView.config) as view settings: its sort rules (or its old single key as one rule). */
+export function configToSettings(config: unknown): ViewSettingsJson {
+  const c = cleanConfig(config)
+  const sort = c.rules ?? (c.sort ? cleanSortRules(c.sort) : [])
+  return { filters: c.filters, ...(c.fieldFilters ? { fieldFilters: c.fieldFilters } : {}), group: c.group, fields: c.fields, sort }
+}
+
+/** Everything a page needs to run one view (useViewState), for a built-in tab or a saved view. */
+export interface ViewInfo extends ViewRights { node: string; key: string; saved?: ViewSettingsJson; name?: string }
+
+/** A page's own tab (board, list, calendar, sheet): protected unless an admin switched it off; My tasks is personal. */
+export function builtinInfo(node: string, key: string, rows: ViewRows | undefined): ViewInfo {
+  if (node === 'me') return { node, key, kind: 'me', protected: false }
+  return { node, key, kind: 'builtin', protected: isProtected('builtin', rows?.saved[rowKey(node, key)]?.protected) }
+}
+
+/** A saved view (+ View). `mine` = this person created it. */
+export function savedViewInfo(v: { id: string; node: string; name: string; config: unknown; owner_id: string | null; mine?: boolean }, me: { id: string }): ViewInfo {
+  const prot = !!(v.config && typeof v.config === 'object' && (v.config as Record<string, unknown>).protected === true)
+  return { node: v.node, key: `v:${v.id}`, kind: 'saved', ownerId: v.owner_id, createdBy: v.mine ? me.id : null, protected: prot, saved: configToSettings(v.config), name: v.name }
+}
+
+/** What shows (view settings) as a saved view's config, on top of its stored config. */
+export function settingsToConfig(s: ViewSettingsJson, base: ViewConfig): ViewConfig {
+  return {
+    ...base,
+    filters: s.filters ?? base.filters,
+    ...(s.fieldFilters ?? base.fieldFilters ? { fieldFilters: s.fieldFilters ?? base.fieldFilters } : {}),
+    group: 'group' in s ? s.group ?? null : base.group,
+    fields: 'fields' in s ? s.fields ?? null : base.fields,
+    // A sort set on the view (even none) replaces an older view's single sort key.
+    ...(s.sort ? { rules: s.sort, sort: null } : base.rules ? { rules: base.rules } : {}),
+  }
+}
+/** A config bar change as a view settings change (sort has its own control). */
+export const configToPatch = (c: ViewConfig): ViewSettingsJson => ({ filters: c.filters, fieldFilters: c.fieldFilters ?? {}, group: c.group, fields: c.fields })
