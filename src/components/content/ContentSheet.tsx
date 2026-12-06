@@ -144,7 +144,8 @@ export function ContentSheet(p: ContentSheetProps) {
   const rows = useMemo(() => buildContentRows(p.tasks, p.themes, {
     mine, showArchived, showPublished: showPublished || missingOnly, me: me.id, collapsed: groupMode === 'theme' ? collapsed : noneCollapsed, expanded, drafts, query: p.query, recs: p.rows,
     boardTasks: p.boardTasks, boardFiltered: p.boardFiltered, noThemeLabel: t('noTheme'), tabRows: !!p.tab || (!!p.boardTasks && !!p.rows),
-  }), [p.tasks, p.themes, mine, showArchived, showPublished, missingOnly, me.id, collapsed, groupMode, noneCollapsed, expanded, drafts, p.query, p.rows, p.boardTasks, p.boardFiltered, p.tab, t])
+    themeOf: id => themeEdit?.theme(id),
+  }), [p.tasks, p.themes, mine, showArchived, showPublished, missingOnly, me.id, collapsed, groupMode, noneCollapsed, expanded, drafts, p.query, p.rows, p.boardTasks, p.boardFiltered, p.tab, t, themeEdit])
   /** Sheet 2b: rows live on the server when the host has them; otherwise every piece is a row. */
   const rowsOn = !!p.rows && !!p.api.addRow
   const recs = p.rows ?? []
@@ -337,7 +338,7 @@ export function ContentSheet(p: ContentSheetProps) {
   const rowDrag = rowsOn ? {
     can: (row: ContentRow) => {
       if (row.kind === 'theme') return admin && !isPseudoTheme(row.theme.id)
-      if (row.kind === 'pillar') return mayEditTheme(row.theme)
+      if (row.kind === 'pillar') return !isPseudoTheme(row.theme.id) && mayEditTheme(row.theme)
       const rec = recOf(row)
       return !!rec && canEditRec(rec)
     },
@@ -578,6 +579,12 @@ export function ContentSheet(p: ContentSheetProps) {
       items.push({ key: 'collapse', text: row.collapsed ? t('theme.expand') : t('theme.collapse'), label: row.collapsed ? t('theme.expand') : t('theme.collapse'),
         onSelect: pick(() => toggle(setCollapsed, th.id)) })
       return menu(t('theme.menu', { name: th.name }), items)
+    }
+    // Spec 035: a pillar of a borrowed theme opens that theme's menu (its rows live on the sheet that holds it).
+    if (row.kind === 'pillar' && isPseudoTheme(row.theme.id)) {
+      const pid = projectOfReadOnly(row.theme.id)
+      if (pid && themeEdit?.may(pid)) themeEdit.menu(pid, anchor, { pillar: true })
+      return
     }
     if (row.kind === 'pillar') {
       const th = row.theme, pl = row.pillar
@@ -824,7 +831,7 @@ export function ContentSheet(p: ContentSheetProps) {
   /** Sheet 2b: a paste on a theme, pillar or "+ Row" line adds plain rows there. */
   const pasteTarget = (row: ContentRow | null) => !rowsOn || !row ? null
     : row.kind === 'theme' ? { theme: row.theme, pillarId: null }
-    : row.kind === 'pillar' ? { theme: row.theme, pillarId: row.pillar.id }
+    : row.kind === 'pillar' ? (isPseudoTheme(row.theme.id) ? null : { theme: row.theme, pillarId: row.pillar.id })
     : row.kind === 'add' || row.kind === 'draft' ? { theme: row.theme, pillarId: row.pillarId }
     : null
   function onPaste(e: React.ClipboardEvent, row: ContentRow | null, col: GridCol | null) {
@@ -1019,7 +1026,7 @@ export function ContentSheet(p: ContentSheetProps) {
                 },
                 insertRow: (row, where = 'below') => {
                   if (rowsOn && (row.kind === 'piece' || row.kind === 'line') && insertBeside(row, where)) return true
-                  if (row.kind === 'pillar') addPiece(row.theme, row.pillar.id)
+                  if (row.kind === 'pillar') { if (!isPseudoTheme(row.theme.id)) addPiece(row.theme, row.pillar.id) }
                   else if (row.kind === 'piece') addPiece(row.theme, row.task.pillar_id ?? null)
                   else if (row.kind === 'draft') addPiece(row.theme, row.pillarId, row.parentId)
                   else if (row.kind === 'add') addPiece(row.theme, row.pillarId, row.parentId)

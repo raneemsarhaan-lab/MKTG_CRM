@@ -278,7 +278,10 @@ export function ContentGrid(p: ContentGridProps) {
    */
   function themeLine(row: Extract<ContentRow, { kind: 'theme' }>) {
     const th = row.theme
-    const c = cadence(th, row.pieces, p.now)
+    // Spec 035: a borrowed theme (from another Space's sheet) shows its details too; its cadence counts the
+    // theme's work on the sheet that holds it, not this Space's share, so it isn't shown here.
+    const borrowed = isPseudoTheme(th.id) && !!themeEdit?.has(projectOfReadOnly(th.id))
+    const c = isPseudoTheme(th.id) ? null : cadence(th, row.pieces, p.now)
     const owner = th.owner_id ? byId.get(th.owner_id)?.name : null
     const tip = [
       owner ?? t('theme.noOwner'),
@@ -287,7 +290,7 @@ export function ContentGrid(p: ContentGridProps) {
       th.audience.length ? th.audience.map(a => t(`audience.${a}`)).join(', ') : null,
     ].filter(Boolean).join(' · ')
     return (
-      <span className="fx-content-theme" title={isPseudoTheme(th.id) ? undefined : tip} data-cadence={c ? `${c.done}/${c.target}` : undefined}>
+      <span className="fx-content-theme" title={isPseudoTheme(th.id) && !borrowed ? undefined : tip} data-cadence={c ? `${c.done}/${c.target}` : undefined}>
         <span className="fx-content-theme-name">{th.name}</span>
         <span className="fx-sheet-muted"> · {row.pieces.filter(x => !x.dropped_at).length + row.lines}</span>
       </span>

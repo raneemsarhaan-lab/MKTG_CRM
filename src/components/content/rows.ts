@@ -79,6 +79,12 @@ export interface ContentRowOptions {
    * "+ Row" (the group stands for no project: `TAB_ROWS_ID`).
    */
   tabRows?: boolean
+  /**
+   * Spec 035 (owner, 6 Dec 2026): the theme behind a Board tab's borrowed group (a theme of another Space's sheet
+   * that this Space's cards use). The group then shows that theme's pillars, details and campaign colour, as on
+   * the sheet that holds it. The theme is still shown here only while this Space has cards in it.
+   */
+  themeOf?(projectId: string): ContentTheme | undefined
 }
 
 /**
@@ -213,16 +219,29 @@ export function buildContentRows(tasks: Task[], themesIn: ContentTheme[], o: Con
     }
     const ordered = [...groups].sort((a, b) => (a[0] === NO_THEME_ID ? 1 : b[0] === NO_THEME_ID ? -1 : a[1].name.localeCompare(b[1].name)))
     for (const [id, g] of ordered) {
-      const theme: ContentTheme = { id, name: g.name, brand_id: null, owner_id: null, frequency_count: null, frequency_period: null, audience: [], pillars: [] }
+      const real = id.startsWith(`${NO_THEME_ID}:`) ? o.themeOf?.(id.slice(NO_THEME_ID.length + 1)) : undefined
+      // The group keeps its own id (it isn't a theme of this sheet), with the real theme's details.
+      const theme: ContentTheme = real
+        ? { ...real, id, sheet_theme_id: null }
+        : { id, name: g.name, brand_id: null, owner_id: null, frequency_count: null, frequency_period: null, audience: [], pillars: [] }
       const collapsed = o.collapsed.has(id)
       rows.push({ kind: 'theme', key: `t:${id}`, theme, pieces: g.list, collapsed, n: n++, lines: 0 })
       if (collapsed) continue
-      for (const t of g.list) {
+      const emitTask = (t: Task) => {
         const clips = isVideoTask(t) ? clipsOf(tasks, t.id) : []
         const expanded = clips.length > 0 && o.expanded.has(t.id)
         rows.push({ kind: 'piece', key: `k:${t.id}`, task: t, theme, clips, expanded, n: n++, rec: null, depth: 0 })
         if (expanded) for (const c of clips) if (o.showArchived || !c.dropped_at) rows.push({ kind: 'clip', key: `q:${c.id}`, task: c, video: t, theme, n: n++ })
       }
+      if (real && real.pillars.length) {
+        // Theme › Pillar, as on the sheet that holds the theme; cards with no pillar after the pillars.
+        for (const pillar of real.pillars) {
+          const list = g.list.filter(t => t.pillar_id === pillar.id)
+          rows.push({ kind: 'pillar', key: `p:${id}:${pillar.id}`, theme, pillar, count: list.filter(t => !t.dropped_at).length, n: n++ })
+          list.forEach(emitTask)
+        }
+        g.list.filter(t => !t.pillar_id || !real.pillars.some(pl => pl.id === t.pillar_id)).forEach(emitTask)
+      } else g.list.forEach(emitTask)
     }
   }
   return rows

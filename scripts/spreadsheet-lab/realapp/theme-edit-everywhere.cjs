@@ -130,6 +130,32 @@ BLOCKS.push(['make-theme', async c => {
   await ctx.close()
 }])
 
+BLOCKS.push(['borrowed', async c => {
+  // A Content theme used by a Digital Media card shows there as on Content: its pillars, details and campaign colour.
+  const id = ids(c.sql(`insert into projects (id, name, is_theme, owner_id, standing, frequency_count, frequency_period, campaign, campaign_color)
+    values (gen_random_uuid(), 'Lab borrowed ${rnd()}', true, (select id from members where email='${c.ADMIN}'), true, 2, 'week', true, 'campaign-4') returning id`))[0]
+  c.seeded.themes.push(id)
+  c.sql(`insert into content_themes (id, project_id, space_id, position) values (gen_random_uuid(), '${id}', '${c.CONTENT}', 999999)`)
+  const pa = ids(c.sql(`insert into content_pillars (id, project_id, name, sort_order) values (gen_random_uuid(), '${id}', 'Lab pillar A', 0) returning id`))[0]
+  c.sql(`insert into content_pillars (id, project_id, name, sort_order) values (gen_random_uuid(), '${id}', 'Lab pillar B', 1)`)
+  const task = seedTask(`Lab borrowed task ${rnd()}`, id, c.DIGITAL); c.seeded.tasks.push(task)
+  c.sql(`update tasks set pillar_id='${pa}' where id='${task}'`)
+  const ctx = await c.login(c.browser, c.ADMIN); const p = await ctx.newPage()
+  await go(p, sheetPath('digital-media'), '.fx-content-theme-row')
+  const key = `t:__none:${id}`
+  await c.ok(p, await p.locator(`[data-row="p:__none:${id}:${pa}"]`).count() === 1, 'the borrowed theme shows its pillars on Digital Media')
+  const tip = await p.locator(`[data-row="${key}"] .fx-content-theme`).getAttribute('title').catch(() => null)
+  await c.ok(p, !!tip && /per week/.test(tip), 'hovering it shows its owner and frequency', tip ?? '')
+  await c.ok(p, /fx-camp-campaign-4/.test(await p.locator(`[data-row="${key}"]`).getAttribute('class') ?? ''), 'it carries its campaign colour')
+  await c.shot(p, '035-borrowed')
+  const opened = await openRowMenu(p, `p:__none:${id}:${pa}`)
+  await c.ok(p, opened && await p.locator('[role="menu"] [data-menu-item="edit"]').count() === 1, 'its pillar line opens the theme menu')
+  await p.keyboard.press('Escape')
+  // Only where this Space has cards: the theme isn't added to Digital Media's own list.
+  await c.ok(p, c.sql(`select count(*) from content_themes where project_id='${id}'`) === '1', 'it is not copied onto Digital Media\'s sheet')
+  await ctx.close()
+}])
+
 BLOCKS.push(['us1', async c => {
   const ctx = await c.login(c.browser, c.ADMIN); const p = await ctx.newPage()
   c.keep(c.dmTheme)
