@@ -90,9 +90,16 @@ export const cross = [
       }))
       t.assert(m.page <= m.vw, `the page does not scroll sideways: ${m.page} > ${m.vw}`)
       t.assert(m.grid > m.box, 'the grid scrolls inside its own area')
+      // The title column is pinned beside the row numbers: it stays where it was when the grid scrolls sideways.
+      const where = () => t.page.evaluate(() => ({
+        title: Math.round(document.querySelector('[data-cell="c:c01|title"]').getBoundingClientRect().left),
+        no: Math.round(document.querySelector('[data-cell="c:c01|rowNo"]').getBoundingClientRect().right),
+      }))
+      const before = await where()
       await t.page.locator('.fx-sheet-scroll').evaluate(e => { e.scrollLeft = 500 })
-      const left = await t.page.$eval('[data-cell="c:c01|title"]', e => Math.round(e.getBoundingClientRect().left))
-      t.assert(left >= 39 && left <= 42, `the title column stays: ${left}`)
+      await t.idle(100)
+      const after = await where()
+      t.assert(after.title === before.title && Math.abs(after.title - after.no) <= 2, `the title column stays beside the row numbers: ${JSON.stringify({ before, after })}`)
     },
   },
   {

@@ -10,6 +10,8 @@
  *   locale   en | ar
  *   delay    ms for every api call (default 60)
  *
+ *   fs       1: the field library's ＋ and My view / Default view (fieldSystem)
+ *
  * The stub decides moves with the real shared rule (src/lib/stage-moves.ts)
  * and celebrates under the board's rule, so the menu can be checked against
  * what the server would accept. Everything scenarios assert on is on
@@ -21,8 +23,11 @@ import { NextIntlClientProvider } from 'next-intl'
 import en from '../../messages/en.json'
 import ar from '../../messages/ar.json'
 import type { MoveTaskResult, StageId, Task, TaskAttachment, BoardView } from '@/types/index'
-import { VideoSheet } from './harness/VideoSheet'
-import type { SheetApi, SheetClipRow } from '@/components/sheet/types'
+import { VideoSheet, type LabVideoApi } from './harness/VideoSheet'
+import type { SheetClipRow } from '@/components/sheet/types'
+import { placeIn, type LineRec } from './harness/lines'
+import { clipsOf } from '@/components/sheet/rows'
+import { CardFieldsProvider } from '@/components/fields/CardFields'
 import { allowedStages, holdsStage } from '@/lib/stage-moves'
 import { NINE_STAGE, EIGHT_STAGE } from '@/lib/stage-meta'
 import { parseClipFileName, fileNameKey } from '@/lib/clip-file-name'
@@ -60,6 +65,10 @@ type Lab = {
   bytesRead: number
   sheetsHtml: typeof sheetsHtml
   setTasks(fn: (t: Task[]) => Task[]): void
+  /** Plain rows under videos, and each video's order of clips and plain rows (ids). */
+  lines: LineRec[]
+  order: Record<string, string[]>
+  setLines(fn: (l: LineRec[]) => LineRec[]): void
 }
 declare global { interface Window { __sheet: Lab } }
 
@@ -71,8 +80,12 @@ const canAct = (t: Task) => t.task_owner_id === me.id || t.assignee_id === me.id
 const lab: Lab = window.__sheet = {
   tasks: makeTasks(), calls: [], celebrations: [], opened: [], views: [],
   failNext: {}, uploadFailAt: 0, uploads: [], bytesRead: 0, sheetsHtml,
-  setTasks: () => {},
+  setTasks: () => {}, lines: [], order: {}, setLines: () => {},
 }
+/** The Content sheet's brands, Spaces and tags, for the cells and the bulk bar. */
+const BRANDS = [{ id: 'b1', name: 'Acme', color: '#2563eb' }, { id: 'b2', name: 'Globex', color: '#16a34a' }]
+const SPACES = [{ id: 's-video', name: 'Video' }, { id: 's-social', name: 'Social' }]
+const TAGS = [{ id: 'tg1', name: 'Launch', color: '#dc2626' }, { id: 'tg2', name: 'Evergreen', color: '#0891b2' }]
 // The content mode's helpers, for scenarios: the reference rows as Sheets copies them.
 Object.assign(lab, { themes: [], referenceHtml, referenceText, customPlanText, customClipText })
 
@@ -82,12 +95,26 @@ function App() {
   const [rowId, setRowId] = useState<string | null>(row0)
   const setTasks = (fn: (t: Task[]) => Task[]) => setTasksState(prev => { const next = fn(prev); lab.tasks = next; return next })
   lab.setTasks = setTasks
+  const [lines, setLinesState] = useState<LineRec[]>(lab.lines)
+  const [order, setOrderState] = useState<Record<string, string[]>>(lab.order)
+  const setLines = (fn: (l: LineRec[]) => LineRec[]) => setLinesState(prev => { const next = fn(prev); lab.lines = next; return next })
+  lab.setLines = setLines
+  const setOrder = (videoId: string, ids: string[]) => setOrderState(prev => { const next = { ...prev, [videoId]: ids }; lab.order = next; return next })
+  /** A video's rows as the sheet shows them: its saved order, then clips in clip order, then plain rows. */
+  const orderNow = (videoId: string) => {
+    const clips = clipsOf(lab.tasks, videoId).map(t => t.id), own = lab.lines.filter(l => l.video_id === videoId).map(l => l.id)
+    const saved = (lab.order[videoId] ?? []).filter(id => clips.includes(id) || own.includes(id))
+    return [...saved, ...clips.filter(id => !saved.includes(id)), ...own.filter(id => !saved.includes(id))]
+  }
+  const asClip = (t: Task, vid: string, at: string): Partial<Task> => ({
+    parent_task_id: vid, clip: { ...(t.clip ?? { clip_no: null, source: null, file_name: null, in_ms: null, out_ms: null }), video_id: vid, created_at: t.clip?.created_at ?? at },
+  })
   const patch = (id: string, p: Partial<Task>) => setTasks(ts => ts.map(t => (t.id === id ? { ...t, ...p } : t)))
   const find = (id: string) => lab.tasks.find(t => t.id === id)
   const record = (fn: string, ...args: unknown[]) => lab.calls.push({ fn, args, at: performance.now() })
   const failed = (fn: string) => { const e = lab.failNext[fn]; if (e) { delete lab.failNext[fn]; return e } return null }
 
-  const api: SheetApi & { setPieceLink(taskId: string, role: 'working_doc' | 'design', url: string): Promise<{ success: boolean }>; updatePiece(taskId: string, p: { post_url?: string | null }): Promise<{ success: boolean }> } = {
+  const api: LabVideoApi = {
     async move(taskId, to): Promise<MoveTaskResult> {
       record('move', taskId, to)
       const t = find(taskId)!
@@ -105,8 +132,14 @@ function App() {
     async update(taskId, p) {
       record('update', taskId, p)
       const t = find(taskId)!
-      const before = { name: t.name, assignee_id: t.assignee_id, content_type_label: t.content_type_label }
-      patch(taskId, { ...p, ...(p.assignee_id !== undefined ? { assignee_id: p.assignee_id || null, assignee: MEMBERS.find(m => m.id === p.assignee_id) } : {}) })
+      const before = { name: t.name, assignee_id: t.assignee_id, content_type_label: t.content_type_label, task_owner_id: t.task_owner_id, priority: t.priority, brand_id: t.brand_id, brand: t.brand, due_date: t.due_date, start_date: t.start_date }
+      const q = p as Partial<Task>
+      patch(taskId, {
+        ...q,
+        ...(q.assignee_id !== undefined ? { assignee_id: q.assignee_id || null, assignee: MEMBERS.find(m => m.id === q.assignee_id) } : {}),
+        ...(q.task_owner_id !== undefined ? { task_owner: MEMBERS.find(m => m.id === q.task_owner_id) } : {}),
+        ...(q.brand_id !== undefined ? { brand_id: q.brand_id || null, brand: BRANDS.find(b => b.id === q.brand_id) as Task['brand'] } : {}),
+      } as Partial<Task>)
       await wait()
       const e = failed('update') ?? (canAct(t) ? null : 'not_authorized')
       if (e) { patch(taskId, before); return { success: false, error: e } }
@@ -212,14 +245,117 @@ function App() {
       record('setPieceLink', taskId, role, url)
       await wait()
       const others = (find(taskId)!.attachments ?? []).filter(x => x.link_role !== role)
-      const a: TaskAttachment = { id: `att-${Math.random().toString(36).slice(2, 8)}`, task_id: taskId, filename: new URL(url).hostname, url, content_type: 'text/uri-list', link_role: role, uploaded_at: new Date().toISOString() }
-      patch(taskId, { attachments: url ? [...others, a] : others })
+      // Empty clears the link (nothing to parse).
+      const a: TaskAttachment | null = url ? { id: `att-${Math.random().toString(36).slice(2, 8)}`, task_id: taskId, filename: new URL(url).hostname, url, content_type: 'text/uri-list', link_role: role, uploaded_at: new Date().toISOString() } : null
+      patch(taskId, { attachments: a ? [...others, a] : others })
       return { success: true }
     },
-    async updatePiece(taskId: string, p: { post_url?: string | null }) {
+    async updatePiece(taskId, p) {
       record('updatePiece', taskId, p)
       await wait()
       patch(taskId, p)
+      return { success: true }
+    },
+    async setTags(taskId, tagIds) {
+      record('setTags', taskId, tagIds)
+      await wait()
+      if (!canAct(find(taskId)!)) return { success: false, error: 'not_authorized' }
+      patch(taskId, { tag_ids: tagIds } as Partial<Task>)
+      return { success: true }
+    },
+    // Owner, 30 Nov 2026: delete for good — only the tasks the member may act on; the rest are refused.
+    async bulkDelete(ids) {
+      record('bulkDelete', ids)
+      await wait()
+      const e = failed('bulkDelete')
+      if (e) return { success: false, changed: 0, refused: 0, error: e }
+      const gone = ids.filter(id => { const t = find(id); return !!t && canAct(t) })
+      setTasks(ts => ts.filter(t => !gone.includes(t.id)))
+      return { success: true, changed: gone.length, refused: ids.length - gone.length }
+    },
+    async bulkSpace(ids, spaceId, op) {
+      record('bulkSpace', ids, spaceId, op)
+      await wait()
+      const changed = ids.filter(id => { const t = find(id); return !!t && canAct(t) }).length
+      return { success: true, changed, refused: ids.length - changed, kept: 0 }
+    },
+    // ── plain rows (spec 026, as the Content sheet's) ──
+    async addRow({ videoId, title, anchor }) {
+      record('addRow', videoId, title, anchor)
+      await wait()
+      const e = failed('addRow')
+      if (e) return { success: false, error: e }
+      const row: LineRec = { id: `l${Math.random().toString(36).slice(2, 8)}`, video_id: videoId, title, date: null, values: {} }
+      const ids = orderNow(videoId)
+      setLines(l => [...l, row])
+      setOrder(videoId, placeIn(ids, row.id, anchor ?? null))
+      return { success: true, row }
+    },
+    async updateRow(id, p) {
+      record('updateRow', id, p)
+      await wait()
+      const e = failed('updateRow')
+      if (e) return { success: false, error: e }
+      setLines(l => l.map(x => (x.id !== id ? x : {
+        ...x, ...(p.title !== undefined ? { title: p.title } : {}), ...(p.date !== undefined ? { date: p.date } : {}),
+        values: Object.fromEntries(Object.entries({ ...x.values, ...(p.values ?? {}) }).filter((kv): kv is [string, string] => !!kv[1])),
+      })))
+      return { success: true }
+    },
+    async deleteRow(id) {
+      record('deleteRow', id)
+      await wait()
+      const rec = lab.lines.find(x => x.id === id)
+      if (!rec) return { success: false, error: 'not_found' }
+      setLines(l => l.filter(x => x.id !== id))
+      setOrder(rec.video_id, orderNow(rec.video_id).filter(x => x !== id))
+      return { success: true }
+    },
+    async moveRow(id, to) {
+      record('moveRow', id, to)
+      await wait()
+      const rec = lab.lines.find(x => x.id === id), t = find(id)
+      const from = rec?.video_id ?? t?.parent_task_id
+      if (!from) return { success: false, error: 'not_found' }
+      if (t && !canAct(t)) return { success: false, error: 'not_authorized' }
+      const into = orderNow(to.videoId)
+      if (from !== to.videoId) {
+        setOrder(from, orderNow(from).filter(x => x !== id))
+        if (rec) setLines(l => l.map(x => (x.id === id ? { ...x, video_id: to.videoId } : x)))
+        if (t) patch(id, asClip(t, to.videoId, new Date().toISOString()))
+      }
+      setOrder(to.videoId, placeIn(into, id, to.anchor ?? null))
+      return { success: true }
+    },
+    // Make task: the plain row becomes a clip of its video, in its place.
+    async makeTask(id) {
+      record('makeTask', id)
+      await wait()
+      const rec = lab.lines.find(x => x.id === id)
+      if (!rec) return { success: false, error: 'not_found' }
+      const now = new Date().toISOString()
+      const taskId = `n${Math.random().toString(36).slice(2, 8)}`
+      const ids = orderNow(rec.video_id).map(x => (x === id ? taskId : x))
+      setTasks(ts => [{
+        ...find(rec.video_id)!, id: taskId, name: rec.title, parent_task_id: rec.video_id, content_type_label: 'Reel', status: 'todo',
+        task_owner_id: me.id, task_owner: me, assignee_id: null, assignee: undefined, created_at: now, updated_at: now, publish_date: rec.date,
+        published_url: null, dropped_at: null, subtasks: [], comments: [], attachments: [],
+        clip: { clip_no: null, source: null, file_name: null, in_ms: null, out_ms: null, video_id: rec.video_id, created_at: now },
+      } as Task, ...ts])
+      setLines(l => l.filter(x => x.id !== id))
+      setOrder(rec.video_id, ids)
+      return { success: true, taskId }
+    },
+    // Link a task…: an existing task becomes a clip of the row's video, in the row's place.
+    async linkRowTask(id, taskId) {
+      record('linkRowTask', id, taskId)
+      await wait()
+      const rec = lab.lines.find(x => x.id === id), t = find(taskId)
+      if (!rec || !t) return { success: false, error: 'not_found' }
+      const ids = orderNow(rec.video_id).map(x => (x === id ? taskId : x))
+      patch(taskId, asClip(t, rec.video_id, new Date().toISOString()))
+      setLines(l => l.filter(x => x.id !== id))
+      setOrder(rec.video_id, ids)
       return { success: true }
     },
     upload: taskId => async (file, name, onProgress) => {
@@ -260,8 +396,14 @@ function App() {
     types: ['Post', 'Video', 'Reel', 'Design', 'Story'].map(l => ({ id: l, label: l })),
   })
   return (
+    <CardFieldsProvider types={cols.types as unknown as import('@/types/index').ContentType[]} members={MEMBERS} tags={TAGS}>
     <VideoSheet
       tasks={tasks}
+      lines={lines}
+      order={order}
+      brands={BRANDS}
+      spaces={SPACES}
+      fieldSystem={params.get('fs') === '1' ? { promoted: [], layouts: {}, viewKey: 'video:lab', space: null, spaces: [], library: [] } : undefined}
       me={me}
       members={MEMBERS}
       contentTypes={cols.types}
@@ -275,6 +417,7 @@ function App() {
       query={params.get('q') ?? undefined}
       api={api}
     />
+    </CardFieldsProvider>
   )
 }
 

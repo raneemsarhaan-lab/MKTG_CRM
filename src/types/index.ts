@@ -82,6 +82,7 @@ export type SheetColumn =
   | 'title' | 'clipNo' | 'type' | 'status' | 'editor' | 'source' | 'fileName'
   | 'in' | 'out' | 'length' | 'files' | 'published' | 'drop'
   | 'reviewer' | 'due' | 'inStage' | 'doc' | 'design' | 'task' | 'post'
+  | 'start' | 'date' | 'brand' | 'priority' | 'tags'
 export type AlertStatus = 'On Track' | 'At Risk' | 'Will Miss' | 'Stuck' | 'Idle' | 'Overdue'
 /** Spec 023 (D7): Medium became Normal. */
 export type Priority = 'Urgent' | 'High' | 'Normal' | 'Low' | 'None'

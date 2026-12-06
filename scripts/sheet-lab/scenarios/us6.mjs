@@ -28,8 +28,11 @@ export const us6 = [
     async run(t) {
       t.eq(await t.page.locator('[data-more-panel]').count(), 0, 'the extras start tucked away')
       await t.page.locator('[data-sheet-more]').click()
-      for (const sel of ['[data-columns-button]', '[data-add-column]', '[data-mine]', '[data-show-dropped]', '[data-paste-clips]'])
+      for (const sel of ['[data-columns-button]', '[data-mine]', '[data-show-published]', '[data-show-dropped]', '[data-paste-clips]'])
         t.eq(await t.page.locator(`[data-more-panel] ${sel}`).count(), 1, `⋯ holds ${sel}`)
+      // As the Content sheet: + Column sits on the bar itself.
+      t.eq(await t.page.locator('[data-more-panel] [data-add-column]').count(), 0, '+ Column is not in ⋯')
+      t.eq(await t.page.locator('[data-toolbar] [data-add-column]').count(), 1, '+ Column is on the bar')
       await t.page.keyboard.press('Escape')
       t.eq(await t.page.locator('[data-more-panel]').count(), 0, 'Esc closes it')
       t.eq(await t.page.locator('[data-toolbar] [aria-pressed]').filter({ hasText: 'Sheet' }).count() >= 1, true, 'Board | Sheet stays')
@@ -68,8 +71,8 @@ export const us6 = [
   {
     id: 'us6-links',
     async run(t) {
-      // The Content sheet's link columns, as pills.
-      t.eq((await t.text('c:c01', 'task')).trim(), 'Open task', 'Task Link is a pill')
+      // The Content sheet's link cells: the task by name, and site chips.
+      t.eq((await t.text('c:c01', 'task')).replace(/\s+/g, ' ').trim(), `↗ ${(await t.task('c01')).name}`, "Task Link shows the task's name")
       await reveal(t, 'c:c01', 'task')
       await t.cell('c:c01', 'task').click()
       t.eq((await t.lab()).opened.at(-1)?.id, 'c01', 'and opens the task')
@@ -81,7 +84,8 @@ export const us6 = [
       await t.page.keyboard.press('Enter')
       await t.idle(250)
       t.eq((await t.task('c02')).attachments.filter(a => a.link_role === 'working_doc').map(a => a.url), ['https://docs.google.com/document/d/abc'], 'Working Doc saved')
-      t.eq(await t.page.locator('[data-cell="c:c02|doc"] .fx-pill.is-drive').count(), 1, 'shown as a Drive pill')
+      t.eq(await t.page.locator('[data-cell="c:c02|doc"] .fx-gs-chip [data-site="google"]').count(), 1, 'shown as a Google chip')
+      t.eq((await t.text('c:c02', 'doc')).trim(), 'Google Docs', 'named for the site')
       await reveal(t, 'c:c03', 'post')
       await t.focusCell('c:c03', 'post')
       if (await t.page.locator('[data-sheet-pop]').count()) { await t.page.keyboard.press('Escape'); await t.idle(80) }
@@ -89,7 +93,7 @@ export const us6 = [
       await t.idle(250)
       t.eq((await t.task('c03')).post_url, 'https://www.linkedin.com/posts/xyz', 'a pasted link fills LinkedIn Link')
       t.eq((await t.text('c:c03', 'post')).trim(), 'linkedin.com', 'as a pill')
-      t.eq(await t.page.locator('[data-cell="c:c01|files"] .fx-pill').count() >= 1, true, 'files are pills too')
+      t.eq(await t.page.locator('[data-cell="c:c01|files"] .fx-pill').count() >= 1, true, 'files are pills')
     },
   },
   {
@@ -119,26 +123,41 @@ export const us6 = [
       await t.cell('c:c03', 'title').click({ modifiers: ['Shift'] })
       await t.idle(150)
       t.eq((await t.page.locator('[data-bulk-count]').innerText()).trim(), '3 clips selected', 'three clips: the bar, with the count')
-      t.eq(await t.page.$$eval('[data-bulk-bar] [data-bulk]', bs => bs.map(b => b.dataset.bulk)), ['stage', 'assignee', 'owner', 'type', 'priority', 'due'], 'Stage, Owner, Reviewer, Type, Priority, Due')
-      const pr = async () => Promise.all(['c01', 'c02', 'c03'].map(async id => (await t.task(id)).priority))
+      // As the Content sheet's bar: Stage, Space, Owner, Brand, Type, Due.
+      t.eq(await t.page.$$eval('[data-bulk-bar] [data-bulk]', bs => bs.map(b => b.dataset.bulk)), ['stage', 'space', 'assignee', 'brand', 'type', 'due'], 'Stage, Space, Owner, Brand, Type, Due')
+      const pr = async () => Promise.all(['c01', 'c02', 'c03'].map(async id => (await t.task(id)).content_type_label))
       const was = await pr()
       await t.page.locator('[data-bulk="stage"]').click()
       const stageText = async id => (await t.page.locator(`[data-bulk-stage="${id}"]`).innerText()).replace(/\s+/g, ' ').trim()
       t.eq([await stageText('d-prog'), await stageText('d-check')], ['Editing D-In Progress', 'Edit Review D-Check'], "Stage list: the sheet's names, the board's name beside each")
       await t.page.mouse.click(4, 4) // the menu's click-away layer closes it
-      await t.page.locator('[data-bulk="priority"]').click()
-      await t.page.locator('[data-bulk-bar] [role="menuitem"]', { hasText: 'High' }).click()
+      await t.page.locator('[data-bulk="type"]').click()
+      await t.page.locator('[data-bulk-bar] [role="menuitem"]', { hasText: 'Story' }).click()
       await t.idle(250)
-      t.eq(await pr(), ['High', 'High', 'High'], 'Priority → High for all three')
+      t.eq(await pr(), ['Story', 'Story', 'Story'], 'Type → Story for all three')
       t.assert((await t.toast()).includes('3 clips changed'), await t.toast())
       await t.page.locator('[data-sheet-toast] button').click()
       await t.idle(300)
       t.eq(await pr(), was, 'Undo puts each one back as it was')
+      // Archive drops them (the Video sheet's word), with Undo.
+      t.eq((await t.page.locator('[data-bulk-archive]').innerText()).trim(), 'Drop', 'Archive is called Drop here')
+      await t.page.locator('[data-bulk-archive]').click()
+      await t.idle(300)
+      t.eq(await Promise.all(['c01', 'c02', 'c03'].map(async id => !!(await t.task(id)).dropped_at)), [true, true, true], 'Drop drops them')
+      t.assert((await t.toast()).includes('3 clips dropped'), await t.toast())
+      await t.page.locator('[data-sheet-toast] button').click()
+      await t.idle(400)
+      t.eq(await Promise.all(['c01', 'c02', 'c03'].map(async id => !!(await t.task(id)).dropped_at)), [false, false, false], 'and Undo restores them')
+      // Delete: asked first, then the tasks go for good.
+      await t.cell('c:c01', 'title').click()
+      await t.cell('c:c03', 'title').click({ modifiers: ['Shift'] })
+      await t.idle(150)
       await t.page.locator('[data-bulk-remove]').click()
-      t.assert((await t.page.locator('[data-bulk-confirm]').innerText()).includes('Drop 3 clips'), 'Drop asks first')
+      t.assert((await t.page.locator('[data-bulk-confirm]').innerText()).includes('Delete 3 tasks'), 'Delete asks first')
       await t.page.locator('[data-bulk-confirm]').click()
       await t.idle(300)
-      t.eq(await Promise.all(['c01', 'c02', 'c03'].map(async id => !!(await t.task(id)).dropped_at)), [true, true, true], 'then drops them')
+      t.eq((await t.tasks()).filter(x => ['c01', 'c02', 'c03'].includes(x.id)).length, 0, 'then deletes them')
+      t.assert((await t.toast()).includes('3 tasks deleted'), await t.toast())
     },
   },
   {

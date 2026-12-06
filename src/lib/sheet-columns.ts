@@ -84,6 +84,12 @@ export const BUILT_INS: Record<'content' | 'video', BuiltInColumn[]> = {
     { key: 'in', width: 64, en: 'In', sets: ['editing', 'full'] },
     { key: 'out', width: 64, en: 'Out', sets: ['editing', 'full'] },
     { key: 'length', width: 64, en: 'Length', sets: ['editing', 'full'] },
+    // 6 Dec 2026: the Content sheet's task fields, hidden until shown from ＋ (the sheet lab's Video sheet copy).
+    { key: 'start', width: 120, en: 'Start date', sets: ['sheet'], hidden: true },
+    { key: 'date', width: 130, en: 'Publishing date', sets: ['sheet'], hidden: true },
+    { key: 'brand', width: 150, en: 'Brand', sets: ['sheet'], hidden: true },
+    { key: 'priority', width: 90, en: 'Priority', sets: ['sheet'], hidden: true },
+    { key: 'tags', width: 150, en: 'Tags', sets: ['sheet'], hidden: true },
   ],
 }
 /** The sets a sheet has: the Video sheet's three, or one for the Content sheet. */

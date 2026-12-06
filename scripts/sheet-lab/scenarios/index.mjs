@@ -9,4 +9,5 @@ import { cross } from './cross.mjs'
 import { content } from './content.mjs'
 import { columns } from './columns.mjs'
 import { pipeline } from './pipeline.mjs'
-export const SCENARIOS = [...us1, ...us2, ...us3, ...us4, ...us5, ...us6, ...us7, ...cross, ...content, ...columns, ...pipeline]
+import { frozen } from './frozen.mjs'
+export const SCENARIOS = [...us1, ...us2, ...us3, ...us4, ...us5, ...us6, ...us7, ...cross, ...content, ...columns, ...pipeline, ...frozen]

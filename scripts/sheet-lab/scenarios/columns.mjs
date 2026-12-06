@@ -167,7 +167,11 @@ export const columns = [
       await t.focusCell('k:v1', 'c:platform')
       await t.page.keyboard.type('Threads')
       await t.page.waitForSelector('[data-combo-add]')
+      // QA 26 Nov 2026 (QF-02): Enter on a typed name never adds it; the "+ name" row adds when clicked.
       await t.page.keyboard.press('Enter')
+      await t.idle(200)
+      t.assert(!(await cols(t)).records.find(r => r.key === 'c:platform').options.some(o => o.name === 'Threads'), 'Enter alone adds nothing')
+      await t.page.locator('[data-combo-add]').click()
       await t.idle(300)
       const rec = (await cols(t)).records.find(r => r.key === 'c:platform')
       t.assert(rec.options.some(o => o.name === 'Threads'), 'a missing option added, for everyone')
@@ -325,7 +329,11 @@ export const columns = [
       await t.focusCell(`k:${POST1}`, 'type')
       await t.page.keyboard.type('Newsletter')
       await t.page.waitForSelector('[data-combo-add]')
+      // QA 26 Nov 2026 (QF-02): Enter on a typed name never adds it; the "+ name" row adds when clicked.
       await t.page.keyboard.press('Enter')
+      await t.idle(200)
+      t.assert(!(await cols(t)).types.includes('Newsletter'), 'Enter alone adds nothing')
+      await t.page.locator('[data-combo-add]').click()
       await t.idle(250)
       t.assert((await cols(t)).types.includes('Newsletter'), 'an admin adds a missing type')
       t.eq((await t.task(POST1)).content_type_label, 'Newsletter', 'and it is set')
@@ -338,7 +346,7 @@ export const columns = [
       await t.page.keyboard.type('Podcast')
       await t.page.waitForSelector('[data-combo-add]')
       t.assert(await t.page.locator('[data-combo-add]').isDisabled(), 'only admins add types')
-      t.assert(/Ask an admin/.test(await t.page.locator('[data-combo-add]').innerText()), 'and it says so')
+      t.assert(/Only admins and superusers/.test(await t.page.locator('[data-combo-add]').innerText()), 'and it says so')
     },
   },
   // ── Video sheet ──────────────────────────────────────────────────────────
