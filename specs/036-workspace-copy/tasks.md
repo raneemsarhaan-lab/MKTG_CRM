@@ -40,6 +40,12 @@
 - [X] T014 Measure with `scripts/perf/nav-speed.cjs` (SC-001, SC-002, SC-003); if the frame misses, draw the cards one frame after the page frame (R8) — frame deferred as R8 says; SC-001 partly met (research "Results")
 - [X] T015 Full checks: `lab:sheet` (no new failures), `lab:spaces`, fast-nav, task-panel-fields, context-menu, spaces realapp suites; record results and measurements in research.md and HANDOVER
 
+## Phase 7: Follow-up — the frame for pages first loaded with their tasks (6 Dec 2026)
+
+- [X] T016 Time the frame in the page in `scripts/perf/nav-speed.cjs` (click event to the first animation frame with the outline or the new address), and keep the driver's own time beside it
+- [X] T017 Once the copy is saved, fetch again the page that came with its tasks, held while the member is busy (`startCopy` resolves when saved; `whenIdle` in `src/components/views/useBoardFromCopy.ts`); a view already showing a board is not sent back to its outline (research R8, follow-up)
+- [X] T018 Realapp check `036-first-page-leaves-the-router` in `scripts/spaces-lab/realapp/scenarios-036.cjs`; re-measure SC-001 and re-run the suites (research "Results")
+
 ## Dependencies
 
 - T002–T004 before T005; T005 before T010.
