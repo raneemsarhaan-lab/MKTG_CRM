@@ -69,7 +69,8 @@ export const us7 = [
     id: 'us7-5',
     async run(t) {
       t.assert((await t.rows()).includes('c:c13'), 'dropped clips shown by default')
-      await t.tool('[data-show-dropped]', 'click')
+      await t.page.evaluate(d => document.dispatchEvent(new CustomEvent('momentum:rows-command', { detail: d })), 'archived')
+      await t.idle(150)
       t.assert(!(await t.rows()).includes('c:c13'), 'Show dropped off hides them')
       await t.open('')
       t.assert(!(await t.rows()).includes('c:c13'), 'remembered')

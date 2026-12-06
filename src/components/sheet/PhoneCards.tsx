@@ -71,13 +71,12 @@ export function Chip({ on, label, count, tone, onClick, data }: {
 
 /** A card's list section heading: a theme or a video, which folds. */
 export function CardGroup({ name, sub, collapsed, onToggle }: { name: string; sub?: string; collapsed?: boolean; onToggle?: () => void }) {
-  const t = useTranslations('phoneCards')
   if (!onToggle) {
     return <div className="fx-pc-group"><span className="fx-pc-group-name">{name}</span>{sub && <small>{sub}</small>}</div>
   }
   return (
-    <button type="button" className="fx-pc-group" aria-expanded={!collapsed} onClick={onToggle}
-            aria-label={collapsed ? t('expand', { name }) : t('collapse', { name })}>
+    // Its name is the text it shows (WCAG 2.5.3, axe label-content-name-mismatch); aria-expanded says folded or open.
+    <button type="button" className="fx-pc-group" aria-expanded={!collapsed} onClick={onToggle}>
       <span className="fx-pc-caret" aria-hidden="true">{collapsed ? '▸' : '▾'}</span>
       <span className="fx-pc-group-name">{name}</span>
       {sub && <small>{sub}</small>}

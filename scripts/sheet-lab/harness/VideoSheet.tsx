@@ -60,6 +60,8 @@ import { BulkBar, type BulkPatch } from '@/components/kanban/BulkBar'
 import { clipLink, CLIP_LINK_COLS } from './SheetGrid'
 import type { LinkRole } from '@/types/index'
 import { useMoveError, type MoveRefusal } from '@/components/fields/moveErrors'
+import { Chip, usePhone, usePhoneView, ViewSwitch } from '@/components/sheet/PhoneCards'
+import { VideoCards, clipInStage } from './VideoCards'
 
 /** The Content sheet's link columns on the Video sheet (design/video-sheet-v4.html). */
 type LinkCol = typeof CLIP_LINK_COLS[number]
@@ -110,7 +112,6 @@ const KNOWN_ERRORS = ['child_rows_off', 'not_authenticated', 'not_found', 'not_a
 export function VideoSheet(p: LabVideoProps) {
   const t = useTranslations('sheet')
   const tct = useTranslations('content')
-  const tvs = useTranslations('views.simple')
   const tFieldsCol = useTranslations('content.col')
   const tPriority = useTranslations('priority')
   const sheetTags = useCardFields()?.tags
@@ -126,6 +127,7 @@ export function VideoSheet(p: LabVideoProps) {
 
   const ta = useTranslations('attachments')
   const tl = useTranslations('sheets.links')
+  const tp = useTranslations('phoneCards')
   const names = useStageNames()
   const me = p.me
 
@@ -179,6 +181,16 @@ export function VideoSheet(p: LabVideoProps) {
   }), { lines: p.lines ?? [], order: p.order ?? {}, drafts, query: p.query }), [shownTasks, p.videoId, mine, showDropped, me.id, collapsed, drafts, p.query, p.lines, p.order])
 
   const [active, setActive] = useState<ActiveCell | null>(null)
+
+  // ── phone: cards or grid (design/sheets-ux.html), as the live sheet ──────
+  const phone = usePhone()
+  const [phoneView, setPhoneView] = usePhoneView()
+  const cards = phone && phoneView === 'cards'
+  const [stuckOnly, setStuckOnly] = useState(false)
+  const clipTasks = useMemo(() => p.tasks.filter(x => x.parent_task_id && p.tasks.some(v => v.id === x.parent_task_id && v.content_type_label === 'Video' && !v.parent_task_id)), [p.tasks])
+  const stuckCount = useMemo(() => clipTasks.filter(x => !x.dropped_at && clipInStage(x, p.slaConfig)?.late).length, [clipTasks, p.slaConfig])
+  const publishedCount = useMemo(() => clipTasks.filter(x => !x.dropped_at && x.status === 'publish').length, [clipTasks])
+  const droppedCount = useMemo(() => clipTasks.filter(x => x.dropped_at).length, [clipTasks])
   const activeRow = active ? rows.find(r => r.key === active.key) : undefined
   const focusVideo: Task | undefined = activeRow && activeRow.kind !== 'group'
     ? (activeRow.kind === 'video' ? activeRow.task : activeRow.video)
@@ -669,6 +681,8 @@ export function VideoSheet(p: LabVideoProps) {
       const r = await p.api.addClips(row.video.id, [{ title }])
       if (!r.success) { say(t('notSaved', { reason: why(r.error) })); return why(r.error) }
       say(t('newClip.added'))
+      // Spec 027 FR-031 ("Enter adds the next row"), as the live sheet: the next clip's row opens below.
+      addClip(row.video.id)
       return null
     }
     if (row.kind === 'line') {
@@ -814,13 +828,27 @@ export function VideoSheet(p: LabVideoProps) {
   const popupTask = popup && popup.kind === 'link' ? p.tasks.find(x => x.id === popup.taskId) : undefined
 
   return (
-    <div className="fx-sheet" data-video-sheet="">
+    <div className="fx-sheet" data-video-sheet="" data-mine={mine} data-dropped={showDropped} data-published={showPublished}>
       {/* The header's third row on Pipeline · Sheet (spec 011 R2): the sheet's
           own controls, with Board | Sheet at the end in place of the old
           three-way switch. Content is a page tab now. */}
       {/* The redesign's bar: back, then Board | Sheet, ⋯ and + New clip. The
           sheet's other controls sit in ⋯ so the grid leads. */}
-      <div className="fx-sheet-bar fx-vs-bar" role="toolbar" aria-label={t('view.label')} data-toolbar="">
+      {/* Phones (design/sheets-ux.html): Cards or Grid, and in Cards the filter chips. */}
+      {phone && (
+        <div className="fx-sheet-bar fx-pc-bar" role="toolbar" aria-label={t('view.label')} data-phone-bar="">
+          <ViewSwitch view={phoneView} onView={setPhoneView} />
+          {cards && (
+            <span className="fx-pc-chips" role="group" aria-label={tp('filters')}>
+              <Chip on={mine} label={t('mine')} onClick={() => setMine(v => !v)} data="mine" />
+              <Chip on={stuckOnly} label={tp('stuck')} count={stuckCount} tone="red" onClick={() => setStuckOnly(v => !v)} data="stuck" />
+              <Chip on={showPublished} label={tp('published')} count={publishedCount} onClick={() => setShowPublished(!showPublished)} data="published" />
+              <Chip on={showDropped} label={tp('archived')} count={droppedCount} onClick={toggleDropped} data="archived" />
+            </span>
+          )}
+        </div>
+      )}
+      {!cards && <div className="fx-sheet-bar fx-vs-bar" role="toolbar" aria-label={t('view.label')} data-toolbar="">
         {p.videoId && (
           <button type="button" className="fx-sheet-back" onClick={() => p.onOpenVideo(null)}>
             <span aria-hidden="true">‹ </span>{t('backToAll')}
@@ -840,9 +868,8 @@ export function VideoSheet(p: LabVideoProps) {
             <div className="fx-vs-more-panel" role="group" aria-label={t('more')} data-more-panel="">
               {/* Spec 019 stage 3: Columns opens the Fields drawer (the same as ⚙ Fields). */}
               <button type="button" className="fx-sheet-btn" data-columns-button="" aria-haspopup="dialog" onClick={() => { setMore(false); openFields() }}>{t('columns.button')}</button>
-              <button type="button" className="fx-sheet-tog" aria-pressed={mine} data-mine="" onClick={() => setMine(v => !v)}>{t('mine')}</button>
-              <button type="button" className="fx-sheet-tog" aria-pressed={showPublished} data-show-published="" onClick={() => setShowPublished(!showPublished)}>{tvs('showPublished')}</button>
-              <button type="button" className="fx-sheet-tog" aria-pressed={showDropped} data-show-dropped="" onClick={toggleDropped}>{t('showDropped')}</button>
+              {/* Spec 026 (validation: "Paste plan…, Only my rows and Show archived are in the workbook's Data menu"),
+                  as the live sheet: Mine, Show published and Show dropped are the Data menu's, not the bar's. */}
               <button
                 type="button"
                 className="fx-sheet-btn"
@@ -859,13 +886,32 @@ export function VideoSheet(p: LabVideoProps) {
                 onClick={() => { const v = pasteTarget(activeRow ?? null); if (v) addClip(v) }}>
           {newClipText}
         </button>
-      </div>
+      </div>}
 
       {(noVideo || empty) && (
         <div className="fx-sheet-empty"><p>{lead ? t('noVideosAdmin') : t('noVideos')}</p></div>
       )}
 
-      {!empty && (
+      {!empty && cards && (
+        <div className="fx-sheet-scroll fx-pc-scroll">
+          <VideoCards
+            rows={rows}
+            members={p.members}
+            sla={p.slaConfig}
+            stuckOnly={stuckOnly}
+            stageName={id => names.video(id)}
+            canEdit={canEdit}
+            onOpen={onOpen}
+            onOpenTask={id => p.onOpenTask(id)}
+            onToggle={id => setCollapsed(c => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n })}
+            onAddClip={addClip}
+            onCommitDraft={(r, title) => { void onCommit(r, 'title' as GridCol, title) }}
+            onCancelDraft={key => setDrafts(d => d.filter(x => x.key !== key))}
+          />
+        </div>
+      )}
+
+      {!empty && !cards && (
         <div className="fx-sheet-scroll">
           <SheetGrid
             media={ml}
