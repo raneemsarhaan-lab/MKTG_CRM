@@ -1,4 +1,4 @@
-# Server actions: sorting and views for everyone or just me
+# Server actions: sorting and saved views (ClickUp way)
 
 Every action:
 - checks the session (`not_authenticated`);
@@ -7,70 +7,68 @@ Every action:
 
 ## `src/actions/view-settings.ts` (NEW)
 
-### `saveMyView(node, viewKey, settings: Partial<ViewSettings>)`
-- Writes the caller's **Mine** row (`who = caller id`), merging into an existing one. The payload goes through `cleanViewSettings`.
+### `saveUnsaved(node, viewKey, settings)`
+- Writes the caller's unsaved change (`who = caller`), cleaned by `cleanViewSettings`.
 - `viewKey` must be one of:
   - `board`, `list`, `calendar`, `sheet`;
-  - `v:<id>` for a saved view the caller can see;
-  - `sheet:<id>` for a sheet the caller may use (`mayUseSheet`).
-- Refused on a personal saved view: its owner saves the view itself (`saveView`).
+  - `v:<id>` for a view the caller can see;
+  - `sheet:<id>` for a sheet the caller may use.
+- On node `me`, this is the person's own saved settings (My tasks is personal).
 - **Errors**: `not_found`, `bad_view`.
 
-### `resetMyView(node, viewKey)`
-- Deletes the caller's Mine row. It always succeeds, even when no row existed.
+### `revertView(node, viewKey)`
+- Deletes the caller's unsaved change. It always succeeds.
 
-### `saveViewForEveryone(node, viewKey, settings: Partial<ViewSettings>)`
-- **Who**:
-  - built-in keys and `sheet:<id>`: admin or superuser;
-  - `v:<id>`: a shared view's creator, an admin or a superuser;
-  - never on node `me` or a personal view.
+### `saveViewSettings(node, viewKey, settings)` (Save view)
+- **Who**: see research R4.
+  - a private view: its owner;
+  - an unprotected shared view: anyone who can see it;
+  - a protected view: the creator, admins and superusers;
+  - a Space's or brand page's own tabs, which are protected by default: admins and superusers.
 - **Writes**:
-  - for `board` / `list` / `calendar`: the `who='all'` row. For a Space's `board`, it also writes Space settings `views.sort` with the first key, if it is one of the six old keys, so that older readers agree (FR-008).
-  - for `v:<id>`: `SavedView.config`;
-  - for `sheet:<id>`: `Sheet.view.sort` (sheet sort), plus the `who='all'` row for the rest.
-- Then deletes the caller's own Mine row for that view. Other people's Mine rows are kept.
-- **Errors**: `may_not_share_view`, `not_found`, `bad_view`.
+  - built-in tabs: the `who='all'` row. For a Space's `board`, it also writes Space settings `views.sort` with the first rule, if that rule is one of the six old keys.
+  - `v:<id>`: `SavedView.config`.
+  - `sheet:<id>`: `Sheet.view.sort` plus the `all` row.
+- Then deletes the caller's own unsaved change.
+- **Errors**: `view_protected`, `not_found`, `bad_view`.
+
+### `setViewProtected(node, viewKey, on)`
+- **Who**: the creator, admins and superusers; for built-in tabs, admins and superusers.
+- **Writes**:
+  - a saved view: `SavedView.config.protected`;
+  - a built-in tab: `protected` in its `all` row.
+- **Errors**: `may_not_protect`.
 
 ## `src/actions/views.ts` (changed)
 
-### `saveView(input)` (existing)
-- `config.sort` is now kept for **every** view type, as a `SortSpec` or an old string.
-- `order` is kept.
-- On update, `personal` is still ignored: sharing changes through `setViewSharing`.
+### `saveView(input)` (existing; used by "+ View" and Save as new view)
+- Keeps `sort` (as `SortRule[]`) for every type, and keeps `order`.
+- `personal` sets `owner_id` at creation.
 
-### `setViewSharing(viewId, to: 'everyone' | 'me')` (NEW)
-- **`everyone`**: only the owner of a personal view. Sets `owner_id = null` and keeps `created_by`.
-- **`me`**: a shared view's creator, an admin or a superuser. Sets `owner_id = caller`.
-- Returns `{ success: true, users: number }`: how many members had it as home or had a Mine row. This number also feeds the confirm, through a dry-run call with `preview: true`.
-- **Errors**: `may_not_share_view`, `not_found`.
+### `setViewPrivate(viewId, on, opts?: { preview?: boolean })` (NEW)
+- **off** (share): the owner only. Sets `owner_id = null`.
+- **on**: the creator, an admin or a superuser. Sets `owner_id = caller`.
+- Returns `{ success: true, users }`: how many people have it as their default or have an unsaved change. `preview` returns the count without changing anything; the confirm uses it.
+- **Errors**: `may_not_share_view`.
 
-### `duplicateView(viewId, who: 'everyone' | 'me')` (NEW)
-- Copies name (with "copy"), type and config.
-- **Who**:
-  - `me`: anyone who can see the view;
-  - `everyone`: anyone, as creating a shared view is today.
+### `duplicateView(viewId)` (NEW)
+- Copies the name ("… copy"), type and config into a private view for the caller.
 - Returns `{ success: true, id }`.
 
-### `setBoardSort(...)` (existing)
-- Kept for old callers until the board is switched over. After that it calls `saveMyView(node, 'board', { sort })`.
-- Its `null` (Reset) calls `resetMyView`.
+### `setBoardSort` (existing)
+- Kept for old callers until the board is switched over; it then calls `saveUnsaved(node, 'board', { sort })`.
 
 ## `src/actions/sheets.ts` (changed)
 
-### `applyLinkedFormats(sheetId, write)`
-- A `write.sort` goes to the caller's Mine (`saveMyView(node, 'sheet:<id>', { sheetSort })`) unless `write.forEveryone === true`.
-- When `forEveryone` is set, it needs admin or superuser. It writes `Sheet.view.sort` as today; otherwise it fails with `may_not_share_view`.
-- Other format writes (colours, widths…) are unchanged.
+- **`applyLinkedFormats(sheetId, write)`**: a `write.sort` from a member goes to their unsaved change (`saveUnsaved(node, 'sheet:<id>', …)`). Save view calls `saveViewSettings`, which writes `Sheet.view.sort`.
 
 ## `src/actions/spaces.ts` (changed)
 
-### `updateSpaceSettings(spaceId, patch)`
-- `views.sort` (admins and superusers, as today) also writes the Space's `board` `who='all'` row, as one key with its old direction. Space settings and the board then agree (FR-008).
+- **`updateSpaceSettings`**: `views.sort` (admins and superusers) also writes the Board's `all` row (FR-009).
 
-## Loading (`src/lib/view-settings-server.ts`, used by `loadBoardData`)
+## Loading
 
-### `loadViewSettings(member, node)`
-- Returns `{ everyone: Record<viewKey, ViewSettings>, mine: Record<viewKey, ViewSettings> }` for one node.
-- Fallbacks follow data-model.md "Resolution": `board_sorts`, Space settings, `Sheet.view.sort`, `SavedView.config`.
-- One query: `where node = ? and who in ('all', me)`.
-- Cached as spec 034's shared lists are, by change number.
+- **`loadViewSettings(member, node)`** (`src/lib/view-settings-server.ts`, used by `loadBoardData`):
+  - Returns `{ saved: Record<viewKey, ViewSettingsJson>, unsaved: Record<viewKey, ViewSettingsJson> }`.
+  - Applies the fallbacks in data-model.md.
+  - Uses one query: `node = ? and who in ('all', me)`.
