@@ -18,10 +18,9 @@ export const us2 = [
   {
     id: 'us2-tip-focus',
     async run(t) {
-      await t.focusCell('c:c07', 'reviewer')
-      await t.page.keyboard.press('ArrowLeft')
-      await t.page.keyboard.press('ArrowLeft')
-      await t.page.keyboard.press('ArrowLeft')   // across Link task (spec 022)
+      // From Due (Reviewer is a pick-list since 6 Dec 2026: a click opens it), back across Reviewer, Owner and Link task.
+      await t.focusCell('c:c07', 'due')
+      for (let i = 0; i < 4; i++) await t.page.keyboard.press('ArrowLeft')
       t.eq(await t.active(), 'c:c07|status', 'keyboard reached the status cell')
       const tip = t.page.locator('[data-cell="c:c07|status"] .fx-sheet-tip')
       t.assert(await tip.isVisible(), 'tooltip on keyboard focus (FR-012)')
