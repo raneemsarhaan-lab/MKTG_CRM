@@ -1762,7 +1762,7 @@ export function GridCore<R extends { key: string }>({ model: m, active: activeIn
                           onPointerDown={e => startRowResize(row, e)}
                           onDoubleClick={e => { e.stopPropagation(); m.onRowResize?.(row, null) }} />
                   )}
-                  {note && <span className="fx-sheet-cellnote" id={`${key}-note`} role="note">{note}</span>}
+                  {note && <span className={`fx-sheet-cellnote${note.length > 120 ? ' is-long' : ''}`} id={`${key}-note`} role="note">{note}</span>}
                   {hasHandle && <span className="fx-fill-h" data-fill-handle="" aria-hidden="true" title={m.controlLabels?.handle}
                                       onPointerDown={startFill} onClick={ev => ev.stopPropagation()}
                                       onContextMenu={ev => { ev.preventDefault(); ev.stopPropagation() }}

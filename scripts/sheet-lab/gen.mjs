@@ -13,4 +13,7 @@ if (start < 0 || end < 0) throw new Error('globals.css markers moved: update gen
 // The redesign's rules (bands, lettered headings, pills) close the file.
 const redesign = css.indexOf('/* ── The Video sheet, redesigned')
 if (redesign < 0) throw new Error('globals.css redesign marker moved: update gen.mjs')
-fs.writeFileSync(path.join(OUT, 'sheet.css'), `${roots.join('\n')}\n\n${css.slice(start, end)}\n\n${css.slice(redesign)}`)
+// The grid's screen-reader announcements (role="status") use .sr-only; without it they show on the page.
+const srOnly = css.match(/^\.sr-only \{[\s\S]*?^\}/m)
+if (!srOnly) throw new Error('globals.css .sr-only moved: update gen.mjs')
+fs.writeFileSync(path.join(OUT, 'sheet.css'), `${roots.join('\n')}\n\n${srOnly[0]}\n\n${css.slice(start, end)}\n\n${css.slice(redesign)}`)

@@ -191,6 +191,12 @@ export function ContentGrid(p: ContentGridProps) {
     if (v.show === 'board') return boardName(id)
     return v.words?.stage?.[id]?.[0] ?? stageNames.video(id as StageId)
   }
+  /** Spec 021 ("a word that matches nothing is refused with a message listing the valid words"); owner, 6 Dec 2026; design/stage-note-list.html. */
+  const notAStage = (text: string) => {
+    const words = p.stages?.entries.length ? p.stages.entries.map(e => e.name) : STAGE_ORDER.map(id => stageWord(id))
+    const list = new Intl.ListFormat(intlLocale(locale), { type: 'disjunction' }).format([...new Set(words)])
+    return tf('notAStageList', { text: text.trim(), list })
+  }
   /** A task's stage here: its Space stage (a sub-stage when split), else the stage's word. */
   const stageOf = (task: Task) => (p.stages ? p.stages.name(task) : stageWord(task.status))
   /** Spec 022 (US4): a typed Space stage — a sub-stage move within the stage, else a real move then its sub-stage. */
@@ -323,7 +329,7 @@ export function ContentGrid(p: ContentGridProps) {
     if (col === 'status' && row.kind === 'piece') { const done = commitSpaceStage(row, col, value); if (done) return done }
     if ((col === 'status' || col === 'type') && (row.kind === 'piece' || row.kind === 'clip')) {
       const v = readWord(col, value)
-      if (v === null) return Promise.resolve(tf(col === 'status' ? 'notAStage' : 'notAType', { text: value.trim() }))
+      if (v === null) return Promise.resolve(col === 'status' ? notAStage(value) : tf('notAType', { text: value.trim() }))
       if (col === 'status' && v === row.task.status) return Promise.resolve(null)
       if (col === 'type' && v === (row.task.content_type_label ?? '')) return Promise.resolve(null)
       return p.onCommit(row, col, v)
@@ -332,7 +338,7 @@ export function ContentGrid(p: ContentGridProps) {
     if (col === 'status' && row.kind === 'line') {
       if (!value.trim()) return p.onCommit(row, col, '')
       const v = p.stages?.match(value)?.stage_id ?? readWord('status', value)
-      if (v === null) return Promise.resolve(tf('notAStage', { text: value.trim() }))
+      if (v === null) return Promise.resolve(notAStage(value))
       return p.onCommit(row, col, v)
     }
     return p.onCommit(row, col, value)
