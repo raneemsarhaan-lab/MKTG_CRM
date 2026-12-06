@@ -2,7 +2,7 @@
 
 **Feature Branch**: `claude/nice-noether-x4rgei` (spec folder `034-fast-navigation`)
 **Created**: 2026-12-02
-**Status**: Ready for implementation (design approved 2 Dec 2026)
+**Status**: Built (design approved 2 Dec 2026). The two targets it left missed, the frame within 0.1 s and the Space page's HTML, were met by spec 036 (the workspace copy in the browser), see `specs/036-workspace-copy/research.md` "Results"
 **Input**: Owner, 2 Dec 2026: "The website transition between space and another is slow and opening specific folder is slower and brand is very very slow. Suggest a fix to have the website work as fast as ClickUp and Trello."
 
 **Builds on**: the 1 Dec 2026 speed audit (SPD-01 to SPD-10: cached pictures, lazy views, prefetch on hover, change-number reloads, folded Published columns).

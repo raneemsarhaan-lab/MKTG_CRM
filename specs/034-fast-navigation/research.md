@@ -373,3 +373,11 @@ after            357  397  336  388          about 370 ms   (−15%)
 ```
 
 The click-to-frame target (0.1 s) is still missed. On a revisit the page appears only once its board is drawn, and the design says a revisit shows the page at once with no outline, so the remaining gap needs a bigger change (R8).
+
+## Closed by spec 036 (6 Dec 2026)
+
+The targets this spec left missed were met by spec 036, a copy of the workspace kept in the browser (research R8 here; constitution 4.3.0 §VI):
+- a full load's HTML is 50–52 KB on every page (was 396–945 KB; target 600 KB);
+- a click's frame shows in 31–164 ms, median 49 ms, at 40 ms / 9 Mbps and 4× CPU (target 0.1 s); the page is ready in 152–739 ms.
+
+Measurements and method: `specs/036-workspace-copy/research.md` "Results".
