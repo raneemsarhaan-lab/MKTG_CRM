@@ -36,6 +36,7 @@ import { intlLocale } from '@/lib/sheet-format'
 import type { SheetColumnsHook } from '@/components/sheet/useSheetColumns'
 import { useLinkedEditing } from '@/components/sheet/useLinkedEditing'
 import { nodeText, useLinkedView, type LinkedView } from '@/components/sheet/useLinkedView'
+import { SheetSaveBar } from '@/components/views/SaveViewButton'
 import { useGridTips } from '@/components/sheet/useGridTips'
 import { formatDay, sheetDate } from '@/lib/due-dates'
 import { asPriority, priorityColor } from '@/lib/priorities'
@@ -810,6 +811,7 @@ export function ContentGrid(p: ContentGridProps) {
 
   return (
     <>
+    <SheetSaveBar state={lv.store.sortState} />
     <GridCore model={model} active={p.active} setActive={p.setActive}
               editDraft={p.editDraft ? `d:${p.editDraft}` : null} notes={p.notes} onNote={p.onNote}
               selectAreas={tips.grid.selectAreas} optionsAt={tips.grid.optionsAt} />

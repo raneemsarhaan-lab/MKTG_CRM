@@ -15,6 +15,7 @@ import { revalidatePath } from 'next/cache'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { getSessionMember } from '@/lib/authz'
+import { cleanViewSettings, isProtected, maySaveView } from '@/lib/view-settings'
 import { initial, needsRenumber } from '@/lib/sheet-positions'
 import { nextSheetName, validateFolderName } from '@/lib/sheet-names'
 import { indexFormats, mergeStyle, resolveStyle, validateStyle } from '@/lib/sheet-format'
@@ -1110,7 +1111,10 @@ export async function setLinkedRowHeights(kind: 'linked_content' | 'linked_video
 /** A linked sheet by id, or by its key ('linked_content', 'linked_video'), as the board's grids know it. */
 const linkedWhere = (idOrKey: string) => (idOrKey === 'linked_content' || idOrKey === 'linked_video' || idOrKey.startsWith('tasks:') ? { linked_key: idOrKey } : { id: idOrKey })
 
-export async function loadLinkedSheetExtras(sheetId: string): Promise<{ success: true; extras: SheetExtras; sheetId: string } | Fail> {
+/** Spec 037 (US4): this person's own sort on a Content-look sheet, and whether they may save it for everyone. */
+export interface SheetSortView { unsaved: SortKey[] | null; maySave: boolean }
+
+export async function loadLinkedSheetExtras(sheetId: string): Promise<{ success: true; extras: SheetExtras; sheetId: string; sortView: SheetSortView } | Fail> {
   const m = await me()
   if (!m) return fail('not_authenticated')
   // Private workbooks (My tasks, a Space's) only for those who may open them.
@@ -1119,7 +1123,14 @@ export async function loadLinkedSheetExtras(sheetId: string): Promise<{ success:
   if (!sheet) return fail('gone')
   if (!isLinkedKind(sheet.kind)) return fail('not_linked')
   const extras = await loadExtras(sheet.id)
-  return { success: true, sheetId: sheet.id, extras: { ...extras, merges: [] } }
+  const rows = await prisma.viewSettings.findMany({ where: { node: 'everything', view_key: `sheet:${sheet.id}`, who: { in: ['all', m.id] } }, select: { who: true, settings: true } })
+  const all = cleanViewSettings(rows.find(r => r.who === 'all')?.settings)
+  const mine = cleanViewSettings(rows.find(r => r.who === m.id)?.settings)
+  const sortView: SheetSortView = {
+    unsaved: mine.sheetSort ?? null,
+    maySave: maySaveView({ kind: 'sheet', protected: isProtected('sheet', all.protected) }, m),
+  }
+  return { success: true, sheetId: sheet.id, extras: { ...extras, merges: [] }, sortView }
 }
 
 /**

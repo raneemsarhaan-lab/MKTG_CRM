@@ -30,6 +30,7 @@ const ADMIN_ID = sql(`select id from members where email='${ADMIN}'`)
 const SUPER = sql(`select email from members where access='superuser' and password_hash is not null order by created_at limit 1`)
 const USER = sql(`select email from members where access='user' and password_hash is not null order by created_at limit 1`)
 const USER_ID = USER ? sql(`select id from members where email='${USER}'`) : ''
+const SUPER_ID = SUPER ? sql(`select id from members where email='${SUPER}'`) : ''
 const DIGITAL = sql(`select id from team_spaces where key='digital-media'`)
 const BRAND = sql(`select id from brands order by name limit 1`)
 const NODE = `space:${DIGITAL}`
@@ -332,6 +333,215 @@ BLOCKS.push(['us1-my-tasks', async c => {
   }
 }])
 
+/** A shared List view made by the admin, sorted by name. */
+const makeView = (c, name, extra = '') => {
+  const id = c.sql(`insert into saved_views (id, node, type, name, config, owner_id, created_by, position) values (gen_random_uuid(), '${c.NODE}', 'list', '${name}', '{"filters":{},"sort":[{"by":"name","dir":"asc"}]${extra}}', null, '${c.ADMIN_ID}', 97) returning id`).split('\n')[0]
+  c.seeded.views.push(id)
+  return id
+}
+const tabMenu = async (page, key) => { await page.locator(`[data-view-tab="${key}"]`).click({ button: 'right' }); await page.waitForSelector('[data-tab-options]') }
+const dropView = (c, id) => c.sql(`delete from view_settings where view_key='v:${id}'; delete from saved_views where id='${id}'`)
+
+BLOCKS.push(['us3-private', async c => {
+  const name = `Lab view private ${c.tag}`, id = makeView(c, name)
+  // Someone else uses it now (their own change on it).
+  if (c.SUPER_ID) c.sql(`insert into view_settings (id, node, view_key, who, member_id, settings, updated_by, updated_at) values (gen_random_uuid(), '${c.NODE}', 'v:${id}', '${c.SUPER_ID}', '${c.SUPER_ID}', '{"sort":[{"by":"due","dir":"asc"}]}', '${c.SUPER_ID}', now())`)
+  const ctx = await c.login(c.browser, c.ADMIN), page = await ctx.newPage()
+  try {
+    await c.go(page, `/spaces/digital-media?view=v:${id}`, '[data-list-view]')
+    await tabMenu(page, `v:${id}`)
+    const sw = page.locator('[data-tab-options] [data-menu-item="private"]')
+    await c.ok(page, (await sw.getAttribute('aria-checked')) === 'false' && !(await sw.isDisabled()), 'the ⋯ menu has a Private view switch, off for a shared view')
+    await sw.click()
+    const confirm = page.locator('[data-private-confirm]')
+    await confirm.waitFor({ timeout: 10000 })
+    const text = await confirm.innerText()
+    await c.ok(page, c.SUPER_ID ? /1 person/.test(text) : true, 'turning it on asks first, with how many people use it now', text.replace(/\s+/g, ' ').slice(0, 120))
+    await c.shot(page, '037-us3-private-confirm')
+    await confirm.locator('[data-private-yes]').click()
+    await page.waitForTimeout(1500)
+    await c.ok(page, c.sql(`select owner_id from saved_views where id='${id}'`) === c.ADMIN_ID && await page.locator(`[data-view-tab="v:${id}"] [data-view-private]`).isVisible(), 'the view becomes private and its tab says so')
+    if (c.SUPER) {
+      const sctx = await c.login(c.browser, c.SUPER), sp = await sctx.newPage()
+      await c.go(sp, BOARD, '[data-sort-control]')
+      await c.ok(sp, !(await sp.locator(`[data-view-tab="v:${id}"]`).count()), 'it disappears for others')
+      await sctx.close()
+    }
+    await tabMenu(page, `v:${id}`)
+    await page.locator('[data-tab-options] [data-menu-item="private"]').click()
+    await confirm.waitFor({ timeout: 10000 })
+    await confirm.locator('[data-private-yes]').click()
+    await page.waitForTimeout(1500)
+    await c.ok(page, c.sql(`select coalesce(owner_id::text,'shared') from saved_views where id='${id}'`) === 'shared', 'turning it off shares it again (after asking)')
+  } finally { dropView(c, id); await ctx.close() }
+}])
+
+BLOCKS.push(['us3-protect', async c => {
+  reset(c)
+  const name = `Lab view protect ${c.tag}`, id = makeView(c, name)
+  const ctx = await c.login(c.browser, c.ADMIN), page = await ctx.newPage()
+  try {
+    await c.go(page, `/spaces/digital-media?view=v:${id}`, '[data-list-view]')
+    await c.ok(page, !(await page.locator(`[data-view-tab="v:${id}"] [data-view-protected]`).count()) && await page.locator('[data-view-tab="board"] [data-view-protected]').isVisible(),
+      'a new view starts unprotected; the Space\'s Board starts protected (🔒)')
+    await tabMenu(page, `v:${id}`)
+    await page.locator('[data-tab-options] [data-menu-item="protect"]').click()
+    await page.waitForTimeout(1500)
+    await c.ok(page, c.sql(`select config->>'protected' from saved_views where id='${id}'`) === 'true' && await page.locator(`[data-view-tab="v:${id}"] [data-view-protected]`).isVisible(), 'Protect view protects it and shows 🔒')
+    if (c.USER) {
+      const uctx = await c.login(c.browser, c.USER), up = await uctx.newPage()
+      await c.go(up, `/spaces/digital-media?view=v:${id}`, '[data-list-view]').catch(() => {})
+      if (await up.locator('[data-list-view]').count()) {
+        await setRule(up, 0, 'name', 'desc'); await closeMenus(up)
+        await c.ok(up, !(await up.locator('[data-save-view]').count()) && await up.locator('[data-save-new]').isVisible(), 'a member can\'t save a protected view, only Save as new view')
+        await tabMenu(up, `v:${id}`)
+        await c.ok(up, await up.locator('[data-tab-options] [data-menu-item="protect"]').isDisabled(), 'and can\'t switch Protect off')
+        await up.keyboard.press('Escape')
+        await up.locator('[data-revert]').click().catch(() => {})
+        await up.waitForTimeout(800)
+      }
+      await uctx.close()
+    }
+    // The Board: an admin switches protection off, then a member may save it.
+    await tabMenu(page, 'board')
+    await page.locator('[data-tab-options] [data-menu-item="protect"]').click()
+    await page.waitForTimeout(1500)
+    await c.ok(page, c.sql(`select settings->>'protected' from view_settings where node='${c.NODE}' and view_key='board' and who='all'`) === 'false', 'the Board can be unprotected by an admin')
+    if (c.USER) {
+      const uctx = await c.login(c.browser, c.USER), up = await uctx.newPage()
+      await c.go(up, BOARD, '[data-sort-control]')
+      await setRule(up, 0, 'name', 'desc'); await closeMenus(up)
+      await c.ok(up, await up.locator('[data-save-view]').isVisible(), 'then a member gets Save view on the Board')
+      await up.locator('[data-save-view-more]').click()
+      await up.locator('[data-save-view-menu] [data-menu-item="revert"]').click()
+      await up.waitForTimeout(800)
+      await uctx.close()
+    }
+  } finally { dropView(c, id); reset(c); await ctx.close() }
+}])
+
+BLOCKS.push(['us3-new-and-duplicate', async c => {
+  const name = `Lab view new ${c.tag}`
+  const ctx = await c.login(c.browser, c.ADMIN), page = await ctx.newPage()
+  try {
+    await c.go(page, BOARD, '[data-sort-control]')
+    await page.click('[data-add-view]')
+    const sw = page.locator('[data-new-view-private]')
+    await c.ok(page, !(await sw.isChecked()), '+ View has a Private switch, off by default')
+    await page.fill('[data-new-view-name]', name)
+    await page.click('[data-new-view-type="list"]')
+    await sw.check()
+    await page.click('[data-new-view-create]')
+    await page.waitForTimeout(2000)
+    const id = c.sql(`select id from saved_views where name='${name}'`)
+    if (id) c.seeded.views.push(id)
+    await c.ok(page, !!id && c.sql(`select owner_id from saved_views where id='${id}'`) === c.ADMIN_ID, 'with Private on, the new view is private')
+    c.sql(`update saved_views set config='{"filters":{},"sort":[{"by":"priority","dir":"asc"}]}' where id='${id}'`)
+    await c.go(page, `/spaces/digital-media?view=v:${id}`, '[data-list-view]')
+    await tabMenu(page, `v:${id}`)
+    await page.locator('[data-tab-options] [data-menu-item="duplicate"]').click()
+    await page.waitForTimeout(2000)
+    const copy = c.sql(`select id || '|' || coalesce(owner_id::text,'') || '|' || (config->'sort')::text from saved_views where node='${c.NODE}' and name like '%${name}%' and id <> '${id}'`)
+    const [cid, owner, sort] = copy.split('|')
+    if (cid) c.seeded.views.push(cid)
+    await c.ok(page, owner === c.ADMIN_ID && sort?.includes('priority'), 'Duplicate makes a private copy with the same sort', copy)
+    if (cid) dropView(c, cid)
+    if (id) dropView(c, id)
+  } finally { await ctx.close() }
+}])
+
+BLOCKS.push(['us4-sheet', async c => {
+  const sheet = c.sql(`select id from sheets where linked_key='tasks:space:${c.DIGITAL}'`)
+  if (!sheet) return c.ok(null, false, 'Digital Media has a Board sheet')
+  const viewBefore = c.sql(`select coalesce(view::text,'') from sheets where id='${sheet}'`)
+  const key = `sheet:${sheet}`
+  const rowsOf = page => c.orderOf(page, '[data-linked-pane] [role="row"]', c.tag)
+  /** Z→A from a seeded row's cell menu (the sheet's own Sort, as on the column). */
+  const sortDesc = async page => {
+    await page.locator('[data-linked-pane] [role="row"]', { hasText: `Lab ${c.tag} Alpha` }).first().getByText(`Lab ${c.tag} Alpha`).first().click()
+    await page.getByRole('menuitem', { name: 'Data', exact: true }).click()
+    await page.waitForTimeout(400)
+    await page.getByRole('menuitem', { name: /Z to A/ }).first().click()
+  }
+  const DESC = ['Hotel', 'Golf', 'Foxtrot', 'Echo', 'Delta', 'Charlie', 'Bravo', 'Alpha']
+  const SHEET = '/spaces/digital-media?view=sheet'
+  const ctx = await c.login(c.browser, c.ADMIN), page = await ctx.newPage()
+  try {
+    await c.go(page, SHEET, `[data-linked-pane] [role="row"]:has-text("Lab ${c.tag} Alpha")`)
+    const start = await rowsOf(page)
+    await sortDesc(page)
+    await page.waitForTimeout(1500)
+    let o = await rowsOf(page)
+    await c.ok(page, c.same(o, DESC), 'Z→A on the Title column sorts the sheet at once', o.join(','))
+    await c.ok(page, await page.locator('[data-sheet-savebar]').isVisible(), 'a bar says only you see it, with Save view')
+    const mine = c.sql(`select coalesce(settings->'sheetSort','null')::text from view_settings where node='everything' and view_key='${key}' and who='${c.ADMIN_ID}'`)
+    await c.ok(page, mine.includes('"desc"') && c.sql(`select coalesce(view->'sort','null')::text from sheets where id='${sheet}'`) === (c.sql(`select coalesce((${`'${viewBefore.replace(/'/g, "''") || '{}'}'`}::jsonb)->'sort','null')::text`)),
+      'the sort is kept for this person only; the sheet is unchanged', mine)
+    await c.shot(page, '037-us4-sheet-savebar')
+    if (c.SUPER) {
+      const sctx = await c.login(c.browser, c.SUPER), sp = await sctx.newPage()
+      await c.go(sp, SHEET, `[data-linked-pane] [role="row"]:has-text("Lab ${c.tag} Alpha")`)
+      const so = await rowsOf(sp)
+      await c.ok(sp, c.same(so, start) && !(await sp.locator('[data-sheet-savebar]').count()), 'someone else still sees the saved order', so.join(','))
+      await sctx.close()
+    }
+    if (c.USER) {
+      const uctx = await c.login(c.browser, c.USER), up = await uctx.newPage()
+      await c.go(up, SHEET, `[data-linked-pane] [role="row"]:has-text("Lab ${c.tag} Alpha")`)
+      await sortDesc(up)
+      await up.waitForTimeout(1500)
+      const bar = up.locator('[data-sheet-savebar]')
+      await c.ok(up, await bar.isVisible() && !(await bar.locator('[data-save-view]').count()) && !(await bar.locator('[data-save-new]').count()) && await bar.locator('[data-revert]').isVisible(),
+        'on a protected sheet a member can only Revert their own sort')
+      await bar.locator('[data-revert]').click()
+      await up.waitForTimeout(1500)
+      await c.ok(up, !(await up.locator('[data-sheet-savebar]').count()) && c.same(await rowsOf(up), start), 'Revert puts the saved order back')
+      await uctx.close()
+    }
+    await page.locator('[data-sheet-savebar] [data-save-view]').click()
+    await page.waitForTimeout(2000)
+    const saved = c.sql(`select coalesce(view->'sort','null')::text from sheets where id='${sheet}'`)
+    await c.ok(page, saved.includes('"desc"') && !(await page.locator('[data-sheet-savebar]').count()), 'Save view writes the sort on the sheet for everyone', saved)
+    if (c.SUPER) {
+      const sctx = await c.login(c.browser, c.SUPER), sp = await sctx.newPage()
+      await c.go(sp, SHEET, `[data-linked-pane] [role="row"]:has-text("Lab ${c.tag} Alpha")`)
+      const so = await rowsOf(sp)
+      await c.ok(sp, c.same(so, DESC), 'and now everyone sees it', so.join(','))
+      await sctx.close()
+    }
+  } finally {
+    c.sql(`update sheets set view = ${viewBefore ? `'${viewBefore.replace(/'/g, "''")}'::jsonb` : 'view'} where id='${sheet}'; delete from view_settings where node='everything' and view_key='${key}'`)
+    await ctx.close()
+  }
+}])
+
+BLOCKS.push(['us4-saved-sheet-view', async c => {
+  const name = `Lab view sheet ${c.tag}`
+  const id = c.sql(`insert into saved_views (id, node, type, name, config, owner_id, created_by, position) values (gen_random_uuid(), '${c.NODE}', 'sheet', '${name}', '{"filters":{},"sort":[{"by":"name","dir":"desc"}]}', null, '${c.ADMIN_ID}', 96) returning id`).split('\n')[0]
+  c.seeded.views.push(id)
+  const ctx = await c.login(c.browser, c.ADMIN), page = await ctx.newPage()
+  try {
+    await c.go(page, `/spaces/digital-media?view=v:${id}`, `[role="row"]:has-text("Lab ${c.tag} Alpha")`)
+    const o = await c.orderOf(page, '[role="tabpanel"] [role="row"]', c.tag)
+    await c.ok(page, c.same(o, ['Delta', 'Hotel', 'Golf', 'Foxtrot', 'Echo', 'Charlie', 'Bravo', 'Alpha']), 'a saved Sheet view shows its rows in its sort (Name Z→A, Urgent first)', o.join(','))
+    await c.ok(page, await page.locator('[data-view-config] [data-sort-control]').isVisible(), 'and offers the same Sort button in its bar')
+  } finally { c.sql(`delete from view_settings where view_key='v:${id}'; delete from saved_views where id='${id}'`); await ctx.close() }
+}])
+
+BLOCKS.push(['us4-blank', async c => {
+  const tab = c.sql(`select s.id || '|' || s.name from sheets s where s.kind = 'blank' and not s.hidden and s.folder_id = (select folder_id from sheets where linked_key = 'tasks:space:${c.DIGITAL}') order by s.position limit 1`).split('|')
+  if (!tab[0]) return c.ok(null, true, 'no blank tab on Digital Media — skipped')
+  const before = c.sql(`select md5(coalesce(view::text,'') || updated_at::text) from sheets where id='${tab[0]}'`)
+  const ctx = await c.login(c.browser, c.ADMIN), page = await ctx.newPage()
+  try {
+    await c.go(page, '/spaces/digital-media?view=sheet', '[data-linked-pane]')
+    await page.getByRole('tab', { name: tab[1] }).first().click().catch(() => page.getByText(tab[1], { exact: true }).first().click())
+    await page.waitForTimeout(2500)
+    await c.ok(page, !(await page.locator('[data-sheet-savebar]:visible').count()), 'a blank spreadsheet tab has no Save view bar (it keeps its own Sort)')
+    await c.ok(page, c.sql(`select md5(coalesce(view::text,'') || updated_at::text) from sheets where id='${tab[0]}'`) === before, 'and opening it changes nothing')
+  } finally { await ctx.close() }
+}])
+
 ;(async () => {
   const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] })
   const before = counts()
@@ -346,7 +556,7 @@ BLOCKS.push(['us1-my-tasks', async c => {
     seeded.fields.push(field)
     sql(`insert into task_type_fields (type_label, field_id) values ('Post', '${field}')`)
     ;[5, 30, 12, 8, 21].forEach((n, i) => sql(`insert into task_field_values (task_id, field_id, value) values ('${seeded.tasks[i]}', '${field}', '${n}')`))
-    const c = { browser, login, ok, shot, sql, go, orderOf, cardSel, tag, seeded, field, BASE, ADMIN, ADMIN_ID, SUPER, USER, USER_ID, DIGITAL, NODE, BRAND }
+    const c = { same: (a, b) => JSON.stringify(a) === JSON.stringify(b), SUPER_ID, browser, login, ok, shot, sql, go, orderOf, cardSel, tag, seeded, field, BASE, ADMIN, ADMIN_ID, SUPER, USER, USER_ID, DIGITAL, NODE, BRAND }
     for (const [name, block] of BLOCKS) {
       if (!runs(name)) continue
       console.log(`\n${name}`)

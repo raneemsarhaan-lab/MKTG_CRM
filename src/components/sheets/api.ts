@@ -6,6 +6,7 @@
 import * as A from '@/actions/sheets'
 import * as Lk from '@/actions/sheet-links'
 import { addTheme } from '@/actions/content'
+import { revertView, saveUnsaved, saveViewSettings } from '@/actions/view-settings'
 import type { SheetsApi } from './types'
 
 const net = { success: false as const, error: 'network' }
@@ -43,4 +44,7 @@ export const sheetsApi: SheetsApi = {
   undoRowTask: safe(Lk.undoRowTask),
   rowTaskPlaces: safe(Lk.rowTaskPlaces),
   addTheme: safe(addTheme),
+  // Spec 037 (US4): a sheet's sort is kept per person under the 'everything' node, keyed by the sheet.
+  saveSheetSort: (id, sort) => (sort ? saveUnsaved('everything', `sheet:${id}`, { sheetSort: sort }) : revertView('everything', `sheet:${id}`)).catch(() => net),
+  saveSheetSortForAll: (id, sort) => saveViewSettings('everything', `sheet:${id}`, { sheetSort: sort }).catch(() => net),
 } as SheetsApi

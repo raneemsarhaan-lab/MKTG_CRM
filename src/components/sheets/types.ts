@@ -26,7 +26,11 @@ export interface SheetsApi {
   hideSheets(ids: string[], hidden: boolean): Promise<Ok>
   reorderSheets(folderId: string, ids: string[]): Promise<Ok>
   // ── spec 015 ──
-  loadLinkedSheetExtras(sheetId: string): Promise<Ok<{ extras: SheetExtras; sheetId: string }>>
+  /** Spec 037 (US4): sortView is this person's own sort on the sheet and whether they may save it (absent in labs). */
+  /** Spec 037 (US4): a Content-look sheet's sort — this person's own change (null drops it), or Save view for everyone. */
+  saveSheetSort?(sheetId: string, sort: import('@/types/index').SortKey[] | null): Promise<{ success: boolean }>
+  saveSheetSortForAll?(sheetId: string, sort: import('@/types/index').SortKey[]): Promise<{ success: boolean }>
+  loadLinkedSheetExtras(sheetId: string): Promise<Ok<{ extras: SheetExtras; sheetId: string; sortView?: { unsaved: import('@/types/index').SortKey[] | null; maySave: boolean } }>>
   applyLinkedFormats(sheetId: string, changes: { formats?: FormatWrite[]; rules?: SheetChanges['rules']; view?: Pick<ViewWrite, 'filter' | 'sort' | 'filterArea' | 'groupBy' | 'words' | 'show' | 'colFields'> }): Promise<Ok<{ updatedAt: string }>>
   // ── spec 016 ──
   linkColumn: typeof import('@/actions/sheet-links').linkColumn

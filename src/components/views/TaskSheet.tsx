@@ -60,6 +60,7 @@ import { useSheetColumns } from '@/components/sheet/useSheetColumns'
 import { spaceLabel } from '@/components/shared/NavTree/labels'
 import { useColumnsBundle } from '@/components/sheet/useColumnsBundle'
 import { nodeText, useLinkedView, type LinkedView } from '@/components/sheet/useLinkedView'
+import { SheetSaveBar } from '@/components/views/SaveViewButton'
 import { useLinkedFormats } from '@/components/sheet/useLinkedFormats'
 import { useLinkedEditing } from '@/components/sheet/useLinkedEditing'
 import { useLinkedMenu } from '@/components/sheet/useLinkedMenu'
@@ -679,6 +680,7 @@ export function TaskSheet({ data, tasks, groups, hideBrand = false, showSpace = 
           )}
         </div>
       )}
+      <SheetSaveBar state={lv.store.sortState} />
       <div className="fx-sheet-scroll">
         <GridCore model={model} active={active} setActive={setActive} editDraft={null}
                   notes={cellNotes} onNote={(k, n) => setCellNotes(c => ({ ...c, [k]: n ?? undefined }))}

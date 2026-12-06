@@ -59,6 +59,7 @@ import { BoardToolbar } from '@/components/board/BoardToolbar'
 import { defaultAssigneeFor } from '@/lib/spaces'
 import { isLinkedMedia } from '@/lib/media'
 import { MediaIndexContext, MediaPanelSection, buildMediaIndex } from '@/components/media/MediaLinks'
+import { TaskRankContext } from '@/components/sheet/useLinkedView'
 import { SortControl } from '@/components/views/SortControl'
 import { SaveViewButton } from '@/components/views/SaveViewButton'
 import { useHostView, useViewState } from '@/components/views/useViewState'
@@ -544,6 +545,13 @@ function KanbanBoardInner({
       fieldKind: fid => fieldKind.get(fid), choiceIndex: (fid, o) => choice.get(fid)?.get(o) ?? 999,
     }
   }, [brands, members, themes, cardFieldCtx, ss]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Spec 037 (US4): a saved Sheet view's sort rules order its sheet's rows (inside each group).
+  const sheetRules = surface === 'sheets' ? hostView?.shown.sort ?? null : null
+  const sheetRank = useMemo(() => {
+    if (!sheetRules?.length) return null
+    const at = new Map(sortByRules(tasks, sheetRules, sortCtx).map((t, i) => [t.id, i]))
+    return (id: string) => at.get(id)
+  }, [tasks, sheetRules, sortCtx])
 
   /**
    * Dropped clips (spec 008 FR-060) leave the board, the metrics, the alerts,
@@ -1512,6 +1520,7 @@ function KanbanBoardInner({
     const sheetTasks = tasks.filter(t => (sheetScope ? sheetScope(t) : true) && (themeScope && scopeTasks ? scopeTasks(t) : true))
     const borrowedThemes = new Set(themeScope ? themes.filter(th => !themeScope(th) && sheetTasks.some(t => t.project_id === th.id)).map(th => th.id) : [])
     return (
+      <TaskRankContext.Provider value={sheetRank}>
       <div className={`fx-board-page is-sheet${embedded ? ' is-embedded' : ''}`}>
         {!embedded && !hosted && header}
         {sheetBar?.tools && createPortal(
@@ -1579,6 +1588,7 @@ function KanbanBoardInner({
         {!embedded && inboxOpen && inboxPanel(false)}
         {taskForm}
       </div>
+      </TaskRankContext.Provider>
     )
   }
 

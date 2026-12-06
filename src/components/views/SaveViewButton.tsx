@@ -9,9 +9,27 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { SheetPopover } from '@/components/sheet/SheetMenu'
-import type { ViewState } from './useViewState'
+/** What the button needs: a view's state (useViewState), or a sheet's sort (no "Save as new view" there). */
+export interface SaveViewModel {
+  personal: boolean; dirty: boolean; maySave: boolean
+  save(): Promise<{ success: boolean }>
+  revert(): Promise<{ success: boolean }>
+  saveNew?(name: string, isPrivate: boolean): Promise<{ success: boolean }>
+}
 
-export function SaveViewButton({ view, defaultName }: { view: ViewState; defaultName?: string }) {
+/** Spec 037 (US4): above a Content-look sheet when this person's sort differs from the sheet's saved one. */
+export function SheetSaveBar({ state }: { state?: SaveViewModel }) {
+  const t = useTranslations('viewSave')
+  if (!state?.dirty) return null
+  return (
+    <div className="fx-sheet-savebar" data-sheet-savebar="" role="region" aria-label={t('save')}>
+      <span>{t('sheetSorted')}</span>
+      <SaveViewButton view={state} />
+    </div>
+  )
+}
+
+export function SaveViewButton({ view, defaultName }: { view: SaveViewModel; defaultName?: string }) {
   const t = useTranslations('viewSave')
   const [menu, setMenu] = useState(false)
   const [asNew, setAsNew] = useState(false)
@@ -39,7 +57,7 @@ export function SaveViewButton({ view, defaultName }: { view: ViewState; default
         </span>
       ) : (
         <>
-          <button type="button" className="fx-save-main is-solo" data-save-new="" title={t('protectedNote')} onClick={() => setAsNew(true)}>{t('saveNew')}</button>
+          {view.saveNew && <button type="button" className="fx-save-main is-solo" data-save-new="" title={t('protectedNote')} onClick={() => setAsNew(true)}>{t('saveNew')}</button>}
           <button type="button" className="fx-save-ghost" data-revert="" onClick={() => void run(view.revert(), t('reverted'))}>{t('revert')}</button>
         </>
       )}
@@ -47,15 +65,15 @@ export function SaveViewButton({ view, defaultName }: { view: ViewState; default
         <div className="fx-save-menu" role="menu" data-save-view-menu="">
           <button type="button" role="menuitem" data-menu-item="save" onClick={() => { setMenu(false); void run(view.save(), t('saved')) }}>
             <b>{t('save')}</b><small>{t('saveHint')}</small></button>
-          <button type="button" role="menuitem" data-menu-item="saveNew" onClick={() => { setMenu(false); setAsNew(true) }}>
-            <b>{t('saveNew')}</b><small>{t('saveNewHint')}</small></button>
+          {view.saveNew && <button type="button" role="menuitem" data-menu-item="saveNew" onClick={() => { setMenu(false); setAsNew(true) }}>
+            <b>{t('saveNew')}</b><small>{t('saveNewHint')}</small></button>}
           <span className="fx-save-sep" role="separator" />
           <button type="button" role="menuitem" data-menu-item="revert" onClick={() => { setMenu(false); void run(view.revert(), t('reverted')) }}>
             <b>{t('revert')}</b></button>
         </div>
       )}
       {asNew && <SaveNewDialog anchor={wrap.current} defaultName={defaultName ?? ''} onCancel={() => setAsNew(false)}
-        onSave={async (name, priv) => { const r = await view.saveNew(name, priv); if (r.success) setAsNew(false); else setNote(t('notSaved')) }} />}
+        onSave={async (name, priv) => { const r = await view.saveNew!(name, priv); if (r.success) setAsNew(false); else setNote(t('notSaved')) }} />}
       {status}
     </div>
   )

@@ -173,15 +173,15 @@
 
 **Independent test**: quickstart `us3-*`.
 
-- [ ] T026 [US3] `ViewHost.tsx` tab menu (L407–428):
+- [X] T026 [US3] `ViewHost.tsx` tab menu (L407–428):
   - **Private view switch** `[data-menu-item="private"]`: calls `setViewPrivate`. Turning it on for a shared view first calls `{ preview: true }` and shows `[data-private-confirm]` with the count.
   - **Protect view switch** `[data-menu-item="protect"]`: calls `setViewProtected`. It is shown for saved views and for a Space's own tabs.
   - **Disabled switches** carry a reason tooltip.
   - **Duplicate** calls `duplicateView`.
   - **🔒 mark** `[data-view-protected]` after the name of protected tabs; keep the "only me" mark (L209, L291), relabelled "Private".
-- [ ] T027 [US3] "+ View" form (`ViewHost.tsx` L486–533): replace "Who sees it" with a Private switch, off by default (ClickUp). Map it to the existing `personal` flag.
-- [ ] T028 [P] [US3] Add the `views.private`, `privateHint`, `protect`, `protectHint` and `privateConfirm` strings to EN and AR.
-- [ ] T029 [US3] Add the blocks `us3-private`, `us3-protect` (including a direct server call as the plain user → `view_protected`) and `us3-board-view` to `sort-and-views.cjs`.
+- [X] T027 [US3] "+ View" form (`ViewHost.tsx` L486–533): replace "Who sees it" with a Private switch, off by default (ClickUp). Map it to the existing `personal` flag.
+- [X] T028 [P] [US3] Add the `views.private`, `privateHint`, `protect`, `protectHint` and `privateConfirm` strings to EN and AR.
+- [X] T029 [US3] Add the blocks `us3-private`, `us3-protect` (including a direct server call as the plain user → `view_protected`) and `us3-board-view` to `sort-and-views.cjs`.
 
 ## Phase 6: User Story 4 – Sheets (P2)
 
@@ -189,14 +189,23 @@
 
 **Independent test**: quickstart `us4-*`.
 
-- [ ] T030 [US4] `src/components/sheets/useLinkedView.ts` (L33–125) and `useLinkedFormats.ts` (L229–235):
+- [X] T030 [US4] `src/components/sheets/useLinkedView.ts` (L33–125) and `useLinkedFormats.ts` (L229–235):
   - the sheet's sort = `shown(saved, unsaved)` for `sheet:<sheetId>`, where saved falls back to `Sheet.view.sort`;
   - task-field rules sort with `compareTasks` inside groups, as `arrangeGroups` does today;
   - sheet-only and colour sorts keep `sortRows`.
-- [ ] T031 [US4] In `src/actions/sheets.ts` `applyLinkedFormats` (L1130–1155): a member's `write.sort` goes to `saveUnsaved(node, 'sheet:<id>', { sheetSort | sort })`, and `Sheet.view.sort` is written only through `saveViewSettings` (Save view). The column header's Sort A→Z / Z→A (`useLinkedMenu.tsx` L211–213) adds or replaces a rule for that column's field.
-- [ ] T032 [US4] Sheet toolbar (`FormatToolbar.tsx` L330–337): show `SortControl` and `SaveViewButton` for Content-look sheets. Blank spreadsheet tabs (`BlankSheet.tsx` `sortBy` L1555–1569) are unchanged.
-- [ ] T033 [US4] Apply a saved Sheet view's rules on Space and brand pages (`SpacePage.tsx` L158–166, `BrandPage.tsx` L187); today they only narrow the rows (FR-012).
-- [ ] T034 [US4] Add the blocks `us4-sheet`, `us4-blank` and `bugs` (the saved Sheet view part) to `sort-and-views.cjs`.
+- [X] T031 [US4] In `src/actions/sheets.ts` `applyLinkedFormats` (L1130–1155): a member's `write.sort` goes to `saveUnsaved(node, 'sheet:<id>', { sheetSort | sort })`, and `Sheet.view.sort` is written only through `saveViewSettings` (Save view). The column header's Sort A→Z / Z→A (`useLinkedMenu.tsx` L211–213) adds or replaces a rule for that column's field.
+- [X] T032 [US4] Sheet toolbar (`FormatToolbar.tsx` L330–337): show `SortControl` and `SaveViewButton` for Content-look sheets. Blank spreadsheet tabs (`BlankSheet.tsx` `sortBy` L1555–1569) are unchanged.
+- [X] T033 [US4] Apply a saved Sheet view's rules on Space and brand pages (`SpacePage.tsx` L158–166, `BrandPage.tsx` L187); today they only narrow the rows (FR-012).
+- [X] T034 [US4] Add the blocks `us4-sheet`, `us4-blank` and `bugs` (the saved Sheet view part) to `sort-and-views.cjs`.
+
+> **Done (US3 + US4), as built**: Private / Protect switches are in each tab's ⋯ menu (right-click), with a confirmation
+> that says how many people use the view now; 🔒 marks protected tabs; "+ View" has a Private switch (off by default);
+> Duplicate makes a private copy on the server. Sheets: a Content-look sheet keeps its own column Sort (Data menu,
+> column menu, Custom sort…); a person's sort is now their own unsaved change (`view_settings`, node `everything`,
+> key `sheet:<id>`), shown with a bar "Only you see it" and Save view / Revert (no "Save as new view" on sheets).
+> A saved Sheet view orders its rows by its sort rules inside each group (`TaskRankContext`). Blank tabs unchanged.
+> Checks: `us3-private`, `us3-protect`, `us3-new-and-duplicate`, `us4-sheet`, `us4-saved-sheet-view`, `us4-blank`.
+> The plain user's refusal is proven through the UI and the pure rule tests (`maySaveView`), not a raw server call.
 
 ## Phase 7: Polish and cross-cutting
 

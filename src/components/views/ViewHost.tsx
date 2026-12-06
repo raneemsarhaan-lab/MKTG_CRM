@@ -16,18 +16,19 @@
 import { SortControl } from './SortControl'
 import { SaveViewButton } from './SaveViewButton'
 import { useViewState, ViewStateContext, type ViewState } from './useViewState'
-import { builtinInfo, configToPatch, savedViewInfo, settingsToConfig, type ViewInfo, type ViewRows, type ViewSettingsJson } from '@/lib/view-settings'
+import { builtinInfo, configToPatch, mayProtect, maySetPrivate, savedViewInfo, settingsToConfig, type ViewInfo, type ViewRows, type ViewSettingsJson } from '@/lib/view-settings'
 import { fromLegacySort } from '@/lib/sort'
 import type { TaskFieldDef } from '@/types/index'
 import { useShowPublished } from '@/lib/use-show-published'
 import { SheetBarMine } from './SheetBarControls'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { PIPE } from '@/lib/pipeline-tokens'
 import type { SavedView, ViewType } from '@/types/index'
 import { arrangeTabs, cleanConfig, EMPTY_TAB_PREFS, fieldsUsed, filterCount, HAS_VALUE, isFieldViewKey, shownFields, VIEW_FILTERS, VIEW_SORTS, type FieldViewKey, type TabPrefs, type ViewConfig, type ViewFilterKey } from '@/lib/view-config'
-import { deleteView, listViews, reorderViews, saveView, setTabPrefs } from '@/actions/views'
+import { deleteView, duplicateView, listViews, reorderViews, saveView, setTabPrefs, setViewPrivate } from '@/actions/views'
+import { setViewProtected } from '@/actions/view-settings'
 import { FieldsMenu, type FieldsSetup } from '@/components/fields/FieldsMenu'
 import { STATUS_GROUPS } from '@/lib/status-groups'
 import { ViewChromeContext, type PageAdd } from './view-chrome'
@@ -132,6 +133,10 @@ export function ViewHost({ crumbs, title, tag, color, mark, sub, actions, tabs, 
   const [renaming, setRenaming] = useState<{ key: string; name: string } | null>(null)
   const [deleting, setDeleting] = useState<SavedView | null>(null)
   const [say, setSay] = useState('')
+  const tSave = useTranslations('viewSave')
+  const router = useRouter()
+  // Spec 037 (US3): the Private confirmation, with how many people use the view now.
+  const [privacy, setPrivacy] = useState<{ v: SavedView; on: boolean; users: number } | null>(null)
   // Home, pinned and hidden tabs (user, 2026-11-22), this member's own per page.
   const [prefs, setPrefs] = useState<TabPrefs>(initialPrefs ?? EMPTY_TAB_PREFS)
   // The latest choices, for a save that follows another in the same click (hide a tab, then leave it).
@@ -217,6 +222,35 @@ export function ViewHost({ crumbs, title, tag, color, mark, sub, actions, tabs, 
     onCreated: key => reload(key),
   })
   const hostOn = !!viewState && !!node
+  /** Spec 037 (US3): what a tab is, for its 🔒 mark and its Private / Protect switches. */
+  const rightsOf = (key: string): ViewInfo | null => {
+    if (!viewState || !node) return null
+    const v = views.find(x => savedKey(x) === key)
+    if (v) return savedViewInfo(v, vMe)
+    return node === 'me' ? null : builtinInfo(node, key, viewState.rows)
+  }
+  async function askPrivate(v: SavedView, on: boolean) {
+    setTabMenu(null)
+    const r = await setViewPrivate(v.id, on, { preview: true }).catch(() => null)
+    if (!r?.success) { setSay(tSave('notSaved')); return }
+    setPrivacy({ v, on, users: r.users })
+  }
+  async function applyPrivate() {
+    if (!privacy) return
+    const { v, on } = privacy
+    setPrivacy(null)
+    const r = await setViewPrivate(v.id, on).catch(() => null)
+    if (!r?.success) { setSay(tSave('notSaved')); return }
+    await reload(savedKey(v))
+  }
+  async function toggleProtect(key: string, on: boolean) {
+    setTabMenu(null)
+    if (!node) return
+    const r = await setViewProtected(node, key, on).catch(() => null)
+    if (!r?.success) { setSay(tSave('notSaved')); return }
+    if (key.startsWith('v:')) await reload(key)
+    router.refresh()
+  }
   // The simple header is the Sheet view's (built-in or saved) on the pages that offer it.
   const isSimple = !!simple && (open ? open.type : tab) === 'sheet' && !noViews
   // User, 25 Nov 2026: the breadcrumb header (Spaces / Content ☆ • Saved) is on every view of these pages;
@@ -278,7 +312,8 @@ export function ViewHost({ crumbs, title, tag, color, mark, sub, actions, tabs, 
     await reload()
   }
   async function duplicateSaved(v: SavedView) {
-    const r = await saveView({ node: v.node, type: v.type, name: t('copyName', { name: v.name }).slice(0, 40), config: cleanConfig(v.config), personal: true }).catch(() => null)
+    // Spec 037 (US3): Duplicate makes a private copy with the same settings (the server copies them).
+    const r = await duplicateView(v.id, t('copyName', { name: v.name }).slice(0, 40)).catch(() => null)
     if (!r?.success) { setSay(t('notSaved', { reason: r?.error ?? 'generic' })); return }
     await reload(`v:${r.id}`)
   }
@@ -312,7 +347,8 @@ export function ViewHost({ crumbs, title, tag, color, mark, sub, actions, tabs, 
                 {prefs.pinned.includes(x.key) && <svg role="img" aria-label={t('pinnedMark')} data-view-pinned="" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ display: 'inline-block', marginInlineEnd: 5, verticalAlign: '-2px' }}><title>{t('pinnedMark')}</title><path d="M12 17v5" /><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z" /></svg>}
                 {renaming?.key === x.key ? null : <span className="fx-view-tab-label">{x.label}</span>}
                 {x.note && <span style={{ marginInlineStart: 6, fontSize: 10.5, fontWeight: 500 }}>{x.note}</span>}
-                {x.personal && <span style={{ marginInlineStart: 6, fontSize: 10.5, fontWeight: 500 }}>· {t('onlyMeMark')}</span>}
+                {x.personal && <span data-view-private="" className="fx-view-tag">{tSave('privateMark')}</span>}
+                {!x.personal && rightsOf(x.key)?.protected && <span data-view-protected="" className="fx-view-lock" role="img" aria-label={tSave('protectedMark')} title={tSave('protectedMark')}>🔒</span>}
               </button>
               {renaming?.key === x.key && (
                 <input data-view-rename={x.key} aria-label={t('rename')} ref={el => { if (el && document.activeElement !== el && !el.dataset.focused) { el.dataset.focused = '1'; el.focus(); el.select() } }} maxLength={40} value={renaming.name}
@@ -436,6 +472,23 @@ export function ViewHost({ crumbs, title, tag, color, mark, sub, actions, tabs, 
           { key: 'home', label: prefs.home === k ? t('homeOff') : t('makeHome'), run: () => updatePrefs({ ...prefs, home: prefs.home === k ? null : k }) },
           { key: 'pin', label: pinned ? t('unpin') : t('pin'), run: () => updatePrefs({ ...prefs, pinned: pinned ? prefs.pinned.filter(x => x !== k) : [...prefs.pinned, k] }) },
           { key: 'hide', label: t('hide'), disabled: lastShown, run: () => updatePrefs({ ...prefs, pinned: prefs.pinned.filter(x => x !== k), hidden: [...prefs.hidden, k], home: prefs.home === k ? null : prefs.home }) },
+          // Spec 037 (US3): Private view (saved views) and Protect view (saved views and the page's own tabs).
+          ...(() => {
+            const r = rightsOf(k)
+            if (!r) return []
+            const v = views.find(x => savedKey(x) === k)
+            const out: { key: string; label: string; disabled?: boolean; checked?: boolean; title?: string; run: () => void }[] = []
+            if (v) {
+              const priv = !!v.owner_id
+              const may = maySetPrivate(r, vMe, !priv)
+              out.push({ key: 'private', label: tSave('private'), checked: priv, disabled: !may, title: may ? tSave('privateHint') : tSave('onlyAdmins'), run: () => void askPrivate(v, !priv) })
+            }
+            if (!v?.owner_id) {
+              const may = mayProtect(r, vMe)
+              out.push({ key: 'protect', label: tSave('protect'), checked: !!r.protected, disabled: !may, title: may ? tSave('protectHint') : tSave('onlyAdmins'), run: () => void toggleProtect(k, !r.protected) })
+            }
+            return out
+          })(),
           // Spec 027 (US1): a saved view is renamed, duplicated or deleted from its tab; Board, Sheet and Calendar can't be deleted.
           ...(() => {
             const v = views.find(x => savedKey(x) === k)
@@ -450,6 +503,14 @@ export function ViewHost({ crumbs, title, tag, color, mark, sub, actions, tabs, 
         ]
         return <TabMenu at={tabMenu} items={items} label={t('tabOptions', { name: allTabs.find(x => x.key === k)?.label ?? '' })} onClose={() => setTabMenu(null)} />
       })()}
+      {privacy && (
+        <div role="alertdialog" data-private-confirm="" aria-label={privacy.on ? tSave('privateOk') : tSave('shareOk')}
+          style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 38px', background: '#F7F7F4', borderBottom: `1px solid ${PIPE.border}`, fontSize: 13 }}>
+          <span>{privacy.on ? tSave('privateConfirm', { name: privacy.v.name, n: privacy.users }) : tSave('shareConfirm', { name: privacy.v.name })}</span>
+          <button type="button" data-private-yes="" onClick={() => void applyPrivate()} style={{ ...pill, background: PIPE.ink, borderColor: PIPE.ink, color: '#FFFFFF' }}>{privacy.on ? tSave('privateOk') : tSave('shareOk')}</button>
+          <button type="button" onClick={() => setPrivacy(null)} style={pill}>{tSave('cancel')}</button>
+        </div>
+      )}
       {deleting && (
         <div role="alertdialog" aria-label={t('deleteConfirm', { name: deleting.name })} data-view-delete-confirm=""
           style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 38px', background: '#FFF4F4', borderBottom: `1px solid ${PIPE.border}`, fontSize: 13 }}>
@@ -524,7 +585,9 @@ function NewView({ types, typeLabel, onCreate, onCancel }: {
   const t = useTranslations('views')
   const [name, setName] = useState('')
   const [type, setType] = useState<ViewType>(types[0])
-  const [personal, setPersonal] = useState(true)
+  // Spec 037 (US3): a new view is shared unless the Private switch is on (ClickUp).
+  const [personal, setPersonal] = useState(false)
+  const tSave = useTranslations('viewSave')
   const ref = useRef<HTMLInputElement>(null)
   useEffect(() => { ref.current?.focus() }, [])
   return (
@@ -549,15 +612,10 @@ function NewView({ types, typeLabel, onCreate, onCancel }: {
           ))}
         </div>
       </fieldset>
-      <fieldset style={{ border: 'none', margin: 0, padding: 0 }}>
-        <legend style={{ fontSize: 11.5, fontWeight: 700, color: PIPE.textMuted, padding: 0, marginBottom: 4 }}>{t('who')}</legend>
-        <div style={{ display: 'flex', gap: 6 }}>
-          {([true, false] as const).map(p => (
-            <button key={String(p)} type="button" data-new-view-personal={String(p)} aria-pressed={personal === p} onClick={() => setPersonal(p)}
-              style={{ ...pill, background: personal === p ? PIPE.ink : '#FFFFFF', color: personal === p ? '#FFFFFF' : PIPE.ink }}>{p ? t('personal') : t('shared')}</button>
-          ))}
-        </div>
-      </fieldset>
+      <label className="fx-content-check" title={tSave('privateHint')} style={{ alignSelf: 'center', fontSize: 13, fontWeight: 600, color: PIPE.ink }}>
+        <input type="checkbox" role="switch" data-new-view-private="" checked={personal} onChange={e => setPersonal(e.target.checked)} />
+        {tSave('private')} <span style={{ fontWeight: 500, color: PIPE.textMuted }}>· {tSave('privateHint')}</span>
+      </label>
       <div style={{ display: 'flex', gap: 6 }}>
         <button type="submit" data-new-view-create disabled={!name.trim()} style={{ ...pill, background: '#C8F24E', borderColor: '#C8F24E', fontWeight: 800 }}>{t('create')}</button>
         <button type="button" onClick={onCancel} style={pill}>{t('cancel')}</button>
@@ -658,7 +716,7 @@ function ConfigBar({ view, config, options, editable, dirty, first, last, onChan
 
 function TabMenu({ at, items, label, onClose }: {
   at: { x: number; y: number }; label: string; onClose: () => void
-  items: { key: string; label: string; disabled?: boolean; checked?: boolean; run: () => void }[]
+  items: { key: string; label: string; disabled?: boolean; checked?: boolean; title?: string; run: () => void }[]
 }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -674,7 +732,7 @@ function TabMenu({ at, items, label, onClose }: {
       style={{ position: 'fixed', top: at.y, left: Math.min(at.x, (typeof window !== 'undefined' ? window.innerWidth : 1200) - 220), zIndex: 400, minWidth: 200,
         background: '#FFFFFF', border: `1px solid ${PIPE.border}`, borderRadius: 10, boxShadow: '0 12px 34px rgba(20,20,20,.16)', padding: 5 }}>
       {items.map(i => (
-        <button key={i.key} type="button" role={i.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={i.checked} data-tab-option={i.key} disabled={i.disabled} onClick={i.run}
+        <button key={i.key} type="button" role={i.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={i.checked} data-tab-option={i.key} data-menu-item={i.key} title={i.title} disabled={i.disabled} onClick={i.run}
           style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, width: '100%', textAlign: 'start', border: 'none', background: 'none', borderRadius: 7, padding: '7px 10px',
             fontFamily: 'inherit', fontSize: 13, cursor: i.disabled ? 'default' : 'pointer', color: i.disabled ? PIPE.textFaintest : PIPE.ink }}>
           <span>{i.label}</span>

@@ -4832,6 +4832,7 @@
     "shareConfirm": "Share {name} with everyone who can open this page?",
     "shareOk": "Share",
     "protectedMark": "Protected",
+    "sheetSorted": "You sorted this sheet. Only you see it until the view is saved.",
     "privateMark": "Private",
     "duplicate": "Duplicate",
     "cancel": "Cancel",

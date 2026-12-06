@@ -187,7 +187,7 @@ module.exports.views = (EMAIL, psql, ok) => [
       await go(`/brands/${b}`)
       await page.click('[data-add-view]')
       await page.fill('[data-new-view-name]', 'Lab shared list')
-      await page.click('[data-new-view-personal="false"]')
+      await page.locator('[data-new-view-private]').setChecked(false) // spec 037: shared unless Private is on
       await page.click('[data-new-view-create]')
       await page.waitForSelector('[data-view-config]')
       await page.click('[data-view-filter="type"] summary')
