@@ -63,7 +63,7 @@
 
 - [X] T014 (done: the workbook's linked tab is first and named "Board" on Space and brand pages) [US2] Board tab record: ensure each Space's workbook has a Board tab first (`linked_content`/`linked_video` for Content/Video; `kind 'board'` for other Spaces) in src/actions/sheets.ts `ensureNodeWorkbook`, position 0, named from translations
 - [X] T015 [US2] Rows sheet shows every board task: in src/components/content/rows.ts (buildContentRows) add tasks on the board without a row under their theme/pillar, and a trailing "No theme" group; Space › Brand folder narrows to its brand; Brand page shows the brand's tasks from every Space
-- [X] T016 (done with per-page browser storage, `momentum.scope.<page>` / `momentum.filters.<page>`, per research R5) [US2] Shared Board filter: store Mine/Everyone, filters and sort per person per page in tab prefs (src/lib/view-config.ts `TabPrefs.board`, src/actions/views.ts `setTabPrefs`) and read them in both src/components/kanban/KanbanBoard.tsx and the Board tab (src/components/content/ContentSheet.tsx); show the same filter bar above the Board tab
+- [X] T016 (done with per-page browser storage, `momentum.scope.<page>` / `momentum.filters.<page>`, per research R5) — **closed by spec 037**: Mine/Everyone, filters and sort are now each person's view change on the server (`view_settings`), with Save view; the browser keys are only read once to carry old choices over. [US2] Shared Board filter: store Mine/Everyone, filters and sort per person per page in tab prefs (src/lib/view-config.ts `TabPrefs.board`, src/actions/views.ts `setTabPrefs`) and read them in both src/components/kanban/KanbanBoard.tsx and the Board tab (src/components/content/ContentSheet.tsx); show the same filter bar above the Board tab
 - [X] T017 [US2] Tab bar rules in src/components/sheets/TabBar.tsx and src/components/sheets/Workbook.tsx: the Board tab is first, not draggable, not renamable, not deletable; its menu shows "The Board tab is always linked"
 - [X] T018 [US2] Removing a row in the Board tab offers only "Archive the task" (src/components/content/ContentSheet.tsx row menu)
 
@@ -125,7 +125,7 @@
 **Independent Test**: quickstart.md › D (first check).
 
 - [X] T034 [P] [US5] Scenario in scripts/spaces-lab/realapp/scenarios-027-structure.cjs (or -convert): two people's layouts in one added tab stay separate; "+" opens the Add column panel in an added tab
-- [X] T035 (the tab's columns key is `rows:tab:<sheetId>` in members.sheet_layouts; sort and grouping stay the sheet's shared view as on the Board tab) [US5] Per-tab layout keys (`tab:<sheetId>`) with sort, group and collapsed groups in `members.sheet_layouts` via src/actions/fields.ts `setMyColumns` and src/components/sheet/useSheetColumns.tsx
+- [X] T035 (the tab's columns key is `rows:tab:<sheetId>` in members.sheet_layouts; sort and grouping stay the sheet's shared view as on the Board tab) — **closed by spec 037**: a sheet's sort is each person's own until Save view (`view_settings` key `sheet:<id>`). [US5] Per-tab layout keys (`tab:<sheetId>`) with sort, group and collapsed groups in `members.sheet_layouts` via src/actions/fields.ts `setMyColumns` and src/components/sheet/useSheetColumns.tsx
 
 ---
 

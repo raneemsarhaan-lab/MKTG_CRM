@@ -33,7 +33,7 @@ export function BoardToolbar({ me, scope, onScope, brands, brandIds, onBrandIds,
   noProject: number | null
   /** The Filters button (BoardFilters' FiltersButton). */
   filters: ReactNode
-  /** The Sort button (SortMenu) — how a column orders its own cards. */
+  /** The Sort button (spec 037: SortControl, rules saved with the view) — how a column orders its own cards. */
   sort: ReactNode
   view: 'board' | 'sheet'
   onView(v: 'board' | 'sheet'): void

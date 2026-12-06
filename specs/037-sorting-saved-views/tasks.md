@@ -209,8 +209,8 @@
 
 ## Phase 7: Polish and cross-cutting
 
-- [ ] T035 Add the block `my-tasks`: changes save automatically, with no button, and are independent of the Space board.
-- [ ] T036 Add the block `phone-ar`: 390 px, `fluxo-locale=ar`. The Sort sheet opens from the bottom, `dir=rtl`, with Arabic labels. Save screenshots at device scale 2.
+- [X] T035 Add the block `my-tasks`: changes save automatically, with no button, and are independent of the Space board.
+- [X] T036 Add the block `phone-ar`: 390 px, `fluxo-locale=ar`. The Sort sheet opens from the bottom, `dir=rtl`, with Arabic labels. Save screenshots at device scale 2.
 - [ ] T037 Run the day-one check against the lab copy:
   1. Build and start **main before this feature**, then run `ONLY=day-one-before`.
   2. Build and start this branch, then run `ONLY=day-one-after`.
@@ -225,7 +225,7 @@
   - `npm run lab:sheet` and `npm run lab:spaces`.
 
   Compare against a run on the commit before this feature: there must be no new failures.
-- [ ] T041 Remove the unused `src/components/board/SortMenu.tsx` and `dates.sortReset` usages if nothing imports them; keep the message keys. Update `specs/027-sheet-view-rebuild/tasks.md` T016/T035 notes to say spec 037 closed them.
+- [X] T041 Remove the unused `src/components/board/SortMenu.tsx` and `dates.sortReset` usages if nothing imports them; keep the message keys. Update `specs/027-sheet-view-rebuild/tasks.md` T016/T035 notes to say spec 037 closed them.
 - [ ] T042 Restore `next-env.d.ts`, commit and push to `claude/wonderful-dirac-k1wflu`. Report to the owner. Do **not** merge to main until the owner says so; the release follows the usual steps (backup, before/after counts, rehearsal on a copy), because a table is added.
 
 ## Dependencies and execution order

@@ -73,7 +73,7 @@ export function SortControl({ rules, onChange, fields = [], hide = [] }: {
       <div className="fx-sort" data-sort-panel="">
         <div className="fx-sort-title">{t('title')}</div>
         {rules.map((r, i) => (
-          <div key={r.by} className={`fx-sort-row${drag === i ? ' is-drag' : ''}`} data-sort-rule={i}
+          <div key={r.by} className={`fx-sortc-row${drag === i ? ' is-drag' : ''}`} data-sort-rule={i}
                draggable onDragStart={() => setDrag(i)} onDragEnd={() => setDrag(null)}
                onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); if (drag !== null) move(drag, i); setDrag(null) }}
                onKeyDown={e => { if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); move(i, i + (e.key === 'ArrowUp' ? -1 : 1)) } }}>

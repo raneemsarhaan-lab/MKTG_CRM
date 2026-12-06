@@ -542,6 +542,81 @@ BLOCKS.push(['us4-blank', async c => {
   } finally { await ctx.close() }
 }])
 
+BLOCKS.push(['phone-ar', async c => {
+  reset(c)
+  const ctx = await c.login(c.browser, c.ADMIN, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+  await ctx.addCookies([{ name: 'fluxo-locale', value: 'ar', url: c.BASE }])
+  const page = await ctx.newPage()
+  try {
+    await c.go(page, BOARD, '[data-sort-control]')
+    await page.locator('[data-sort-control]').first().click()
+    const panel = page.locator('[data-sort-panel]')
+    await panel.waitFor()
+    const box = await panel.boundingBox()
+    const dir = await page.evaluate(() => document.documentElement.dir || getComputedStyle(document.body).direction)
+    const title = await panel.locator('.fx-sort-title').innerText()
+    await c.ok(page, dir === 'rtl' && title.trim() === 'الترتيب', 'in Arabic the Sort panel is right-to-left with Arabic labels', `${dir} ${title}`)
+    await c.ok(page, !!box && box.y + box.height > 844 * 0.6 && box.x >= 0 && box.x + box.width <= 390, 'on a phone it opens from the bottom, inside the screen', JSON.stringify(box))
+    await setRule(page, 0, 'name', 'desc')
+    await c.shot(page, '037-phone-ar-sort')
+    await closeMenus(page)
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth)
+    await c.ok(page, wide <= 391, 'no sideways scrolling at 390 px', String(wide))
+    const save = page.locator('[data-save-view]')
+    await c.ok(page, await save.isVisible() && (await save.innerText()).includes('حفظ'), 'Save view shows, in Arabic')
+    await page.locator('[data-save-view-more]').click()
+    await c.shot(page, '037-phone-ar-save-menu')
+    await page.locator('[data-save-view-menu] [data-menu-item="revert"]').click()
+    await page.waitForTimeout(1000)
+  } finally { reset(c); await ctx.close() }
+}])
+
+/**
+ * T037 day-one check: every person's board order, before this feature (ONLY=day-one-before, against the old build)
+ * and after (ONLY=day-one-after). A superuser gets old-style saved sorts for the run (put back afterwards), so the
+ * mapping of old sorts is covered too. Seeded tasks are left out (they differ between runs).
+ */
+const DAY_ONE_FILE = process.env.DAY_ONE_FILE || require('path').join(require('os').tmpdir(), 'day-one-037.json')
+async function dayOne(c, mode) {
+  const people = [['admin', c.ADMIN], ['superuser', c.SUPER], ['user', c.USER]].filter(([, e]) => e)
+  const content = c.sql(`select id from team_spaces where key='content'`)
+  const oldSorts = c.SUPER_ID ? c.sql(`select board_sorts::text from members where id='${c.SUPER_ID}'`) : null
+  if (c.SUPER_ID) c.sql(`update members set board_sorts='{"space:${c.DIGITAL}":"priority","space:${content}":"publish","me":"name"}' where id='${c.SUPER_ID}'`)
+  const pages = ['/spaces/digital-media?view=board', '/spaces/content?view=board', '/me']
+  const seeded = new Set(c.seeded.tasks)
+  const out = {}
+  try {
+    for (const [who, email] of people) {
+      const ctx = await c.login(c.browser, email), page = await ctx.newPage()
+      for (const path of pages) {
+        await page.goto(`${c.BASE}${path}`)
+        await page.waitForSelector('[data-task-card], [data-column-head]', { timeout: 60000 }).catch(() => {})
+        await page.waitForTimeout(2500)
+        const cols = await page.locator('[data-column-head]').evaluateAll(heads => heads.map(h => {
+          const col = h.parentElement
+          return [...(col?.querySelectorAll('[data-task-card]') ?? [])].map(e => e.getAttribute('data-task-card'))
+        }))
+        out[`${who} ${path}`] = cols.map(l => l.filter(id => !seeded.has(id)))
+      }
+      await ctx.close()
+    }
+  } finally {
+    if (c.SUPER_ID) c.sql(`update members set board_sorts='${oldSorts.replace(/'/g, "''")}' where id='${c.SUPER_ID}'`)
+  }
+  if (mode === 'before') {
+    require('fs').writeFileSync(DAY_ONE_FILE, JSON.stringify(out))
+    const n = Object.values(out).reduce((a, cols) => a + cols.flat().length, 0)
+    return c.ok(null, n > 0, 'recorded every person\'s board order before the change', `${Object.keys(out).length} pages, ${n} cards → ${DAY_ONE_FILE}`)
+  }
+  const before = JSON.parse(require('fs').readFileSync(DAY_ONE_FILE, 'utf8'))
+  for (const key of Object.keys(before)) {
+    const a = JSON.stringify(before[key]), b = JSON.stringify(out[key])
+    await c.ok(null, a === b, `day one: same order for ${key}`, a === b ? `${before[key].flat().length} cards` : `first difference in column ${before[key].findIndex((l, i) => JSON.stringify(l) !== JSON.stringify(out[key]?.[i]))}`)
+  }
+}
+BLOCKS.push(['day-one-before', c => dayOne(c, 'before')])
+BLOCKS.push(['day-one-after', c => dayOne(c, 'after')])
+
 ;(async () => {
   const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] })
   const before = counts()
