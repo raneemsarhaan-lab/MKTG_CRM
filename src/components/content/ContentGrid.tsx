@@ -602,7 +602,7 @@ export function ContentGrid(p: ContentGridProps) {
         // Owner, 26 Nov 2026: Tags show (and are set) in the sheet too.
         case 'tags': {
           const tags = (task.tag_ids ?? []).map(id => cardTags?.find(x => x.id === id)).filter((x): x is NonNullable<typeof x> => !!x)
-          return tags.length ? <span className="fx-sheet-ellipsis" style={{ display: 'inline-flex', gap: 4 }}>{tags.map(tg => <span key={tg.id} className="fx-content-type is-soft" style={{ ['--type-c' as string]: tg.color ?? '#6B7280' }}>{tg.name}</span>)}</span> : null
+          return tags.length ? <span className="fx-sheet-ellipsis" style={{ display: 'inline-flex', gap: 4 }}>{tags.map(tg => <span key={tg.id} className="fx-content-type is-soft" style={{ ['--type-c' as string]: tg.color ?? 'var(--sh-gray)' }}>{tg.name}</span>)}</span> : null
         }
       }
       return null

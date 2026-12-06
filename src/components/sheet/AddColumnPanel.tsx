@@ -153,7 +153,7 @@ export function AddColumnPanel(p: {
                         <button key={sp.id} type="button" className="fx-ac-chip" aria-pressed={here || on.includes(sp.id)} data-new-space={sp.id}
                                 disabled={here} title={here ? t('alwaysHere') : undefined}
                                 onClick={() => setOn(o => (o.includes(sp.id) ? o.filter(x => x !== sp.id) : [...o, sp.id]))}>
-                          <i className="fx-ac-dot" style={{ background: sp.color || '#8A8D91' }} aria-hidden="true" />{sp.name}
+                          <i className="fx-ac-dot" style={{ background: sp.color || 'var(--muted)' }} aria-hidden="true" />{sp.name}
                         </button>
                       )
                     })}

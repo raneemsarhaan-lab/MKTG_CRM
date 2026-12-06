@@ -672,7 +672,7 @@ export function ContentSheet(p: ContentSheetProps) {
         }
         const all = sheetTags ?? []
         if (!all.length) { onNote(`${row.key}|tags`, t('noTags')); return }
-        return menu(tFieldsCol('tags'), all.map(tg => ({ key: tg.id, text: tg.name, label: <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><span aria-hidden="true">{have.includes(tg.id) ? '☑' : '☐'}</span><span className="fx-content-type is-soft" style={{ ['--type-c' as string]: tg.color ?? '#6B7280' }}>{tg.name}</span></span>, onSelect: flip(tg.id) })))
+        return menu(tFieldsCol('tags'), all.map(tg => ({ key: tg.id, text: tg.name, label: <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><span aria-hidden="true">{have.includes(tg.id) ? '☑' : '☐'}</span><span className="fx-content-type is-soft" style={{ ['--type-c' as string]: tg.color ?? 'var(--sh-gray)' }}>{tg.name}</span></span>, onSelect: flip(tg.id) })))
       }
       case 'brand': {
         // Owner, 26 Nov 2026: a task's brand is set from the sheet too (it was shown only).
@@ -1230,14 +1230,14 @@ export function ContentSheet(p: ContentSheetProps) {
           if (!r.success) return void say(t('notSaved', { reason: why(r.error) }))
           say(r.refused ? t('err.not_authorized') : r.kept ? t('bulk.spaceKept', { n: 1 }) : op === 'add' ? t('rows.spaceAdded', { space: name }) : t('rows.spaceRemoved', { space: name }))
         }
-        const head: React.CSSProperties = { padding: '6px 10px 2px', fontSize: 11, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: '#6B7280' }
+        const head: React.CSSProperties = { padding: '6px 10px 2px', fontSize: 11, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--sh-gray)' }
         const btn: React.CSSProperties = { display: 'block', width: '100%', textAlign: 'start', padding: '7px 10px', border: 'none', background: 'transparent', borderRadius: 8, font: 'inherit', fontSize: 13, cursor: 'pointer' }
         return (
           <SheetPopover anchor={popup.anchor} label={t('rows.spaces')} onClose={closePopup}>
             <div data-row-space-pop="" style={{ minWidth: 200, padding: 4 }}>
               <div style={head}>{t('bulk.addTo')}</div>
               {live.map(sp => <button key={`a${sp.id}`} type="button" className="fx-hov" style={btn} data-row-space-add={sp.id} onClick={() => void run(sp.id, 'add')}>{sp.name}</button>)}
-              <div style={{ ...head, borderTop: '1px solid #EDEDEC', marginTop: 4, paddingTop: 8 }}>{t('bulk.removeFrom')}</div>
+              <div style={{ ...head, borderTop: '1px solid var(--sh-divider)', marginTop: 4, paddingTop: 8 }}>{t('bulk.removeFrom')}</div>
               {live.map(sp => <button key={`r${sp.id}`} type="button" className="fx-hov" style={btn} data-row-space-remove={sp.id} onClick={() => void run(sp.id, 'remove')}>{sp.name}</button>)}
             </div>
           </SheetPopover>
