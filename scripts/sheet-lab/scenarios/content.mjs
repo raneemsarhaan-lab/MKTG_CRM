@@ -550,4 +550,37 @@ export const content = [
       t.eq(await t.axe('[data-plan-preview]'), [], 'plan preview')
     },
   },
+  // design/stage-note-list.html (owner, 6 Dec 2026): a word that is no stage is refused with the stages listed.
+  {
+    id: 'cus-stage-word', hash: C,
+    async run(t) {
+      // A click on Stage opens its menu; typed words reach it from the keyboard.
+      await t.focusCell('k:v1', 'type')
+      await t.page.keyboard.press('Escape')
+      await t.page.keyboard.press('ArrowRight')
+      await t.page.keyboard.type('Qwzx')
+      await t.page.keyboard.press('Enter')
+      await t.idle(300)
+      const note = (await t.page.locator('[data-cell="k:v1|status"] .fx-sheet-cellnote').innerText()).trim()
+      t.assert(note.startsWith('“Qwzx” isn’t a stage on this sheet. Use '), `the note lists the stages: ${note}`)
+      t.assert(/ or [^,]+, or add it in ⚙ Fields → Stage → Values\.$/.test(note), `joined with a last "or": ${note}`)
+      t.eq((await t.task('v1')).status, 'd-prog', 'the piece stays where it was')
+      const w = await t.page.locator('[data-cell="k:v1|status"] .fx-sheet-cellnote').evaluate(e => [e.classList.contains('is-long'), e.getBoundingClientRect().width])
+      t.assert(w[0] && w[1] > 280 && w[1] <= 360, `a long note grows to 360px: ${w}`)
+    },
+  },
+  {
+    id: 'cus-stage-word-ar', hash: `${C}&locale=ar`,
+    async run(t) {
+      // A click on Stage opens its menu; typed words reach it from the keyboard.
+      await t.focusCell('k:v1', 'type')
+      await t.page.keyboard.press('Escape')
+      await t.page.keyboard.press('ArrowLeft')
+      await t.page.keyboard.type('Qwzx')
+      await t.page.keyboard.press('Enter')
+      await t.idle(300)
+      const note = (await t.page.locator('[data-cell="k:v1|status"] .fx-sheet-cellnote').innerText()).trim()
+      t.assert(note.startsWith('«Qwzx» ليست مرحلة في هذه الورقة. استخدم ') && note.includes(' أو '), `the Arabic note lists the stages: ${note}`)
+    },
+  },
 ]
