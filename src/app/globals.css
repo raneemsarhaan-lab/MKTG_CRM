@@ -100,6 +100,7 @@
   --sh-purple:          #7C3AED;
   --sh-pink:            #DB2777;
   --sh-gray:            #6B7280;
+  --sh-divider:         #EDEDEC;
   --sh-black:           #14131A;
   /* Sheet task links (spec 016): a light tint on cells that follow a board task. */
   --sh-linked:          #F7F3FF;

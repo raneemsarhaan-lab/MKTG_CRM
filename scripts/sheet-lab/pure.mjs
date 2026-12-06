@@ -26,13 +26,19 @@ export async function runPure(bundle, root) {
   })
 
   check('pure-allowed-stages', () => {
-    // The rule setTaskStage had inline before spec 008, kept here to prove nothing changed.
+    // The rule setTaskStage had inline before spec 008, written out independently to check allowedStages, with
+    // QA 26 Nov 2026 (owner, F06): someone who isn't an admin or superuser moves back freely, but forward only up
+    // to and including the next approval stage (a stage held by a reviewer's role), never past it.
     const old = (task, member, to) => {
       const path = task.nine_stage ? h.NINE_STAGE : h.EIGHT_STAGE
       if (!path.includes(to) || to === task.status) return false
+      if (member.access === 'admin' || member.access === 'superuser') return true
       const meta = h.STAGE_META[task.status]
       const own = !meta.owner_role ? task.assignee_id === member.id || task.task_owner_id === member.id : meta.owner_role === member.role
-      return own || member.access === 'admin' || member.access === 'superuser'
+      if (!own) return false
+      const at = path.indexOf(task.status), i = path.indexOf(to)
+      if (i < at) return true
+      return !path.slice(at + 1, i).some(s => h.STAGE_META[s].owner_role)
     }
     const stages = Object.keys(h.STAGE_META)
     let n = 0
@@ -158,7 +164,9 @@ export async function runPure(bundle, root) {
   check('cols-layout', () => {
     const def = C.applyLayout('content', [], 'all')
     eq(def.map(c => c.key), C.BUILT_INS.content.map(b => b.key), 'no records: built-in defaults')
-    eq(def.every(c => c.shown), true, 'all shown on the Content sheet')
+    // Owner, 25–26 Nov 2026: fields added later (Platform, Owner, Tags, Theme, Pillar) start hidden; the rest show.
+    eq(def.filter(c => c.shown).map(c => c.key), C.BUILT_INS.content.filter(b => !b.hidden).map(b => b.key), 'the Content sheet shows every built-in not marked hidden')
+    eq(def.some(c => !c.shown), true, 'and some start hidden')
     const vid = C.applyLayout('video', [], 'copy')
     eq(vid.filter(c => c.shown).map(c => c.key), ['title', 'type', 'status', 'editor', 'published', 'clipNo'], 'Copy set defaults (redesign order)')
     const sheet = C.applyLayout('video', [], 'sheet')
@@ -304,7 +312,9 @@ export async function runPure(bundle, root) {
     const missing = Object.keys(E).filter(k => !(k in A)), extra = Object.keys(A).filter(k => !(k in E))
     if (missing.length || extra.length) throw new Error(`missing in ar: ${missing.join(', ')}; only in ar: ${extra.join(', ')}`)
     const same = ['stageTitle', 'files.drive', 'paste.fileHint', 'col.clipNo']
-    const untranslated = Object.keys(E).filter(k => E[k] === A[k] && !same.includes(k))
+    // A string with no words outside its placeholders ("+ {name}") is the same in both languages.
+    const words = v => /\p{L}/u.test(String(v).replace(/\{[^}]*\}/g, ''))
+    const untranslated = Object.keys(E).filter(k => E[k] === A[k] && words(E[k]) && !same.includes(k))
     if (untranslated.length) throw new Error(`${ns} untranslated: ${untranslated.join(', ')}`)
     const stages = Object.keys(h.STAGE_META)
     for (const s of stages) if (!E[`stage.${s}`]) throw new Error(`${ns}: no stage name for ${s}`)
