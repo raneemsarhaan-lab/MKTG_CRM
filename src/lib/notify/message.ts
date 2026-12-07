@@ -43,6 +43,8 @@ export function messageFor(
     case 'attachment': return { key: actors.length > 1 ? 'msg.attachment.many' : 'msg.attachment.one', values: { ...values, others: actors.length - 1 } }
     case 'task_created_in_stage':
       return n.meta.paste_count ? { key: 'msg.task_created_in_stage.paste', values: { ...values, count: n.meta.paste_count } } : { key: 'msg.task_created_in_stage.one', values }
+    // Spec 038: one summary for many tasks at once.
+    case 'assigned': return n.meta.bulk_count ? { key: 'msg.assignedBulk', values: { ...values, count: n.meta.bulk_count } } : { key: 'msg.assigned', values }
     default: return { key: `msg.${n.kind}`, values }
   }
 }

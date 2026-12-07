@@ -25,6 +25,7 @@
     "cheer": "أنت قدّها! 💜"
   },
   "board": {
+    "stageOwnerTip": "مالك المرحلة: {name}",
     "allBrands": "جميع البراندات",
     "search": "بحث في المهام...",
     "newTask": "+ مهمة جديدة",
@@ -1286,6 +1287,7 @@
         "paste": "{gender, select, f {أضافت <b>{actor}</b> {count, plural, one {مهمة واحدة} two {مهمتين} few {# مهام} many {# مهمة} other {# مهمة}} إلى مرحلتك: {stage}} m {أضاف <b>{actor}</b> {count, plural, one {مهمة واحدة} two {مهمتين} few {# مهام} many {# مهمة} other {# مهمة}} إلى مرحلتك: {stage}} other {{count, plural, one {مهمة جديدة} two {مهمتان جديدتان} few {# مهام جديدة} many {# مهمة جديدة} other {# مهمة جديدة}} من <b>{actor}</b> في مرحلتك: {stage}}}"
       },
       "task_moved_to_stage": "{gender, select, f {نقلت <b>{actor}</b> مهمة <t>{task}</t> إلى مرحلتك: {stage}} m {نقل <b>{actor}</b> مهمة <t>{task}</t> إلى مرحلتك: {stage}} other {نُقلت مهمة <t>{task}</t> إلى مرحلتك: {stage}، بواسطة <b>{actor}</b>}}",
+      "assignedBulk": "أُضفت إلى {count, plural, one {مهمة واحدة} two {مهمتين} few {# مهام} many {# مهمة} other {# مهمة}} بصفتك مالك المرحلة: {stage}",
       "assigned": "أُسندت إليك مهمة <t>{task}</t>",
       "mention": "{gender, select, f {أشارت إليك <b>{actor}</b> في <t>{task}</t>} m {أشار إليك <b>{actor}</b> في <t>{task}</t>} other {إشارة إليك من <b>{actor}</b> في <t>{task}</t>}}",
       "due_soon": "موعد مهمة <t>{task}</t> غدًا",
@@ -3422,6 +3424,19 @@
     },
     "groupStatusGroup": "مجموعة الحالة",
     "config": {
+      "stageOwner": "مالك المرحلة",
+      "stageOwnerNone": "لا أحد",
+      "stageOwnerFor": "مالك المرحلة {stage}",
+      "stageOwnerHelp": "الشخص الذي ينضم إلى المهمة ما دامت في هذه المرحلة. «لا أحد» يُبقي القاعدة في «المالك أو المعتمِد».",
+      "stageOwnerGone": "لم يعد في هذه المساحة — تُطبَّق قاعدة {rule}",
+      "stageOwnerGoneOption": "{name} (لم يعد في هذه المساحة)",
+      "invalidOwner": "لا يمكن لهذا الشخص أن يملك هذه المرحلة: يجب أن يكون في هذه المساحة، ومسموحًا له باعتماد مرحلة المراجعة.",
+      "applyOwnerAsk": "إضافة {name} إلى المهام الـ {n} في «{stage}» الآن؟",
+      "applyOwnerHint": "وإلا فسينضم إلى المهام عند انتقالها إليها.",
+      "applyOwnerYes": "إضافة إلى {n} مهمة",
+      "applyOwnerNo": "التحركات الجديدة فقط",
+      "applyOwnerDone": "أُضيف {name} إلى {n} مهمة",
+      "applyOwnerSwap": "يحلّ {name} محلّ {old} في المهام الـ {n} في «{stage}».",
       "open": "الإعدادات",
       "title": "{space} · الإعدادات",
       "sections": "أقسام الإعدادات",
@@ -4717,6 +4732,8 @@
     "readOnlyClip": "يمكنك تعديل المقاطع التي تملكها أو المسندة إليك فقط. اضغط «افتح المهمة» لعرضها."
   },
   "taskPanel": {
+    "stageOwnerTag": "مالك المرحلة",
+    "stageTagTip": "أُضيف عند دخول المهمة إلى {stage}، ويُزال عند انتقالها.",
     "brand": "العلامة: {name}",
     "brandChange": "العلامة: {name}. غيّرها",
     "brandSearch": "ابحث عن علامة…",

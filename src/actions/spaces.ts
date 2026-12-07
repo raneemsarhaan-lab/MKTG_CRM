@@ -12,6 +12,10 @@ import { prisma } from '@/lib/prisma'
 import { requireAdmin, requireLead } from '@/lib/authz'
 import { ALL_STAGES } from '@/lib/stage-meta'
 import { resolveSettings, validateFlow, type FlowProblem, type SpaceSettings } from '@/lib/space-settings'
+import { ownerSpaceFor, personOwnerOk } from '@/lib/stage-owner'
+import { syncStageOwners } from '@/lib/stage-owner-server'
+import { homeSpaceOf, loadSpacesWithSettings } from '@/lib/space-settings-server'
+import { notify, notifyAfter } from '@/lib/notify/notify'
 import type { TaskKind } from '@/types/index'
 
 type Result<T = object> = ({ success: true } & T) | { success: false; error: string }
@@ -200,6 +204,18 @@ export async function updateSpaceSettings(id: string, patch: DeepPartial<SpaceSe
   if (next.flow.handoff && !next.flow.handoff_to.length) return { success: false, error: 'invalid_flow', problems: ['handoff_no_target'] }
   if (space.media_board && ALL_STAGES.indexOf(next.flow.start) < ALL_STAGES.indexOf('r-design')) return { success: false, error: 'invalid_flow', problems: ['handoff_outside'] }
   if (next.allowed_types.length && next.default_type && !next.allowed_types.includes(next.default_type)) next.default_type = next.allowed_types[0]
+  // Spec 038: a stage's owner must still be on the team, see the Space, and (review stages) be allowed to approve it.
+  const pickedPeople = Object.entries(((patch as { rules?: { people?: Record<string, unknown> } }).rules?.people) ?? {}).filter(([, v]) => typeof v === 'string')
+  if (pickedPeople.length) {
+    const [members, spaceMemberIds] = await Promise.all([
+      prisma.member.findMany({ select: { id: true, name: true, role: true, access: true } }),
+      prisma.teamSpaceMember.findMany({ where: { space_id: id }, select: { member_id: true } }).then(r => r.map(x => x.member_id)),
+    ])
+    const access = { spaceMemberIds, everyone: next.visibility === 'everyone' }
+    for (const [stage, who] of pickedPeople) {
+      if (next.rules.people[stage as keyof typeof next.rules.people] !== who || !personOwnerOk(who as string, stage, next, members, access)) return { success: false, error: 'invalid_owner' }
+    }
+  }
   // The owner is a real member of the workspace, and of the Space (so its page and sheet open for them).
   if (next.owner_id && !(await prisma.member.findUnique({ where: { id: next.owner_id }, select: { id: true } }))) next.owner_id = null
   await prisma.teamSpace.update({ where: { id }, data: { settings: next as unknown as object, updated_at: new Date() } })
@@ -209,4 +225,51 @@ export async function updateSpaceSettings(id: string, patch: DeepPartial<SpaceSe
   if (next.owner_id) await prisma.teamSpaceMember.createMany({ data: [{ space_id: id, member_id: next.owner_id }], skipDuplicates: true })
   revalidateSpaces(space.key)
   return { success: true }
+}
+
+// ─── Spec 038: apply a stage's owner to the tasks already in that stage ─────────
+
+/** The open tasks sitting in `stage` whose stage owner comes from this Space (ownerSpaceFor). */
+async function tasksInStage(spaceId: string, stage: string): Promise<string[]> {
+  const rows = await prisma.task.findMany({
+    // Every open task in the stage; only those whose home Space is this one (a media task: its board's Space) count.
+    where: { status: stage, dropped_at: null, NOT: { kind: 'simple' } },
+    select: { id: true },
+  })
+  const spaces = await loadSpacesWithSettings()
+  const links = await prisma.taskSpace.findMany({ where: { task_id: { in: rows.map(r => r.id) } }, select: { task_id: true, space_id: true } })
+  const out: string[] = []
+  for (const r of rows) {
+    const linked = links.filter(l => l.task_id === r.id).map(l => spaces.find(s => s.id === l.space_id)).filter((s): s is (typeof spaces)[number] => !!s)
+    if (ownerSpaceFor(await homeSpaceOf(r.id, prisma, spaces), linked, stage)?.id === spaceId) out.push(r.id)
+  }
+  return out
+}
+
+/** How many tasks are in the stage now, and what applying its owner would change (nothing is written). */
+export async function previewStageOwner(spaceId: string, stage: string): Promise<Result<{ tasks: number; adds: number; removes: number }>> {
+  const auth = await requireLead()
+  if (auth.error || !auth.member) return { success: false, error: auth.error ?? 'not_authorized' }
+  if (!ALL_STAGES.includes(stage as never)) return { success: false, error: 'invalid' }
+  const ids = await tasksInStage(spaceId, stage)
+  const r = await syncStageOwners(ids, auth.member.id, { dryRun: true })
+  return { success: true, tasks: ids.length, adds: r.added.length, removes: r.removed }
+}
+
+/** Apply the stage's owner to its tasks now: quiet per task, one summary notification per person added. */
+export async function applyStageOwner(spaceId: string, stage: string): Promise<Result<{ added: number; removed: number }>> {
+  const auth = await requireLead()
+  if (auth.error || !auth.member) return { success: false, error: auth.error ?? 'not_authorized' }
+  if (!ALL_STAGES.includes(stage as never)) return { success: false, error: 'invalid' }
+  const ids = await tasksInStage(spaceId, stage)
+  const r = await syncStageOwners(ids, auth.member.id, { quiet: true })
+  const byPerson = new Map<string, string[]>()
+  for (const a of r.added) byPerson.set(a.memberId, [...(byPerson.get(a.memberId) ?? []), a.taskId])
+  for (const [memberId, taskIds] of byPerson) {
+    if (memberId === auth.member.id) continue
+    const actorId = auth.member.id
+    await notifyAfter(tx => notify(tx, { kind: 'assigned', actorId, taskId: taskIds[0], assigneeId: memberId, bulkCount: taskIds.length }))
+  }
+  revalidatePath('/', 'layout')
+  return { success: true, added: r.added.length, removed: r.removed }
 }

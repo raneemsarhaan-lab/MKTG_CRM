@@ -4048,10 +4048,10 @@ body:has(.fx-pc-scrim) .fx-sheet-toast { z-index: 95; }
 .fx-tp-badge.is-lead { background: var(--tp-blue); }
 .fx-tp-sep { width: 1px; height: 18px; background: var(--tp-line); margin: 0 6px; }
 .fx-tp-plus { width: 24px; height: 24px; margin-inline-start: 4px; border-radius: 50%; border: 1px dashed #C6CEDD; color: var(--tp-faint); display: inline-grid; place-items: center; font-size: 14px; }
-.fx-tp-people-card { min-width: 280px; }
+.fx-tp-people-card { min-width: 300px; }
 .fx-tp-people-card .fx-tp-prow { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; font-size: 14px; }
 .fx-tp-people-card .fx-tp-prow:hover { background: var(--tp-hover); }
-.fx-tp-people-card .fx-tp-prow .fx-tp-pname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-tp-people-card .fx-tp-prow .fx-tp-pname { flex: 1; min-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fx-tp-link { border: none; background: none; padding: 2px 4px; font: inherit; font-size: 12.5px; color: var(--tp-label); cursor: pointer; border-radius: 6px; }
 .fx-tp-link:hover { color: var(--tp-blue); background: var(--tp-hover); }
 .fx-tp-link.is-strong { color: var(--tp-blue); font-weight: 600; font-size: 14px; }

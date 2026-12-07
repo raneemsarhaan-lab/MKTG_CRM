@@ -20,9 +20,10 @@ import { PRIORITIES } from '@/lib/priorities'
 import { BUILT_INS } from '@/lib/sheet-columns'
 import { originalName, stagesForSpace } from '@/lib/space-stages'
 import { fieldRule, ownsStage, rangeOf, validateFlow, type PanelSection, type SpaceSettings } from '@/lib/space-settings'
-import { setSpaceMembers, updateSpace, updateSpaceSettings } from '@/actions/spaces'
+import { applyStageOwner, previewStageOwner, setSpaceMembers, updateSpace, updateSpaceSettings } from '@/actions/spaces'
 import { Modal } from '@/components/sheets/Dialogs'
 import { SpaceStagesPanel } from './SpaceStages'
+import { ownerRoleFor, personOwnerOk } from '@/lib/stage-owner'
 import type { BoardData } from '@/components/views/types'
 import { SortControl } from '@/components/views/SortControl'
 import { saveSpaceDefaultSort } from '@/actions/view-settings'
@@ -64,6 +65,8 @@ export function SpaceSettingsPanel({ space, data, onClose }: { space: TeamSpace;
   const [role, setRole] = useState(space.default_assignee_role ?? '')
   const [memberIds, setMemberIds] = useState(() => data.spaceMembers.filter(r => r.space_id === space.id).map(r => r.member_id))
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
+  // Spec 038: after a stage's owner changes, the question about the tasks already in that stage.
+  const [applyAsk, setApplyAsk] = useState<{ stage: StageId; name: string; tasks: number } | null>(null)
   const [stagesOpen, setStagesOpen] = useState(false)
 
   const stageName = (id: string) => originalName(id, locale)
@@ -95,7 +98,7 @@ export function SpaceSettingsPanel({ space, data, onClose }: { space: TeamSpace;
   const done = (r: { success: boolean; error?: string; problems?: string[] }) => {
     if (r.success) { setNote({ ok: true, text: t('saved') }); router.refresh(); return true }
     const p = r.problems?.[0]
-    setNote({ ok: false, text: p ? t(`flowProblem.${p}`) : r.error === 'not_authorized' ? t('notAllowed') : t('failed') })
+    setNote({ ok: false, text: p ? t(`flowProblem.${p}`) : r.error === 'not_authorized' ? t('notAllowed') : r.error === 'invalid_owner' ? t('invalidOwner') : t('failed') })
     return false
   }
   /** Save part of the settings; the screen keeps the change only when the server takes it. */
@@ -106,6 +109,39 @@ export function SpaceSettingsPanel({ space, data, onClose }: { space: TeamSpace;
     start(async () => {
       const r = await updateSpaceSettings(space.id, patch).catch(() => ({ success: false as const, error: 'generic' }))
       if (!done(r)) setS(before)
+    })
+  }
+  // Spec 038: who may own a stage here (Space members, or everyone when the Space is open), and saving the choice.
+  const ownerAccess = useMemo(() => ({ spaceMemberIds: memberIds, everyone: s.visibility === 'everyone' }), [memberIds, s.visibility])
+  function setStageOwner(stage: StageId, who: string | null) {
+    const map = { ...s.rules.people }
+    if (who) map[stage] = who; else delete map[stage]
+    const rules = { ...s.rules, people: map }
+    const before = s
+    setS({ ...s, rules })
+    setNote(null)
+    setApplyAsk(null)
+    start(async () => {
+      const r = await updateSpaceSettings(space.id, { rules: { people: { ...Object.fromEntries(ALL_STAGES.map(x => [x, null])), ...map } } } as never).catch(() => ({ success: false as const, error: 'generic' }))
+      if (!done(r)) { setS(before); return }
+      // Whoever now owns the stage (the person, or the role rule when "No one"): offer it to the tasks already there.
+      const p = await previewStageOwner(space.id, stage).catch(() => null)
+      // The count is the tasks that would change (someone already on a task by hand stays as they are).
+      const n = p?.success ? p.adds || p.removes : 0
+      if (n > 0) {
+        const name = who ? data.members.find(m => m.id === who)?.name ?? '' : ownerRoleFor(stage, { ...s, rules }) ?? ''
+        if (name) setApplyAsk({ stage, name, tasks: n })
+      }
+    })
+  }
+  function applyOwnerNow() {
+    const ask = applyAsk
+    if (!ask) return
+    setApplyAsk(null)
+    start(async () => {
+      const r = await applyStageOwner(space.id, ask.stage).catch(() => ({ success: false as const, error: 'generic' }))
+      if (r.success) { setNote({ ok: true, text: t('applyOwnerDone', { name: ask.name, n: ask.tasks }) }); router.refresh() }
+      else done(r)
     })
   }
   const run = (fn: () => Promise<{ success: boolean; error?: string }>) => { setNote(null); start(async () => { done(await fn().catch(() => ({ success: false, error: 'generic' }))) }) }
@@ -432,8 +468,19 @@ export function SpaceSettingsPanel({ space, data, onClose }: { space: TeamSpace;
 
           {tab === 'rules' && <>
             <p style={hint}>{t('rulesHelp')}</p>
+            {applyAsk && (
+              <div role="alertdialog" data-owner-apply="" aria-label={t('applyOwnerAsk', { name: applyAsk.name, n: applyAsk.tasks, stage: ownName(applyAsk.stage) })}
+                style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: '#EEF3FF', borderRadius: 10, padding: '10px 12px', fontSize: 13 }}>
+                <span style={{ flex: '1 1 220px' }}><b>{t('applyOwnerAsk', { name: applyAsk.name, n: applyAsk.tasks, stage: ownName(applyAsk.stage) })}</b><br />
+                  <span style={{ color: PIPE.textMuted }}>{t('applyOwnerHint')}</span></span>
+                <button type="button" data-owner-apply-yes="" disabled={busy} onClick={applyOwnerNow}
+                  style={{ border: 'none', borderRadius: 8, padding: '6px 12px', background: '#3563E9', color: '#fff', fontFamily: 'inherit', fontWeight: 700, cursor: 'pointer' }}>{t('applyOwnerYes', { n: applyAsk.tasks })}</button>
+                <button type="button" data-owner-apply-no="" onClick={() => setApplyAsk(null)}
+                  style={{ border: `1px solid ${PIPE.border}`, borderRadius: 8, padding: '6px 12px', background: '#fff', fontFamily: 'inherit', fontWeight: 600, cursor: 'pointer' }}>{t('applyOwnerNo')}</button>
+              </div>
+            )}
             <table style={{ borderCollapse: 'collapse', width: '100%' }} data-space-rules>
-              <thead><tr><th style={th}>{t('stage')}</th><th style={th}>{t('holder')}</th><th style={th}>{t('sla')}</th></tr></thead>
+              <thead><tr><th style={th}>{t('stage')}</th><th style={th}>{t('holder')}</th><th style={{ ...th, color: '#3B5B0B', background: '#F7FAEC' }} title={t('stageOwnerHelp')}>{t('stageOwner')}</th><th style={th}>{t('sla')}</th></tr></thead>
               <tbody>
                 {range.filter(id => ownsStage(s.flow, id) && id !== 'publish').map(id => {
                   const review = REVIEW.includes(id)
@@ -448,6 +495,24 @@ export function SpaceSettingsPanel({ space, data, onClose }: { space: TeamSpace;
                           <option value="">{review ? t('builtInApprover') : t('assigneeHolds')}</option>
                           {roles.map(r => <option key={r} value={r}>{r}</option>)}
                         </select>
+                      </td>
+                      {/* Spec 038: the person who joins a task while it's in this stage. */}
+                      <td style={{ ...td, background: '#F7FAEC' }}>
+                        {(() => {
+                          const cur = s.rules.people[id] ?? ''
+                          const ok = (m: string) => personOwnerOk(m, id, s, data.members, ownerAccess)
+                          const people = data.members.filter(m => ok(m.id)).sort((a, b) => a.name.localeCompare(b.name))
+                          const gone = cur && !ok(cur) ? data.members.find(m => m.id === cur) ?? { id: cur, name: '—' } : null
+                          return <>
+                            <select style={input} value={cur} data-rule-owner={id} aria-label={t('stageOwnerFor', { stage: ownName(id) })}
+                              onChange={e => setStageOwner(id, e.target.value || null)}>
+                              <option value="">{t('stageOwnerNone')}</option>
+                              {gone && <option value={gone.id}>{t('stageOwnerGoneOption', { name: gone.name })}</option>}
+                              {people.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                            </select>
+                            {gone && <span data-rule-owner-gone="" style={{ display: 'block', marginTop: 3, fontSize: 11.5, color: '#D22040' }}>{t('stageOwnerGone', { rule: ownerRoleFor(id, s) ?? t('assigneeHolds') })}</span>}
+                          </>
+                        })()}
                       </td>
                       <td style={td}>
                         <input type="number" min={0} max={60} style={{ ...input, width: 84 }} defaultValue={s.rules.sla[id] ?? ''} placeholder={t('typeSla')} data-rule-sla aria-label={t('slaFor', { stage: ownName(id) })}

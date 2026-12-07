@@ -16,7 +16,7 @@ import { spaceSheetId } from '@/lib/sheet-columns'
 import { AddLabelProvider } from '@/components/spaces/addLabel'
 import { newTaskLabel, rangeOf, typesForSpace } from '@/lib/space-settings'
 import { createTask } from '@/actions/tasks'
-import { useState, useMemo, useEffect, useRef, useTransition } from 'react'
+import { useState, useMemo, useEffect, useRef, useTransition, useCallback } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import {
   DndContext, DragEndEvent, DragStartEvent, DragOverEvent, DragOverlay,
@@ -60,6 +60,7 @@ import { defaultAssigneeFor } from '@/lib/spaces'
 import { isLinkedMedia } from '@/lib/media'
 import { MediaIndexContext, MediaPanelSection, buildMediaIndex } from '@/components/media/MediaLinks'
 import { TaskRankContext } from '@/components/sheet/useLinkedView'
+import { ownerFor, ownerSpaceFor } from '@/lib/stage-owner'
 const DUE_RULES: import('@/lib/sort').SortRule[] = [{ by: 'due', dir: 'asc' }]
 import { SortControl } from '@/components/views/SortControl'
 import { SaveViewButton } from '@/components/views/SaveViewButton'
@@ -548,6 +549,17 @@ function KanbanBoardInner({
     }
   }, [brands, members, themes, cardFieldCtx, ss]) // eslint-disable-line react-hooks/exhaustive-deps
   // Spec 037 (US4): a saved Sheet view's sort rules order its sheet's rows (inside each group).
+  // Spec 038: a Space board's column shows who owns its stage (the Space's person, else the role rule).
+  const ownerSpace = spaceId ? spaces.find(x => x.id === spaceId) ?? null : null
+  const columnOwner = useCallback((stageId: string): { id: string; name: string } | null => {
+    if (!ownerSpace) return null
+    // The Space that owns this stage: this one, or the Space it hands the stage off to (Content › D-In Progress → Design).
+    const sp = ownerSpaceFor(ownerSpace, spaces.filter(x => ownerSpace.settings.flow.handoff_to.includes(x.key)), stageId)
+    if (!sp) return null
+    const id = ownerFor(stageId, sp.settings, members, { spaceMemberIds: spaceMembers.filter(r => r.space_id === sp.id).map(r => r.member_id), everyone: sp.settings.visibility === 'everyone' })
+    const m = id ? members.find(x => x.id === id) : null
+    return m ? { id: m.id, name: m.name } : null
+  }, [ownerSpace, spaces, members, spaceMembers])
   const sheetRules = surface === 'sheets' ? hostView?.shown.sort ?? null : null
   const sheetRank = useMemo(() => {
     if (!sheetRules?.length) return null
@@ -1714,6 +1726,7 @@ function KanbanBoardInner({
               key={e.id}
               stage={STAGE_META[e.stage_id]}
               spaceStage={{ id: e.id, name: e.name, named: e.named }}
+              owner={columnOwner(e.stage_id)}
               tasks={tasksByEntry[e.id] ?? []}
               currentUser={currentUser}
               members={members}
@@ -1737,6 +1750,7 @@ function KanbanBoardInner({
               <KanbanColumn
                 key={stageId}
                 stage={stage}
+                owner={columnOwner(stageId)}
                 tasks={stageTasks}
                 currentUser={currentUser}
                 members={members}

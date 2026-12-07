@@ -482,6 +482,37 @@ export async function runPure(bundle, root) {
     eq(h.so.holderOf('Marketing Manager', members, ['a']), 'a', 'a Space member first')
     eq(h.so.holderOf('Video Editor', members), null, 'nobody holds the role')
   })
+  // Spec 038: a person owns a stage per Space; the owner changes; existing tasks are add-only.
+  check('stage-owner-person', () => {
+    const plan = (a, to, ownerId, addOnly) => h.so.syncPlan({ assignees: a, to, ownerId, addOnly })
+    const lead = { id: 'noran', via_stage: null }
+    eq(plan([lead, { id: 'sara', via_stage: 'r-design' }], 'r-design', 'omar'), { add: { id: 'omar', via_stage: 'r-design' }, remove: ['sara'], retag: null }, 'a new owner of the same stage replaces the old one')
+    eq(plan([lead, { id: 'sara', via_stage: null }], 'r-design', 'omar'), { add: { id: 'omar', via_stage: 'r-design' }, remove: [], retag: null }, 'someone added by hand stays')
+    eq(plan([{ id: 'sara', via_stage: 'r-design' }], 'r-design', 'omar'), { add: { id: 'omar', via_stage: 'r-design' }, remove: [], retag: null }, 'the lead stays')
+    eq(plan([lead, { id: 'bd', via_stage: 'd-check' }], 'r-design', 'sara', true), { add: { id: 'sara', via_stage: 'r-design' }, remove: [], retag: null }, 'add-only never removes')
+    const flow = { start: 'todo', end: 'publish', handoff: null }
+    const S = (people, extra = {}) => ({ flow, rules: { owners: {}, approvers: {}, people, sla: {}, notify: { enter: [], overdue: [], back: [] }, ...extra } })
+    const team = [
+      { id: 'sara', name: 'Sara', role: 'Graphic Designer', access: 'user' },
+      { id: 'mm', name: 'Mona', role: 'Marketing Manager', access: 'user' },
+      { id: 'boss', name: 'Ali', role: 'Admin', access: 'admin' },
+    ]
+    const inSpace = { spaceMemberIds: ['sara', 'mm'], everyone: false }
+    eq(h.so.ownerFor('r-design', S({ 'r-design': 'sara' }), team, inSpace), 'sara', 'the Space\'s person owns the stage')
+    eq(h.so.ownerFor('r-design', S({}), team, inSpace), null, 'no person and no role: nobody')
+    eq(h.so.ownerFor('r-design', S({ 'r-design': 'gone' }), team, inSpace), null, 'a person no longer on the team: the rule falls back')
+    eq(h.so.ownerFor('r-design', S({ 'r-design': 'sara' }), team, { spaceMemberIds: [], everyone: false }), null, 'not in a members-only Space: falls back')
+    eq(h.so.ownerFor('r-design', S({ 'r-design': 'sara' }), team, { spaceMemberIds: [], everyone: true }), 'sara', 'a Space open to everyone: fine')
+    eq(h.so.ownerFor('c-final', S({ 'c-final': 'sara' }), team, inSpace), 'mm', 'a review stage: a non-approver falls back to the role')
+    eq(h.so.ownerFor('c-final', S({ 'c-final': 'boss' }), team, inSpace), 'boss', 'an admin may own a review stage')
+    eq(h.so.personOwnerOk('sara', 'c-final', S({}), team, inSpace), false, 'the picker leaves non-approvers out of review stages')
+    eq(h.so.personOwnerOk('mm', 'c-final', S({}), team, inSpace), true, 'the approver role is offered')
+    const content = { id: 'c', settings: { flow: { start: 'todo', handoff: 'r-design', handoff_to: ['design'], return: 'final-check', end: 'publish' } } }
+    const design = { id: 'd', settings: { flow: { start: 'r-design', handoff: 'd-check', handoff_to: ['content'], return: null, end: 'd-check' } } }
+    eq(h.so.ownerSpaceFor(content, [content, design], 'c-prog')?.id, 'c', 'C-In Progress: the home Space (Content) owns it')
+    eq(h.so.ownerSpaceFor(content, [content, design], 'd-prog')?.id, 'd', 'D-In Progress: Design owns it after the hand-off')
+    eq(h.so.ownerSpaceFor(content, [content], 'd-prog')?.id, 'c', 'not on Design: back to the home Space')
+  })
   check('campaign-colors', () => {
     eq(h.so.CAMPAIGN_COLORS.every(c => h.so.isCampaignColor(c)), true, 'all six are valid')
     eq(['#C8102E', 'campaign-7', '', null].some(c => h.so.isCampaignColor(c)), false, 'anything else is refused')

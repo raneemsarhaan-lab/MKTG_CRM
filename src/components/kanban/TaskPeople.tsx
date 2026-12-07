@@ -133,7 +133,7 @@ export function TaskPeople({ taskId, ownerId, ownerName, assigneeIds, hours, via
                   <div key={r.member_id} className="fx-tp-prow" data-tp-assignee-row={name}>
                     <span className="fx-tp-av"><Avatar name={name} size={26} />{i === 0 && <span className="fx-tp-badge is-lead" aria-hidden="true">1</span>}</span>
                     <span className="fx-tp-pname">{name}</span>
-                    {i > 0 && via[r.member_id] && <span className="fx-tp-stagetag" data-tp-stage-tag="">{t('stageTag', { stage: stageName?.(via[r.member_id]) ?? via[r.member_id] })}</span>}
+                    {i > 0 && via[r.member_id] && <span className="fx-tp-stagetag" data-tp-stage-tag="" title={t('stageTagTip', { stage: stageName?.(via[r.member_id]) ?? via[r.member_id] })}>{t('stageOwnerTag')}</span>}
                     {i === 0
                       ? <span className="fx-tp-link" style={{ cursor: 'default' }}>{t('peopleLead')}</span>
                       : <button type="button" className="fx-tp-link" data-make-lead={name} onClick={() => void save([r, ...rows.filter(x => x.member_id !== r.member_id)])}>{t('peopleMakeLead')}</button>}

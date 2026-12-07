@@ -67,6 +67,8 @@ export interface SpaceSettings {
   rules: {
     owners: Partial<Record<StageId, string>>
     approvers: Partial<Record<StageId, string>>
+    /** Spec 038: the person (member id) who owns each stage; they join a task while it's in that stage. */
+    people: Partial<Record<StageId, string>>
     /** Working days (Sunday–Thursday, Cairo); overrides the type's SLA for stages this Space owns. */
     sla: Partial<Record<StageId, number>>
     notify: { enter: string[]; overdue: string[]; back: string[] }
@@ -81,7 +83,7 @@ const base = (flow: SpaceFlow, extra: Partial<SpaceSettings> = {}): SpaceSetting
   creators: 'members', child_rows: true, fields: {}, section_order: [...PANEL_SECTIONS], field_order: [],
   views: { default: 'board', sort: 'due', group: 'none', columns: [] },
   linking: { roles: [...LINK_ROLES], handoff: 'ask' },
-  rules: { owners: {}, approvers: {}, sla: {}, notify: { enter: [], overdue: [], back: [] } },
+  rules: { owners: {}, approvers: {}, people: {}, sla: {}, notify: { enter: [], overdue: [], back: [] } },
   ...extra,
 })
 
@@ -175,6 +177,7 @@ export function resolveSettings(key: string, stored: unknown): SpaceSettings {
     rules: {
       owners: stageMap(r.owners, x => str(x)),
       approvers: stageMap(r.approvers, x => str(x)),
+      people: stageMap(r.people, x => (typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x) ? x : null)),
       sla: stageMap(r.sla, x => (typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= 60 ? Math.round(x) : null)),
       notify: { enter: strs(n.enter), overdue: strs(n.overdue), back: strs(n.back) },
     },

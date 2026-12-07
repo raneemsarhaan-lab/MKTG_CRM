@@ -31,7 +31,8 @@ export type NotifyEvent =
   | { kind: 'attachment'; actorId: string; taskId: string; attachmentId: string | null; count: number }
   | { kind: 'task_created_in_stage'; actorId: string; taskId: string; pasteId?: string; pasteCount?: number }
   | { kind: 'task_moved_to_stage'; actorId: string; taskId: string }
-  | { kind: 'assigned'; actorId: string; taskId: string; assigneeId: string }
+  /** Spec 038: `bulkCount` — one summary when a stage owner is added to many tasks at once (taskId is the first). */
+  | { kind: 'assigned'; actorId: string; taskId: string; assigneeId: string; bulkCount?: number }
   /** Spec 023: the task became Urgent — its assignees hear, whatever their mute. */
   | { kind: 'urgent'; actorId: string; taskId: string; assigneeIds: string[] }
   | { kind: 'mention'; actorId: string; taskId: string; commentId: string | null; mentionedIds: string[] }

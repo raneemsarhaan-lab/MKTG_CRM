@@ -30,6 +30,12 @@ Findings from the code and the lab copy (30 Nov backup), 6 Dec 2026.
 - **Review stages**: the picker offers only people who may approve that stage (its approver role, admins, superusers),
   so the owner can always act on it. Who may move or approve a stage does not change (FR-010, constitution §II).
 
+## R3b — Which Space's owner (found while testing)
+
+- **Decision**: the Space that owns the task's current stage (`ownerSpaceFor`): its home Space when that Space's flow
+  covers the stage, else another of the task's Spaces that does, else the home Space. Most Design-board tasks are
+  Content tasks handed off to Design, so without this Design's owners would never apply.
+
 ## R4 — Notifications when applying to many tasks
 
 - **Decision**: a move notifies the added owner as today ("assigned"). Applying an owner to existing tasks (settings or

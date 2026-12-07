@@ -25,6 +25,7 @@
     "cheer": "you got this! 💜"
   },
   "board": {
+    "stageOwnerTip": "Stage owner: {name}",
     "allBrands": "All brands",
     "search": "Search tasks...",
     "newTask": "+ New Task",
@@ -1286,6 +1287,7 @@
         "paste": "<b>{actor}</b> added {count, plural, one {# task} other {# tasks}} to your stage: {stage}"
       },
       "task_moved_to_stage": "<b>{actor}</b> moved <t>{task}</t> to your stage: {stage}",
+      "assignedBulk": "You were added to {count, plural, one {# task} other {# tasks}} as stage owner: {stage}",
       "assigned": "You were assigned to <t>{task}</t>",
       "mention": "<b>{actor}</b> mentioned you in <t>{task}</t>",
       "due_soon": "<t>{task}</t> is due tomorrow",
@@ -3422,6 +3424,19 @@
     },
     "groupStatusGroup": "Status group",
     "config": {
+      "stageOwner": "Stage owner",
+      "stageOwnerNone": "No one",
+      "stageOwnerFor": "Stage owner for {stage}",
+      "stageOwnerHelp": "The person who joins a task while it's in this stage. No one keeps the rule in “Owner or approver”.",
+      "stageOwnerGone": "No longer in this Space — {rule} applies",
+      "stageOwnerGoneOption": "{name} (no longer in this Space)",
+      "invalidOwner": "That person can't own this stage: they must be in this Space, and allowed to approve a review stage.",
+      "applyOwnerAsk": "Add {name} to the {n} tasks in {stage} now?",
+      "applyOwnerHint": "Otherwise they join tasks as they move in.",
+      "applyOwnerYes": "Add to {n} tasks",
+      "applyOwnerNo": "Only new moves",
+      "applyOwnerDone": "{name} added to {n} tasks",
+      "applyOwnerSwap": "{name} replaces {old} on the {n} tasks in {stage}.",
       "open": "Settings",
       "title": "{space} · Settings",
       "sections": "Settings sections",
@@ -4717,6 +4732,8 @@
     "readOnlyClip": "You can only change clips you own or are assigned to. Tap Open task to see it."
   },
   "taskPanel": {
+    "stageOwnerTag": "Stage owner",
+    "stageTagTip": "Added when the task entered {stage}. Leaves when it moves on.",
     "brand": "Brand: {name}",
     "brandChange": "Brand: {name}. Change it",
     "brandSearch": "Find a brand…",

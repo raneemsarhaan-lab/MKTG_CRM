@@ -68,11 +68,12 @@ export async function notify(db: Tx, event: NotifyEvent, extra: NotifyExtra = {}
     task_name: task.name,
     ...(extra.snippet ? { snippet: extra.snippet } : {}),
     ...(event.kind === 'task_created_in_stage' && event.pasteCount ? { paste_count: event.pasteCount } : {}),
+    ...(event.kind === 'assigned' && event.bulkCount ? { bulk_count: event.bulkCount } : {}),
     ...(event.kind === 'due_soon' || event.kind === 'overdue' ? { due_date: event.dueDate } : {}),
   }
   const commentId = event.kind === 'comment' || event.kind === 'reply' || event.kind === 'mention' ? event.commentId : null
   const attachmentId = event.kind === 'attachment' ? event.attachmentId : null
-  const stageId = event.kind === 'task_created_in_stage' || event.kind === 'task_moved_to_stage' || event.kind === 'attachment'
+  const stageId = event.kind === 'task_created_in_stage' || event.kind === 'task_moved_to_stage' || event.kind === 'attachment' || (event.kind === 'assigned' && !!event.bulkCount)
     || event.kind === 'due_soon' || event.kind === 'overdue' ? task.status : null
   const add = event.kind === 'attachment' ? Math.max(1, event.count) : event.kind === 'task_created_in_stage' && event.pasteCount ? event.pasteCount : 1
   const ids: string[] = []

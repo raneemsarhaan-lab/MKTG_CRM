@@ -24,6 +24,7 @@ const doneKey = (t: { stage_date?: string | null; updated_at?: string | null; cr
 import type { Task, Member, SLAConfig, StageMeta, StageId } from '@/types/index'
 import { PIPE, PIPE_ACCENT, PIPE_ACCENT_INK } from '@/lib/pipeline-tokens'
 import { TaskCard } from './TaskCard'
+import { Avatar } from '@/components/people/AssigneesPicker'
 
 /**
  * Pipeline column — handoff §7 "Column shell".
@@ -60,11 +61,13 @@ interface KanbanColumnProps {
   dashed?: boolean
   /** Spec 022 (US4): a Space stage column — its own drop id and name, the original stage underneath. */
   spaceStage?: { id: string; name: string; named?: boolean }
+  /** Spec 038: who owns this stage on this Space's board (the Space's person, else the role rule). */
+  owner?: { id: string; name: string } | null
 }
 
 export function KanbanColumn({
   stage, tasks, currentUser, members, slaConfig, today, highlight, onSelectTask, onAddTask, addLabel,
-  selectedIds, selecting, onToggleSelect, onSelectAll, dashed = false, spaceStage,
+  selectedIds, selecting, onToggleSelect, onSelectAll, dashed = false, spaceStage, owner = null,
 }: KanbanColumnProps) {
   const { setNodeRef, isOver } = useDroppable({ id: spaceStage ? `ss:${spaceStage.id}` : stage.id })
   const active = isOver || Boolean(highlight)
@@ -173,6 +176,11 @@ export function KanbanColumn({
             </span>
           </span>
           <span data-column-count={tasks.length} style={{ fontSize: 12.5, fontWeight: 700, color: ink, flexShrink: 0 }}>{tasks.length}</span>
+          {owner && (
+            <span data-column-owner={owner.id} title={t('stageOwnerTip', { name: owner.name })} aria-label={t('stageOwnerTip', { name: owner.name })} style={{ display: 'inline-flex', flexShrink: 0 }}>
+              <Avatar name={owner.name} size={20} title={t('stageOwnerTip', { name: owner.name })} />
+            </span>
+          )}
         </div>
         {onSelectAll && tasks.length > 0 && (
           <button

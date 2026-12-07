@@ -607,6 +607,8 @@ export interface NotificationMeta {
   snippet?: string
   /** Tasks added by one paste (Paste plan, Paste clips). */
   paste_count?: number
+  /** Spec 038: added as stage owner to this many tasks at once. */
+  bulk_count?: number
   due_date?: string
   /** Spec 015: sheet comments carry where the cell is, so the link opens it. */
   sheet_id?: string
