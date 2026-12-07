@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stage owners</title>
+<style>
+  :root { --ink:#18233F; --label:#68738D; --faint:#929CB0; --line:#E9EDF4; --hover:#F3F6FD; --chip:#F3F6FD; --blue:#3563E9; --page:#EEF1F6; --red:#D22040; --grid:#E2E3E3; --band:#F2F8D9; --bandInk:#3B5B0B; --amber:#FDF3E1; --amberInk:#8A5300 }
+  * { box-sizing: border-box } body { margin: 0; font: 14px/1.45 Inter, system-ui, sans-serif; color: var(--ink); background: var(--page) }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 24px 60px }
+  h1.page { font-size: 22px; margin: 0 0 4px } p.intro { color: var(--label); margin: 0 0 18px; max-width: 880px }
+  h2.sec { font-size: 16px; margin: 32px 0 4px } p.sub { color: var(--label); margin: 0 0 12px; font-size: 13.5px; max-width: 880px }
+  .num { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 12px; margin-inline-end: 8px }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; align-items: start }
+  .box { background: #fff; border-radius: 14px; padding: 16px; box-shadow: 0 6px 20px rgba(24,35,63,.08); position: relative } .box > b { display: block; margin-bottom: 10px }
+  .muted { color: var(--label); font-size: 12.5px }
+  .tabs { display: flex; gap: 18px; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 10px; font-size: 13px; color: var(--label); flex-wrap: wrap }
+  .tabs .on { color: var(--ink); font-weight: 700; border-bottom: 2px solid var(--ink); padding-bottom: 6px; margin-bottom: -9px }
+  .tool { display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
+  .sp { flex: 1 }
+  .tb { border: 1px solid var(--line); background: #fff; border-radius: 9px; padding: 6px 11px; font-weight: 600; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; white-space: nowrap }
+  .tb.on { border-color: var(--blue); color: var(--blue); background: #EEF3FF }
+  .tb .n { background: var(--blue); color: #fff; border-radius: 9px; font-size: 11px; padding: 0 6px }
+  .save { background: var(--blue); color: #fff; border-radius: 9px; padding: 6px 12px; font-weight: 700; font-size: 13px; display: inline-flex; gap: 8px; align-items: center }
+  .save i { font-style: normal; border-inline-start: 1px solid rgba(255,255,255,.4); padding-inline-start: 8px }
+  .pop { background: #fff; border-radius: 12px; box-shadow: 0 10px 30px rgba(24,35,63,.18); padding: 12px; width: 380px; display: grid; gap: 8px; font-size: 13px }
+  .pop .t { font-weight: 800 } .row2 { display: flex; gap: 6px; align-items: center }
+  .sel { flex: 1; border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; display: flex; justify-content: space-between; background: #fff }
+  .sel.s { flex: 0 0 120px }
+  .grip { color: var(--faint); cursor: grab } .x { color: var(--faint); padding: 0 4px }
+  .add { color: var(--blue); font-weight: 600 } .clear { color: var(--label); font-weight: 600 }
+  .menu { background: #fff; border-radius: 10px; box-shadow: 0 10px 30px rgba(24,35,63,.18); padding: 6px; min-width: 240px; font-size: 13.5px }
+  .menu .i { padding: 7px 10px; border-radius: 7px; display: flex; align-items: center; gap: 8px } .menu .i.on { background: var(--hover) } .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0 } .menu .h { font-size: 11px; color: var(--faint); padding: 4px 10px }
+  .menu small { color: var(--label); display: block; font-size: 11.5px }
+  .tog { width: 32px; height: 18px; border-radius: 9px; background: #C6CEDD; position: relative; display: inline-block; margin-inline-start: auto; flex: none } .tog::after { content: ""; position: absolute; top: 2px; inset-inline-start: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff }
+  .tog.on { background: var(--blue) } .tog.on::after { inset-inline-start: auto; inset-inline-end: 2px }
+  .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px }
+  .col { background: #F6F7FB; border-radius: 12px; padding: 8px; display: grid; gap: 7px; align-content: start } .colh { font-size: 11px; font-weight: 800; color: var(--label) }
+  .card { background: #fff; border-radius: 9px; box-shadow: 0 1px 3px rgba(24,35,63,.12); padding: 8px 10px; font-size: 12.5px; display: grid; gap: 3px } .card .d { color: var(--label); font-size: 11.5px }
+  .dlg { background: #fff; border-radius: 12px; box-shadow: 0 10px 30px rgba(24,35,63,.18); padding: 16px; width: 340px; display: grid; gap: 10px; font-size: 13px } .dlg .t { font-weight: 800; font-size: 14.5px }
+  .inp { border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px }
+  .btn { border: 1px solid var(--line); border-radius: 8px; padding: 5px 12px; font-weight: 600; background: #fff; font-size: 12.5px } .btn.p { background: var(--blue); color: #fff; border-color: var(--blue) }
+  .lock { font-size: 11px } .tag { font-size: 11px; color: var(--label); background: var(--chip); border-radius: 6px; padding: 1px 6px }
+  table.sh { border-collapse: collapse; width: 100%; font-size: 12.5px } .sh td, .sh th { border: 1px solid var(--grid); padding: 5px 8px; text-align: start } .sh th { background: #F8F9FA; color: var(--label); font-weight: 600 } .sh .band td { background: var(--band); color: var(--bandInk); font-weight: 800 }
+  .phone { width: 390px; max-width: 100%; border: 10px solid #1B2133; border-radius: 34px; background: #fff; overflow: hidden; position: relative; padding: 14px 12px 20px; min-height: 520px; font-size: 13px }
+  .phone .top { font-weight: 800; font-size: 15px; margin-bottom: 8px } .sheetM { position: absolute; inset-inline: 0; bottom: 0; background: #fff; border-radius: 18px 18px 0 0; box-shadow: 0 -10px 30px rgba(24,35,63,.2); padding: 14px; display: grid; gap: 10px }
+  .grab { width: 40px; height: 4px; border-radius: 2px; background: #D5DAE5; margin: 0 auto 2px }
+  .ask { background: var(--amber); border-radius: 12px; padding: 12px 14px; color: var(--amberInk); margin-top: 26px } .ask b { color: #5C3800 } .ask ol { margin: 6px 0 0; padding-inline-start: 20px } .ask li { margin: 4px 0 }
+  .abs { position: absolute }
+  .av { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: #fff; font-size: 10.5px; font-weight: 800; flex: none; border: 2px solid #fff }
+  .av.s { width: 20px; height: 20px; font-size: 9.5px } .a1 { background: #7C5CDB } .a2 { background: #E0773A } .a3 { background: #1F9D8B } .a4 { background: #C2457A } .a5 { background: #3563E9 } .a6 { background: #8B95A8 }
+  .owner { display: inline-flex; align-items: center; gap: 6px; font-weight: 600 }
+  .own-tag { font-size: 10.5px; font-weight: 700; color: #3B5B0B; background: var(--band); border-radius: 6px; padding: 1px 6px; white-space: nowrap }
+  table.rules { border-collapse: collapse; width: 100%; font-size: 13px } .rules th { text-align: start; color: var(--label); font-weight: 600; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line) }
+  .rules td { padding: 7px 8px; border-top: 1px solid var(--line); vertical-align: middle } .rules td.st { font-weight: 600; white-space: nowrap } .rules .new { background: #F7FAEC }
+  .rules th.new { color: var(--bandInk) } .pick { display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; background: #fff; min-width: 170px }
+  .pick.on { border-color: var(--blue); box-shadow: 0 0 0 3px #E3EAFE } .pick .none { color: var(--faint) } .gone { color: var(--red); font-size: 11.5px; display: block; margin-top: 3px }
+  .note { background: #EEF3FF; border-radius: 10px; padding: 10px 12px; font-size: 13px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap }
+  .toast { background: var(--ink); color: #fff; border-radius: 10px; padding: 9px 14px; font-size: 13px; display: inline-block }
+  .colhd { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; font-weight: 800; color: var(--label) }
+  .tip { position: relative; display: inline-flex } .tip span.bub { position: absolute; bottom: calc(100% + 6px); inset-inline-end: -6px; background: var(--ink); color: #fff; font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 6px; white-space: nowrap }
+  .avs { display: flex } .avs .av + .av { margin-inline-start: -6px }
+  .steps { display: grid; gap: 10px } .step { display: grid; grid-template-columns: 150px 1fr; gap: 10px; align-items: center; font-size: 13px } .step .pill { font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 3px 10px; background: #EEF1F6; text-align: center }
+  .people { display: flex; flex-wrap: wrap; gap: 6px; align-items: center } .pp { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px 2px 2px; font-size: 12.5px; background: #fff } .pp.add { border-color: #A9C76A; background: #F7FAEC } .pp.out { text-decoration: line-through; color: var(--faint) }
+  .notif { display: grid; grid-template-columns: 28px 1fr; gap: 10px; padding: 10px; border-radius: 10px; background: #fff; border: 1px solid var(--line); font-size: 13px } .notif small { color: var(--label) }
+  table.rep { border-collapse: collapse; width: 100%; font-size: 12.5px } .rep td, .rep th { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: start } .rep th { color: var(--label); font-weight: 600 } .rep td.n { text-align: end; font-variant-numeric: tabular-nums }
+  .rtl { direction: rtl; text-align: right }
+  @media (max-width: 700px) { .step { grid-template-columns: 1fr } table.rules .hide-s { display: none } .wrap { padding: 20px 16px 40px } .abs { position: static; margin-top: 10px } .pop, .dlg { width: 100% } .cols { grid-template-columns: 1fr } .sel.s { flex-basis: 96px } }
+</style>
+</head>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="page">Stage owners are assigned automatically</h1>
+  <p class="intro">Spec 038 preview. Each Space names <b>a person</b> who owns each stage. When a task enters that stage, the owner is
+  <b>added next to</b> whoever is assigned and told; when the task moves on, they leave. Tasks already in a stage can get their owner too.
+  Nothing changes in the app until you approve.</p>
+
+  <h2 class="sec"><span class="num">1</span>Space settings › Rules: a Stage owner for every stage</h2>
+  <p class="sub">A new <b>Stage owner</b> column (highlighted). Pick a person, or leave it on <b>No one</b>: then the stage keeps today's rule (the role in
+  “Who holds it”, or the built-in reviewer). Review stages only offer people who may approve them. Admins and superusers set this, as every Space rule today.</p>
+  <div class="grid" style="grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr)">
+    <div class="box">
+      <b>Design › Settings › Rules</b>
+      <table class="rules">
+        <thead><tr><th>Stage</th><th class="hide-s">Who holds it</th><th class="new">Stage owner</th><th class="hide-s">SLA</th></tr></thead>
+        <tbody>
+          <tr><td class="st">To Do</td><td class="hide-s muted">The assignee</td><td class="new"><div class="pick"><span class="none">No one</span>▾</div></td><td class="hide-s muted">Type's</td></tr>
+          <tr><td class="st">C-In Progress</td><td class="hide-s muted">The assignee</td><td class="new"><div class="pick"><span class="owner"><span class="av s a1">LA</span>Layla Adel</span>▾</div></td><td class="hide-s muted">3 days</td></tr>
+          <tr><td class="st">C-Review</td><td class="hide-s">Marketing Manager</td><td class="new"><div class="pick"><span class="owner"><span class="av s a2">NK</span>Nour Kamal</span>▾</div></td><td class="hide-s muted">1 day</td></tr>
+          <tr><td class="st">Ready For Design</td><td class="hide-s muted">The assignee</td><td class="new"><div class="pick on"><span class="owner"><span class="av s a3">SH</span>Sara Hany</span>▾</div></td><td class="hide-s muted">Type's</td></tr>
+          <tr><td class="st">D-In Progress</td><td class="hide-s muted">The assignee</td><td class="new"><div class="pick"><span class="owner"><span class="av s a3">SH</span>Sara Hany</span>▾</div></td><td class="hide-s muted">4 days</td></tr>
+          <tr><td class="st">D-Check</td><td class="hide-s">Brand Director</td><td class="new"><div class="pick"><span class="owner"><span class="av s a4">MF</span>Mona Fathy</span>▾</div><span class="gone">No longer in this Space — Brand Director rule applies</span></td><td class="hide-s muted">1 day</td></tr>
+          <tr><td class="st">F-Check</td><td class="hide-s">Marketing Manager</td><td class="new"><div class="pick"><span class="none">No one</span>▾</div></td><td class="hide-s muted">1 day</td></tr>
+          <tr><td class="st">Ready to Publish</td><td class="hide-s muted">The assignee</td><td class="new"><div class="pick"><span class="owner"><span class="av s a5">OS</span>Omar Saeed</span>▾</div></td><td class="hide-s muted">Type's</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="box">
+      <b>The picker (Ready For Design)</b>
+      <div class="menu">
+        <div class="i"><span class="none" style="color:var(--faint)">No one</span><small style="margin-inline-start:auto">keep today's rule</small></div>
+        <hr><div class="h">PEOPLE IN DESIGN</div>
+        <div class="i"><span class="av s a1">LA</span>Layla Adel</div>
+        <div class="i on"><span class="av s a3">SH</span>Sara Hany<span style="margin-inline-start:auto">✓</span></div>
+        <div class="i"><span class="av s a5">OS</span>Omar Saeed</div>
+        <div class="i"><span class="av s a6">YM</span>Youssef Magdy</div>
+      </div>
+      <p class="muted" style="margin:10px 0 0">For a review stage (C-Review, C-Check, D-Check, F-Check) the list only shows people who may approve it, so the owner can always act on it.</p>
+    </div>
+  </div>
+
+  <h2 class="sec"><span class="num">2</span>Tasks already in the stage</h2>
+  <p class="sub">After you pick or change an owner, you're asked once whether the tasks already sitting in that stage should get them too.</p>
+  <div class="grid">
+    <div class="box">
+      <b>Right after choosing Sara</b>
+      <div class="note"><span style="flex:1 1 220px"><b>Add Sara Hany to the 12 tasks in Ready For Design now?</b><br><span class="muted">Otherwise she joins tasks as they move in.</span></span>
+        <span class="btn p">Add to 12 tasks</span><span class="btn">Only new moves</span></div>
+      <p class="muted" style="margin:10px 0 0">Changing the owner (Sara → Omar) takes Sara off the tasks this stage had added her to, and adds Omar. The lead assignee and anyone added by hand always stay.</p>
+    </div>
+    <div class="box">
+      <b>When it's done</b>
+      <span class="toast">✓ Sara Hany added to 12 tasks</span>
+      <p class="muted" style="margin:12px 0 0">Sara gets <b>one</b> notification for the 12 tasks, not twelve (see 5).</p>
+    </div>
+  </div>
+
+  <h2 class="sec"><span class="num">3</span>What happens when a task moves</h2>
+  <p class="sub">One task, “Eid campaign post”, led by Raneem. The owner joins at each stage and leaves when the task moves on, unless they own the next stage too.</p>
+  <div class="box">
+    <div class="steps">
+      <div class="step"><span class="pill">C-In Progress</span><span class="people"><span class="pp"><span class="av s a6">RS</span>Raneem · lead</span><span class="pp add"><span class="av s a1">LA</span>Layla <span class="own-tag">Stage owner</span></span></span></div>
+      <div class="step"><span class="pill">Ready For Design</span><span class="people"><span class="pp"><span class="av s a6">RS</span>Raneem · lead</span><span class="pp out"><span class="av s a1">LA</span>Layla</span><span class="pp add"><span class="av s a3">SH</span>Sara <span class="own-tag">Stage owner</span></span><span class="muted">Sara is told</span></span></div>
+      <div class="step"><span class="pill">D-In Progress</span><span class="people"><span class="pp"><span class="av s a6">RS</span>Raneem · lead</span><span class="pp add"><span class="av s a3">SH</span>Sara <span class="own-tag">Stage owner</span></span><span class="muted">Sara owns this stage too, so she stays</span></span></div>
+      <div class="step"><span class="pill">D-Check</span><span class="people"><span class="pp"><span class="av s a6">RS</span>Raneem · lead</span><span class="pp out"><span class="av s a3">SH</span>Sara</span><span class="pp add"><span class="av s a4">HB</span>Hala Bakr <span class="own-tag">Stage owner</span></span><span class="muted">Mona left the Space → the Brand Director role rule picks Hala</span></span></div>
+    </div>
+    <p class="muted" style="margin:12px 0 0">This happens however the task moves: drag on the board, “Move forward”, bulk moves, the sheet's Status cell, or a content task handing off to Design.
+    Who may move or approve a stage does not change.</p>
+  </div>
+
+  <h2 class="sec"><span class="num">4</span>Seeing the owner</h2>
+  <p class="sub">Each board column shows its owner. In the task, the person the stage added carries a “Stage owner” tag.</p>
+  <div class="grid">
+    <div class="box">
+      <b>Design board</b>
+      <div class="cols" style="margin-top:30px">
+        <div class="col"><div class="colhd">READY FOR DESIGN · 3 <span class="tip"><span class="bub">Stage owner: Sara Hany</span><span class="av s a3">SH</span></span></div>
+          <div class="card">Eid campaign post<span class="d">Due Thu 10 Dec</span><span class="avs"><span class="av s a6">RS</span><span class="av s a3">SH</span></span></div>
+          <div class="card">Ramadan teaser<span class="d">Due Sun 13 Dec</span><span class="avs"><span class="av s a1">LA</span><span class="av s a3">SH</span></span></div></div>
+        <div class="col"><div class="colhd">D-IN PROGRESS · 2 <span class="av s a3">SH</span></div>
+          <div class="card">Brand video cover<span class="d">Due Tue 8 Dec</span><span class="avs"><span class="av s a5">OS</span><span class="av s a3">SH</span></span></div></div>
+        <div class="col"><div class="colhd">D-CHECK · 1 <span class="av s a4" title="Stage owner: Hala Bakr (Brand Director)">HB</span></div>
+          <div class="card">Product carousel<span class="d">Due Mon 7 Dec</span><span class="avs"><span class="av s a6">RS</span><span class="av s a4">HB</span></span></div></div>
+      </div>
+    </div>
+    <div class="box">
+      <b>Task panel › People</b>
+      <div class="people" style="display:grid;gap:8px">
+        <span class="owner"><span class="av a6">RS</span>Raneem Sarhan <span class="tag">Lead</span></span>
+        <span class="owner"><span class="av a3">SH</span>Sara Hany <span class="own-tag">Stage owner</span></span>
+      </div>
+      <p class="muted" style="margin:10px 0 0">Hover the tag: “Added when the task entered Ready For Design. Leaves when it moves on.”</p>
+    </div>
+  </div>
+
+  <h2 class="sec"><span class="num">5</span>What the owner is told</h2>
+  <div class="grid">
+    <div class="box"><b>One task moves in</b>
+      <div class="notif"><span class="av a1">LA</span><span><b>Layla</b> moved <b>Eid campaign post</b> to Ready For Design. You're its stage owner.<br><small>Design · just now</small></span></div></div>
+    <div class="box"><b>Existing tasks added at once</b>
+      <div class="notif"><span class="av a6">RS</span><span>You were added to <b>12 tasks</b> in Design › Ready For Design as stage owner.<br><small>Design · just now · Open in My tasks</small></span></div></div>
+  </div>
+
+  <h2 class="sec"><span class="num">6</span>At release: tasks already in a stage</h2>
+  <p class="sub">A one-time step gives tasks already in an owned stage their owner (today that means the review stages and any Space roles; the people you pick later are applied through 2).
+  It only adds people, never removes anyone. It runs first on a copy of the live data, and you see this report before it touches anything.</p>
+  <div class="box" style="max-width:720px">
+    <b>Report from the copy (example)</b>
+    <table class="rep">
+      <thead><tr><th>Space</th><th>Stage</th><th>Owner</th><th class="n">Tasks</th><th class="n">Added</th></tr></thead>
+      <tbody>
+        <tr><td>Content</td><td>C-Review</td><td>Marketing Manager (role)</td><td class="n">14</td><td class="n">11</td></tr>
+        <tr><td>Content</td><td>C-Check</td><td>Managing Director (role)</td><td class="n">3</td><td class="n">3</td></tr>
+        <tr><td>Design</td><td>D-Check</td><td>Brand Director (role)</td><td class="n">7</td><td class="n">5</td></tr>
+        <tr><td>Video</td><td>F-Check</td><td>Marketing Manager (role)</td><td class="n">4</td><td class="n">4</td></tr>
+        <tr><td colspan="3"><b>Removed</b></td><td></td><td class="n"><b>0</b></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="sec"><span class="num">7</span>Phone, Arabic</h2>
+  <div class="grid">
+    <div class="phone rtl" dir="rtl">
+      <div class="top">التصميم › الإعدادات › القواعد</div>
+      <div style="display:grid;gap:10px">
+        <div><div style="font-weight:700">جاهز للتصميم</div><div class="muted">مالك المرحلة</div><div class="pick on" style="margin-top:4px"><span class="owner"><span class="av s a3">SH</span>سارة هاني</span>▾</div></div>
+        <div><div style="font-weight:700">تصميم</div><div class="muted">مالك المرحلة</div><div class="pick" style="margin-top:4px"><span class="owner"><span class="av s a3">SH</span>سارة هاني</span>▾</div></div>
+        <div><div style="font-weight:700">مراجعة التصميم</div><div class="muted">مالك المرحلة</div><div class="pick" style="margin-top:4px"><span class="none">لا أحد</span>▾</div></div>
+      </div>
+      <div class="sheetM"><div class="grab"></div><b>إضافة سارة هاني إلى المهام الـ 12 في «جاهز للتصميم» الآن؟</b><div style="display:flex;gap:8px"><span class="btn p">إضافة إلى 12 مهمة</span><span class="btn">التحركات الجديدة فقط</span></div></div>
+    </div>
+  </div>
+
+  <div class="ask">
+    <b>Please confirm</b>
+    <ol>
+      <li><b>One summary notification</b> when an owner is added to many existing tasks at once (5, right), instead of one per task. OK?</li>
+      <li>Review stages only offer <b>people who may approve them</b> (1). OK?</li>
+      <li>The owner's <b>avatar in each board column heading</b> (4). OK, or keep the headings as they are?</li>
+    </ol>
+  </div>
+</div>
+</body>
+</html>
