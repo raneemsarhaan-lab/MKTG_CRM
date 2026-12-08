@@ -38,7 +38,8 @@ export async function runPure(bundle) {
       { id: 'd', filename: 'v2b.png', uploaded_at: '2026-11-03T10:00:00Z' },
     ]
     eq(h.newestFirst(rows).map(r => r.id), ['b', 'c', 'd', 'a'], 'newest first, ties by id')
-    eq(h.latestImageId(rows), 'c', 'a newer PDF never takes Latest')
+    eq(h.latestFileId(rows), 'b', 'the newest file takes Latest, whatever its kind (a PDF too)')
+    eq(h.latestFileId([]), null, 'no files: no Latest')
     const now = new Date('2026-11-04T12:00:00Z')
     eq(h.ageLabel('2026-11-04T11:59:50Z', now), { key: 'justNow' }, 'just now')
     eq(h.ageLabel('2026-11-04T10:00:00Z', now), { key: 'hoursAgo', n: 2 }, '2h')

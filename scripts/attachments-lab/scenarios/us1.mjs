@@ -58,13 +58,15 @@ export const us1 = [
     },
   },
   {
-    id: 'latest-is-image',
+    // Owner, 8 Dec 2026: any file counts — the newest upload takes Latest, whatever its kind.
+    id: 'latest-is-newest',
     async run(t) {
       await t.add(lab => [lab.dataUrlToFile('data:application/pdf;base64,JVBERi0=', 'Newer brief.pdf')])
       await t.waitUploads(5)
       const owner = await t.page.$eval('.fx-att-pill.is-latest', p => p.closest('[data-att-tile]').textContent)
-      t.assert(owner.includes('v3 FINAL'), 'a newer PDF never takes the Latest pill')
-      t.assert((await t.names())[0].includes('Newer brief'), 'but it is listed first')
+      t.assert(owner.includes('Newer brief'), 'a newer PDF takes the Latest pill')
+      t.assert((await t.page.$$eval('.fx-att-pill.is-latest', l => l.length)) === 1, 'only one tile is Latest')
+      t.assert((await t.names())[0].includes('Newer brief'), 'and it is listed first')
     },
   },
   {

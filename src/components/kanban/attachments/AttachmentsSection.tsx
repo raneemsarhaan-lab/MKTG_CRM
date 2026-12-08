@@ -12,7 +12,7 @@ import { AttachmentTile, GhostTile, JobTile } from './AttachmentTile'
 import { AttachmentPreview } from './AttachmentPreview'
 import { PlaceholderTiles, SR_ONLY } from './PlaceholderTiles'
 import { useUploadQueue, type UploadFn, type UploadJob } from './useUploadQueue'
-import { latestImageId, newestFirst } from './order'
+import { latestFileId, newestFirst } from './order'
 import { limitLabelKey } from './limits'
 import { isGenericClipboardName, nextFreeName, screenshotName } from './names'
 
@@ -330,7 +330,7 @@ export function AttachmentsSection({
   }, [canEdit])
 
   /* ── render ──────────────────────────────────────────────────────────── */
-  const latest = latestImageId(files)
+  const latest = latestFileId(files)
   const tiles: ({ kind: 'file'; a: TaskAttachment } | { kind: 'ghost'; a: TaskAttachment })[] = newestFirst([
     ...files,
     ...pendingHere.map(e => e.attachment),

@@ -2,8 +2,6 @@
  * Order, the Latest pill and ages for the Attachments section (spec 007).
  * Pure functions, no React (T006, research R2).
  */
-import { attachmentKind } from '@/lib/attachments'
-
 type Stamped = { id: string; filename: string; uploaded_at: string }
 
 /** Newest first; ties by id so the order never flickers (FR-001). */
@@ -13,12 +11,12 @@ export function newestFirst<T extends Stamped>(list: T[]): T[] {
 }
 
 /**
- * The newest image: the only tile with the Latest pill (FR-002).
- * Images only, so a newer PDF never takes it (research R2). The list holds
- * stored files only; uploads in progress live elsewhere and never count.
+ * The newest file of any kind: the only tile with the Latest pill (FR-002).
+ * Owner, 8 Dec 2026: any file counts (a video or a PDF too), not only images.
+ * The list holds stored files only; uploads in progress live elsewhere and never count.
  */
-export function latestImageId<T extends Stamped>(list: T[]): string | null {
-  return newestFirst(list).find(a => attachmentKind(a.filename) === 'image')?.id ?? null
+export function latestFileId<T extends Stamped>(list: T[]): string | null {
+  return newestFirst(list)[0]?.id ?? null
 }
 
 export type AgeLabel =
