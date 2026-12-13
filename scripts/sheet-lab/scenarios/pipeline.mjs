@@ -15,7 +15,9 @@ export const pipeline = [
     id: 'pipe-content-bar', hash: 'view=content',
     async run(t) {
       t.eq(await t.page.locator('[data-content-sheet] .fx-sheet-bar [data-view-pair], [data-content-sheet] .fx-sheet-bar .fx-sheet-seg').count(), 0, 'no view switch on the Content bar')
-      t.assert(await t.page.locator('[data-content-sheet] [data-add-column]').count() === 1 && await t.page.locator('[data-content-sheet] [data-toolbar] button').count() <= 2, 'its own controls: + Column and + Theme only')
+      t.assert(await t.page.locator('[data-content-sheet] [data-add-column]').count() === 1 && await t.page.locator('[data-content-sheet] [data-toolbar] > button').count() <= 2, 'its own controls: + Column and + Theme')
+      // Owner, 13 Dec 2026 (design/sheet-sort-button.html): and the Sort button.
+      t.eq(await t.page.locator('[data-content-sheet] [data-toolbar] [data-sheet-sort]').count(), 1, 'and the Sort button')
     },
   },
   {
