@@ -570,6 +570,34 @@ export const content = [
     },
   },
   {
+    // Owner, 13 Dec 2026: "sort publishing date A to Z failed". The sheet already lists a theme's pieces by
+    // publishing date, so A to Z keeps that order; Z to A turns it round; both only inside the theme.
+    id: 'cus-sort-date', hash: `${C}&sv=1`,
+    async run(t) {
+      const ids = await t.page.evaluate(() => {
+        const ts = window.__sheet.tasks, a = ts.find(x => x.id === 'f51f43c9-069d-46af-95c0-04cba2f72efa')
+        const more = ts.filter(x => ['3be798dc', '495e46ab', '855bc9a3', '76fd7193'].includes(x.id.slice(0, 8))).map(x => x.id)
+        const dates = ['2026-12-20', '2027-01-10', '2026-12-01', '2027-02-14']
+        window.__sheet.setTasks(all => all.map(x => (more.includes(x.id) ? { ...x, project_id: a.project_id, project: a.project, pillar_id: a.pillar_id, dropped_at: null, publish_date: dates[more.indexOf(x.id)] } : x)))
+        return more
+      })
+      await t.idle(300)
+      const order = async () => (await t.rows()).filter(k => ids.includes(k.slice(2))).map(k => k.slice(2, 10))
+      const byDate = ['855bc9a3', '3be798dc', '495e46ab', '76fd7193']
+      t.eq(await order(), byDate, 'a theme lists its pieces by publishing date')
+      const sort = async (col, dir) => {
+        await t.page.locator(`[data-col-head="${col}"]`).click({ button: 'right' })
+        await t.page.locator('[role="menuitem"]', { hasText: dir }).first().click()
+        await t.idle(300)
+      }
+      await sort('date', 'Z to A')
+      t.eq(await order(), [...byDate].reverse(), 'Z to A: the latest date first')
+      await sort('date', 'A to Z')
+      t.eq(await order(), byDate, 'A to Z: the earliest date first')
+      t.assert((await t.page.locator('[role="status"]').allInnerTexts()).some(x => x.includes('Sorted within each group')), 'the sheet says it sorted inside each group')
+    },
+  },
+  {
     id: 'cus-stage-word-ar', hash: `${C}&locale=ar`,
     async run(t) {
       // A click on Stage opens its menu; typed words reach it from the keyboard.

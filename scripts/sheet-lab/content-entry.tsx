@@ -4,7 +4,7 @@
  * adds plans with the same readers the server uses, and records every call on
  * `window.__sheet`.
  */
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import type { ContentTheme, Member, MoveTaskResult, StageId, Task } from '@/types/index'
 import { ContentSheet } from '@/components/content/ContentSheet'
 import type { ContentApi, PlanRowInput } from '@/components/content/types'
@@ -16,6 +16,28 @@ import { mayAddTo } from '@/components/content/parse-plan'
 import { labWritePasted, useLabColumns } from './columns-stub'
 import { columnFixtures } from './column-fixtures'
 import { CONTENT_MEMBERS, makeContent } from './content-fixtures'
+import { LinkedFormatsContext, type LinkedFormatsApi } from '@/components/sheets/format/context'
+import type { SheetView, SortKey } from '@/types/index'
+
+/**
+ * `sv=1`: the sheet's view (sort, filter, Group by) kept in memory, with each person's own sort and Save view
+ * as the live Content sheet has them (spec 037 US4).
+ */
+function contentViewStore(): LinkedFormatsApi {
+  let view = {} as SheetView
+  let mine: SortKey[] | null = null
+  return {
+    async loadLinkedSheetExtras(sheetId) {
+      return { success: true, sheetId, extras: { formats: [], merges: [], view, threads: [], rules: [] }, sortView: { unsaved: mine, maySave: true } } as Awaited<ReturnType<LinkedFormatsApi['loadLinkedSheetExtras']>>
+    },
+    async applyLinkedFormats(_sheetId, changes) {
+      if (changes.view) view = { ...view, ...changes.view } as SheetView
+      return { success: true, updatedAt: new Date().toISOString() }
+    },
+    async saveSheetSort(_id, sort) { mine = sort; return { success: true } },
+    async saveSheetSortForAll(_id, sort) { view = { ...view, sort } as SheetView; mine = null; return { success: true } },
+  }
+}
 
 type Call = { fn: string; args: unknown[]; at: number }
 export interface ContentLab {
@@ -233,7 +255,9 @@ export function ContentApp({ me, lab }: { me: Member; lab: ContentLab }) {
     me, members: CONTENT_MEMBERS, lab, seed: new URLSearchParams(location.hash.slice(1)).get('cols') === '1' ? columnFixtures() : { records: [], values: {} },
     types: ['Post', 'Video', 'Reel', 'Article', 'Report', 'Framework/Model', 'Other'].map(l => ({ id: l, label: l })),
   })
+  const viewStore = useMemo(() => (new URLSearchParams(location.hash.slice(1)).get('sv') === '1' ? contentViewStore() : null), [])
   return (
+    <LinkedFormatsContext.Provider value={viewStore}>
     <ContentSheet
       tasks={tasks}
       themes={themes}
@@ -247,5 +271,6 @@ export function ContentApp({ me, lab }: { me: Member; lab: ContentLab }) {
       query={new URLSearchParams(location.hash.slice(1)).get('q') ?? undefined}
       api={api}
     />
+    </LinkedFormatsContext.Provider>
   )
 }
