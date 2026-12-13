@@ -633,6 +633,63 @@ export const content = [
     },
   },
   {
+    // Owner, 13 Dec 2026 (design/sheet-sort-button.html): the Board's Sort button on the sheet. Its rules are the
+    // sheet's own sort: set here, it sorts and marks the heading; a column-menu sort shows up in it; Clear removes it.
+    id: 'cus-sort-button', hash: `${C}&sv=1`,
+    async run(t) {
+      const ids = await t.page.evaluate(() => {
+        const ts = window.__sheet.tasks, a = ts.find(x => x.id === 'f51f43c9-069d-46af-95c0-04cba2f72efa')
+        const more = ts.filter(x => ['3be798dc', '495e46ab', '855bc9a3', '76fd7193'].includes(x.id.slice(0, 8))).map(x => x.id)
+        const dates = ['2026-12-20', '2027-01-10', '2026-12-01', '2027-02-14']
+        window.__sheet.setTasks(all => all.map(x => (more.includes(x.id) ? { ...x, project_id: a.project_id, project: a.project, pillar_id: a.pillar_id, dropped_at: null, publish_date: dates[more.indexOf(x.id)] } : x)))
+        return more
+      })
+      await t.idle(300)
+      const order = async () => (await t.rows()).filter(k => ids.includes(k.slice(2))).map(k => k.slice(2, 10))
+      const byDate = ['855bc9a3', '3be798dc', '495e46ab', '76fd7193']
+      const btn = t.page.locator('[data-sheet-sort]')
+      const label = async () => (await t.page.locator('[data-sheet-sort-label]').innerText()).trim()
+      t.eq(await btn.count(), 1, 'the sheet has one Sort button')
+      t.eq(await label(), 'Sort', 'not sorted, it just says Sort')
+      await btn.click()
+      const panel = t.page.locator('[data-sheet-sort-panel]')
+      t.assert(await panel.isVisible(), 'the button opens the sort panel')
+      await panel.locator('[data-sort-add]').click()
+      await t.idle(200)
+      const opts = await panel.locator('[data-sort-by="0"] option').evaluateAll(os => os.map(o => o.value))
+      t.assert(opts.includes('date') && !opts.includes('rowNo'), `the list is the sheet's columns: ${opts}`)
+      await panel.locator('[data-sort-by="0"]').selectOption('date')
+      await t.idle(200)
+      await panel.locator('[data-sort-dir="0"]').selectOption('desc')
+      await t.idle(300)
+      t.eq(await order(), [...byDate].reverse(), 'Descending on the date column: the latest first')
+      t.assert((await label()).endsWith('↓'), `closed, it says what the sheet is sorted by: ${await label()}`)
+      t.eq(await t.page.locator('[data-col-head="date"] [data-sort-arrow]').getAttribute('data-sort-arrow'), 'desc', 'the date heading shows ↓')
+      t.eq(await t.page.locator('[data-sort-arrow]').count(), 1, 'only the sorted heading has an arrow')
+      await panel.locator('[data-sort-add]').click()
+      await t.idle(300)
+      t.eq(await panel.locator('[data-sort-rule]').count(), 2, '+ Add sort adds a second rule')
+      t.assert((await label()).endsWith('+1'), `two rules: ${await label()}`)
+      await panel.locator('[data-sort-remove="1"]').click()
+      await t.idle(300)
+      await btn.click()
+      await t.idle(100)
+      t.assert(!(await panel.isVisible()), 'the button closes the panel again')
+      // A column-menu sort is the same sort.
+      await t.page.locator('[data-col-head="date"]').click({ button: 'right' })
+      await t.page.locator('[role="menuitem"]', { hasText: 'A to Z' }).first().click()
+      await t.idle(300)
+      t.eq(await order(), byDate, 'the column menu sorts A to Z')
+      t.assert((await label()).endsWith('↑'), `the button follows the column menu: ${await label()}`)
+      await btn.click()
+      t.eq(await panel.locator('[data-sort-dir="0"]').inputValue(), 'asc', 'the rule shows Ascending')
+      await panel.locator('[data-sort-clear]').click()
+      await t.idle(300)
+      t.eq(await label(), 'Sort', 'Clear removes the sort')
+      t.eq(await t.page.locator('[data-sort-arrow]').count(), 0, 'no heading arrow once cleared')
+    },
+  },
+  {
     id: 'cus-stage-word-ar', hash: `${C}&locale=ar`,
     async run(t) {
       // A click on Stage opens its menu; typed words reach it from the keyboard.

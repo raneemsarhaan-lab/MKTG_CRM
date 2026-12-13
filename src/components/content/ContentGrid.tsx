@@ -37,6 +37,9 @@ import type { SheetColumnsHook } from '@/components/sheet/useSheetColumns'
 import { useLinkedEditing } from '@/components/sheet/useLinkedEditing'
 import { nodeText, useLinkedView, type LinkedView } from '@/components/sheet/useLinkedView'
 import { SheetSaveBar } from '@/components/views/SaveViewButton'
+import { SheetSortButton } from '@/components/sheet/SheetSortButton'
+import { useSheetBar } from '@/components/views/view-chrome'
+import { createPortal } from 'react-dom'
 import { useGridTips } from '@/components/sheet/useGridTips'
 import { formatDay, sheetDate } from '@/lib/due-dates'
 import { asPriority, priorityColor } from '@/lib/priorities'
@@ -95,6 +98,8 @@ export function shortDate(ymd: string | null | undefined, lang = 'en'): string {
 }
 
 export interface ContentGridProps {
+  /** The Sort button's place when the sheet has no workbook toolbar (ContentSheet's own bar). */
+  sortSlot?: HTMLElement | null
   /** Fields (25 Nov 2026): the ＋ panel, and columns the Space has turned off (not on this sheet). */
   addColumn?: {
     open(anchor: HTMLElement): void; node: React.ReactNode; offHere(key: string): boolean
@@ -172,6 +177,7 @@ export interface ContentGridProps {
 
 export function ContentGrid(p: ContentGridProps) {
   const t = useTranslations('content')
+  const sheetBar = useSheetBar()
   // Spec 035: the campaign colour of a theme shown read only here (placed on another Space's sheet).
   const themeEdit = useThemeEdit()
   const campOf = (id: string) => { const th = themeEdit?.theme(projectOfReadOnly(id)); return th?.campaign ? th.campaign_color ?? 'campaign-1' : null }
@@ -816,8 +822,16 @@ export function ContentGrid(p: ContentGridProps) {
       onSelect: () => { const a = addAt; setAddAt(null); cl.openAdd(a) } },
   ] : []
 
+  // Owner, 13 Dec 2026 (design/sheet-sort-button.html): the Board's Sort button, in the sheet's toolbar.
+  const sortAt = sheetBar?.tools ?? p.sortSlot ?? null
+  const sortButton = sortAt && createPortal(
+    <span className="fx-sheetbar-sort" data-sheet-sort-wrap="">
+      <SheetSortButton cols={model.cols.filter(c => c !== 'rowNo').map(c => ({ key: c, name: colName(c) }))} keys={lf.sortKeys} onChange={lf.setSort} />
+    </span>, sortAt)
+
   return (
     <>
+    {sortButton}
     <SheetSaveBar state={lv.store.sortState} />
     <GridCore model={model} active={p.active} setActive={p.setActive}
               editDraft={p.editDraft ? `d:${p.editDraft}` : null} notes={p.notes} onNote={p.onNote}

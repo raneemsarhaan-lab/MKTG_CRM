@@ -870,6 +870,7 @@ export function ContentSheet(p: ContentSheetProps) {
   const sheetBar = useSheetBar()
   const pageChrome = useViewChrome()
   const [addMenu, setAddMenu] = useState<HTMLElement | null>(null)
+  const [sortSlot, setSortSlot] = useState<HTMLElement | null>(null)
   useLayoutEffect(() => { setFbarSlot(sheetRootRef.current?.closest('[data-workbook]')?.querySelector<HTMLElement>('[data-fbar-slot]') ?? null) }, [])
   const linkLabel = (col: LinkCol) => t(`links.${col}`)
 
@@ -925,6 +926,8 @@ export function ContentSheet(p: ContentSheetProps) {
       {!sheetBar && !cards && (() => {
         const buttons = (
           <>
+        {/* Owner, 13 Dec 2026: the Sort button (ContentGrid puts it here when there's no workbook toolbar). */}
+        <span ref={setSortSlot} className="fx-sheet-sort-slot" data-sheet-sort-slot="" />
         {/* User, 24 Nov 2026: the toolbar keeps + Column and + Theme only. The Fields button above opens
             the columns; Paste plan, Only my rows and Show archived are in the workbook's Data menu. */}
         <button type="button" className="fx-sheet-btn" data-add-column="" aria-haspopup="menu" onClick={e => openAddColumn(e.currentTarget)}>{ts('columns.add')}</button>
@@ -973,6 +976,7 @@ export function ContentSheet(p: ContentSheetProps) {
         ) : (
           <div className="fx-sheet-scroll">
             <ContentGrid
+              sortSlot={sortSlot}
               addColumn={addColumn}
               media={ml}
               stages={p.stages}
