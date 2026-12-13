@@ -44,6 +44,7 @@ export interface ContentLab {
   tasks: Task[]; themes: ContentTheme[]; calls: Call[]; celebrations: { taskName: string; stage: StageId }[]
   opened: { id: string; opts?: unknown }[]; views: string[]; failNext: Record<string, string>
   setTasks(fn: (t: Task[]) => Task[]): void
+  setThemes?(fn: (t: ContentTheme[]) => ContentTheme[]): void
 }
 
 const delay = (ms = 40) => new Promise(r => setTimeout(r, ms))
@@ -56,6 +57,7 @@ export function ContentApp({ me, lab }: { me: Member; lab: ContentLab }) {
   const setTasks = (fn: (t: Task[]) => Task[]) => setTasksState(prev => { const n = fn(prev); lab.tasks = n; return n })
   const setThemes = (fn: (t: ContentTheme[]) => ContentTheme[]) => setThemesState(prev => { const n = fn(prev); lab.themes = n; return n })
   lab.setTasks = setTasks
+  lab.setThemes = setThemes
   const find = (id: string) => lab.tasks.find(t => t.id === id)
   const patch = (id: string, p: Partial<Task>) => setTasks(ts => ts.map(t => (t.id === id ? { ...t, ...p } : t)))
   const record = (fn: string, ...args: unknown[]) => lab.calls.push({ fn, args, at: performance.now() })

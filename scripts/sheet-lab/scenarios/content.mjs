@@ -598,6 +598,41 @@ export const content = [
     },
   },
   {
+    // Owner, 13 Dec 2026 (screenshot): with Group by None, A to Z left the dates in two runs, one per hidden
+    // group. The sort now runs across the list the sheet shows, with empty dates last.
+    id: 'cus-sort-date-none', hash: `${C}&sv=1`,
+    async run(t) {
+      const ids = await t.page.evaluate(() => {
+        const ts = window.__sheet.tasks, a = ts.find(x => x.id === 'f51f43c9-069d-46af-95c0-04cba2f72efa')
+        const more = ts.filter(x => ['3be798dc', '495e46ab', '855bc9a3', '76fd7193'].includes(x.id.slice(0, 8))).map(x => x.id)
+        // Two themes, as in the owner's sheet (Quotes, Recaps); one piece without a date in each.
+        window.__sheet.setThemes(th => [...th, { ...th[0], id: 'th-recap', name: 'Recaps', pillars: [] }])
+        const set = { [more[0]]: ['th-strategy', '2026-12-28'], [more[1]]: ['th-strategy', null], [more[2]]: ['th-recap', '2026-12-07'], [more[3]]: ['th-recap', null] }
+        window.__sheet.setTasks(all => all.map(x => (set[x.id] ? { ...x, project_id: set[x.id][0], project: { ...a.project, id: set[x.id][0] }, pillar_id: null, dropped_at: null, publish_date: set[x.id][1] } : x)))
+        return more
+      })
+      await t.idle(300)
+      t.assert((await t.rows()).includes('t:th-recap'), 'the second theme shows')
+      const dates = async () => {
+        const out = []
+        for (const k of (await t.rows()).filter(k => ids.includes(k.slice(2)))) out.push((await t.text(k, 'date')).trim())
+        return out
+      }
+      // The workbook's Fields button sends this; the lab has no workbook around the sheet.
+      await t.page.evaluate(() => document.dispatchEvent(new CustomEvent('momentum:fields-open')))
+      await t.page.locator('[data-fields-drawer] select').first().selectOption('none')
+      await t.idle(200)
+      await t.page.keyboard.press('Escape')
+      await t.idle(100)
+      await t.page.locator('[data-col-head="date"]').click({ button: 'right' })
+      await t.page.locator('[role="menuitem"]', { hasText: 'A to Z' }).first().click()
+      await t.idle(300)
+      t.eq(await dates(), ['Dec 7, 2026', 'Dec 28, 2026', '', ''], 'A to Z across the whole list, empty dates last')
+      const nums = await t.page.$$eval('[data-row]', rs => rs.map(r => r.querySelector('[data-cell$="|rowNo"]')?.textContent?.trim()).filter(Boolean))
+      t.eq(nums.map(Number), nums.map((_, i) => i + 1), `rows numbered in their new order: ${nums}`)
+    },
+  },
+  {
     id: 'cus-stage-word-ar', hash: `${C}&locale=ar`,
     async run(t) {
       // A click on Stage opens its menu; typed words reach it from the keyboard.
