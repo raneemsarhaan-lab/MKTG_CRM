@@ -23,7 +23,7 @@ import { StatusContent, useStageNames } from '@/components/sheet/StatusCell'
 import type { StageId } from '@/types/index'
 import { EditorContent } from '@/components/sheet/EditorCell'
 import { siteName } from '@/lib/content-plan'
-import { isPseudoTheme, projectOfReadOnly, regroupContent, type ContentRow } from './rows'
+import { isPseudoTheme, projectOfReadOnly, regroupContent, renumberContent, type ContentRow } from './rows'
 import { useThemeEdit } from './ThemeEditProvider'
 import { STAGE_META } from '@/lib/stage-meta'
 import { matchStage, normTitle, shownWord, wordValue } from '@/lib/sheet-links'
@@ -684,15 +684,16 @@ export function ContentGrid(p: ContentGridProps) {
   /** Spec 019 stage 2: Group by Stage, Assignee or Type, or None, instead of Theme › Pillar. */
   const rows = useMemo(() => {
     if (by === 'theme' || by === 'col') return lv.rows
-    if (by === 'none') return regroupContent(lv.rows, null)
-    return regroupContent(lv.rows, task => {
+    // The sort runs again across the new groups (Owner, 13 Dec 2026), then the rows are numbered in their new order.
+    if (by === 'none') return renumberContent(lv.resort(regroupContent(lv.rows, null)))
+    return renumberContent(lv.resort(regroupContent(lv.rows, task => {
       if (!task) return { key: 'notask', label: t('rows.noTask'), order: '2' }
       if (by === 'stage') return { key: task.status, label: stageWord(task.status), order: String(STAGE_ORDER.indexOf(task.status)).padStart(3, '0') }
       if (by === 'assignee') { const n = task.assignee_id ? byId.get(task.assignee_id)?.name ?? '' : ''; return n ? { key: `a${task.assignee_id}`, label: n, order: `0${n.toLowerCase()}` } : { key: 'none', label: tf('bandUnassigned'), order: '1' } }
       const ty = task.content_type_label ?? ''
       return ty ? { key: `t${ty}`, label: typeWord(ty), order: `0${ty.toLowerCase()}` } : { key: 'none', label: tf('bandNoType'), order: '1' }
-    })
-  }, [lv.rows, by, lv.store.view.words, lv.store.view.show]) // eslint-disable-line react-hooks/exhaustive-deps
+    })))
+  }, [lv.rows, lv.resort, by, lv.store.view.words, lv.store.view.show]) // eslint-disable-line react-hooks/exhaustive-deps
   model.rows = rows
   const colName = (col: GridCol) => { const h = model.header(col); return h.label ?? (typeof h.text === 'string' ? h.text : col) }
   const cellName = (row: ContentRow, col: GridCol) => {

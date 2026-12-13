@@ -252,6 +252,12 @@ export function buildContentRows(tasks: Task[], themesIn: ContentTheme[], o: Con
  * Each piece keeps its clips under it; theme, pillar, draft and "+ Piece" rows
  * drop out. `keyOf` null lists the pieces with no headings (None). Pure.
  */
+/** Number regrouped rows (a band, a piece, a line, a clip) in the order they now show. */
+export function renumberContent(rows: ContentRow[]): ContentRow[] {
+  let n = 1
+  return rows.map(r => (r.kind === 'group' || r.kind === 'piece' || r.kind === 'clip' || r.kind === 'line' ? { ...r, n: n++ } : r))
+}
+
 export function regroupContent(rows: ContentRow[], keyOf: ((task: Task | null) => { key: string; label: string; order: string }) | null): ContentRow[] {
   const blocks: ContentRow[][] = []
   for (const r of rows) {
