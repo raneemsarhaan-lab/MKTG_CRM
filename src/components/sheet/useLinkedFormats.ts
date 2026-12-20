@@ -15,9 +15,9 @@
  */
 import { useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
 import { fitHeight } from '@/components/sheets/format/fit'
-import { createElement } from 'react'
+import { createElement, Fragment } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
-import type { CellStyle, ColFilter, ConditionalRule, SheetFormatRecord } from '@/types/index'
+import type { CellStyle, ColFilter, ConditionalRule, SheetFormatRecord, SortKey } from '@/types/index'
 import type { LinkedChange } from '@/lib/sheet-undo'
 import { iconFor } from '@/components/sheets/format/RuleIcon'
 import { barCss, cellStylePatch, columnValues, filterOn, filterRows, type RuleLook } from '@/lib/sheet-rules'
@@ -320,6 +320,28 @@ export function useLinkedFormats<R extends { key: string }>(p: LinkedFormatsInpu
       onClick: (e: React.MouseEvent<HTMLButtonElement>) => { e.stopPropagation(); setFilterUi({ col, anchor: e.currentTarget }) },
     }, on ? '▼' : '▾')
   }
+  /** Owner, 13 Dec 2026 (design/sheet-sort-button.html): an arrow on each heading the sheet is sorted by (values, not colour). */
+  const sortArrow = (col: GridCol): ReactNode => {
+    if (!p.enabled || col === 'rowNo') return null
+    const keys = p.store.view.sort ?? []
+    const i = keys.findIndex(k => k.col === col && (k.on ?? 'value') === 'value')
+    if (i < 0) return null
+    const k = keys[i]
+    const name = t(k.dir === 'desc' ? 'st3.sortedDesc' : 'st3.sortedAsc', { col: p.colName(col) })
+    return createElement('span', { className: 'fx-sort-arrow', 'data-sort-arrow': k.dir, 'data-sort-rank': i + 1, title: name, 'aria-label': name, role: 'img' }, k.dir === 'desc' ? '↓' : '↑')
+  }
+  const headExtra = (col: GridCol): ReactNode => {
+    const a = sortArrow(col); const b = filterBtn(col)
+    return a || b ? createElement(Fragment, null, a, b) : null
+  }
+  /** The Sort button: the sheet's sort rules, saved like a column-menu sort (per person until Save view; undo records it). */
+  const setSort = (keys: SortKey[]) => {
+    const next = keys.filter(k => p.cols.includes(k.col) && k.col !== 'rowNo')
+    const v = p.store.view
+    if (JSON.stringify(next) === JSON.stringify(v.sort ?? [])) return
+    setLinkedView('sort', { ...v, sort: next })
+    p.say(t(next.length ? 'st3.sortedLinked' : 'st3.sortCleared'))
+  }
   let filterNode: ReactNode = null
   if (filterUi && p.enabled) {
     const all = p.store.view.filter ?? {}
@@ -385,8 +407,11 @@ export function useLinkedFormats<R extends { key: string }>(p: LinkedFormatsInpu
       return task ? iconFor(p.ruleLooks.get(`${task}|${col}`)) : null
     },
     /** Stage 3: the filter buttons on the headings, and the open filter menu. */
-    headerExtra: filterBtn,
+    headerExtra: headExtra,
     node: filterNode,
+    /** The Sort button (design/sheet-sort-button.html): the current rules and how to change them. */
+    sortKeys: (p.store.view.sort ?? []) as SortKey[],
+    setSort,
     marked: (row: R, col: GridCol) => { const task = p.enabled ? p.taskOf(row) : null; return !!task && marks.has(`${task}|${col}`) },
     styleOf: (row: R, col: GridCol): CellStyle | null => { const task = p.taskOf(row); return task ? resolveStyle(index, task, col) : null },
     onSelect: (q: GridRect, list?: GridRect[]) => { rect.current = q; areas.current = list?.length ? list : [q]; setTick(x => x + 1) },

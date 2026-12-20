@@ -2201,6 +2201,9 @@
         "down": "Move down",
         "noRules": "This sheet has no rules yet.",
         "sortedLinked": "Sorted within each group. The board's order is unchanged.",
+        "sortCleared": "Sort cleared. The sheet shows the board's order.",
+        "sortedAsc": "Sorted by {col}, ascending",
+        "sortedDesc": "Sorted by {col}, descending",
         "filteredLinked": "Filtered within each group. The board is unchanged.",
         "moveMerged": "Rows with merged cells can't be moved. Unmerge the cells first.",
         "moveTable": "Rows in a table can't be dragged out of it or into it."
@@ -4822,6 +4825,7 @@
     "custom": "Custom fields",
     "by": "Sort by",
     "none": "Not sorted",
+    "onSheet": "Columns on this sheet",
     "key": {
       "due": "Due date",
       "publish": "Publishing date",

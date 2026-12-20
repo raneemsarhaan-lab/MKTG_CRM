@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sheet Sort Button</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800&family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap">
+<style>
+/* One change on every Space's Sheet view (and its linked tabs): the Board's Sort button, in the sheet's own
+   toolbar. The panel is the Board's (SortControl); its list is the sheet's columns. The grid, the column
+   menu's "Sort sheet A to Z" and the Save view bar are as they are today. */
+:root {
+  --page: #F3F3F7; --panel: #FFFFFF; --ink: #14131A; --text: #1F2430; --muted: #6B7280;
+  --line: #ECECF1; --input: #E3E3EA; --grid-head: #F8F8FB; --grid-line: #E8E8EE; --hover: #F4F4F8;
+  --purple: #7C3AED; --purple-soft: #F0EBFE; --focus: #1A73E8; --blue: #3563E9; --blue-soft: #EEF3FF;
+  --chip: #EEF0F5; --band: #F2F8D9; --band-ink: #3B5B0B; --save: #FFF7E6; --save-ink: #7A4B00;
+  --f-head: Montserrat, "Segoe UI", Arial, sans-serif; --f-body: Inter, "Segoe UI", Arial, sans-serif; --f-ar: "IBM Plex Sans Arabic", Tahoma, Arial, sans-serif;
+  --shadow: 0 10px 30px rgba(20,19,26,.16);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --page: #0F0F14; --panel: #17171E; --ink: #F4F4F7; --text: #DADAE2; --muted: #9A9AA8; --line: #2A2A34; --input: #34343F;
+  --grid-head: #1C1C24; --grid-line: #2A2A34; --hover: #22222B; --purple: #A78BFA; --purple-soft: #2A2145; --focus: #8AB4F8;
+  --blue: #8AB4F8; --blue-soft: #1B2640; --chip: #262631; --band: #26301A; --band-ink: #C9E39A; --save: #33270F; --save-ink: #F5CF85;
+  --shadow: 0 10px 30px rgba(0,0,0,.5); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --page: #0F0F14; --panel: #17171E; --ink: #F4F4F7; --text: #DADAE2; --muted: #9A9AA8; --line: #2A2A34; --input: #34343F;
+  --grid-head: #1C1C24; --grid-line: #2A2A34; --hover: #22222B; --purple: #A78BFA; --purple-soft: #2A2145; --focus: #8AB4F8;
+  --blue: #8AB4F8; --blue-soft: #1B2640; --chip: #262631; --band: #26301A; --band-ink: #C9E39A; --save: #33270F; --save-ink: #F5CF85;
+  --shadow: 0 10px 30px rgba(0,0,0,.5); color-scheme: dark }
+
+* { box-sizing: border-box; }
+body { background: var(--page); color: var(--text); font-family: var(--f-body); margin: 0; padding: 20px 16px 40px; }
+.wrap { max-width: 1060px; margin: 0 auto; display: grid; gap: 14px; }
+h1 { margin: 0; font: 800 24px/1.2 var(--f-head); color: var(--ink); }
+.lede { margin: 4px 0 0; color: var(--muted); font-size: 14px; line-height: 1.55; max-width: 82ch; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.ctl { display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.seg { display: inline-flex; border: 1px solid var(--input); border-radius: 999px; padding: 3px; background: var(--panel); }
+.seg button { border: 0; background: none; border-radius: 999px; padding: 5px 12px; font-weight: 600; font-size: 12.5px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--purple-soft); color: var(--purple); }
+
+.frame { background: var(--panel); border-radius: 16px; box-shadow: 0 1px 2px rgba(20,19,26,.06), 0 14px 40px rgba(20,19,26,.10); overflow: hidden; }
+.frame[dir="rtl"], .frame[dir="rtl"] button { font-family: var(--f-ar); }
+.title { display: flex; align-items: center; gap: 10px; padding: 12px 16px 0; flex-wrap: wrap; }
+.title .crumb { color: var(--muted); font-size: 13.5px; }
+.title b { font: 800 18px var(--f-head); color: var(--ink); }
+.frame[dir="rtl"] .title b { font-family: var(--f-ar); }
+.views { display: flex; gap: 18px; padding: 10px 16px 0; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.views span { padding-bottom: 8px; }
+.views .on { color: var(--ink); font-weight: 700; border-bottom: 2px solid var(--ink); }
+
+/* the sheet's own toolbar: search, Filters, Mine, and the new Sort */
+.bar { display: flex; gap: 8px; align-items: center; padding: 10px 16px; flex-wrap: wrap; position: relative; }
+.search { border: 1px solid var(--input); border-radius: 9px; padding: 6px 10px; color: var(--muted); font-size: 13px; min-width: 170px; display: inline-flex; gap: 6px; align-items: center; }
+.tb { border: 1px solid var(--input); background: var(--panel); border-radius: 9px; padding: 6px 11px; font-weight: 600; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; cursor: pointer; }
+.tb svg { flex: none; }
+.tb.on { border-color: var(--blue); color: var(--blue); background: var(--blue-soft); }
+.tb.new { outline: 2px dashed var(--purple); outline-offset: 3px; }
+.sp { flex: 1; }
+
+/* the Board's Sort panel (SortControl), unchanged */
+.pop { position: absolute; top: calc(100% - 4px); inset-inline-start: 16px; z-index: 9; background: var(--panel); border-radius: 12px; box-shadow: var(--shadow); padding: 12px; width: 400px; max-width: calc(100% - 32px); display: grid; gap: 8px; font-size: 13px; border: 1px solid var(--line); }
+.pop .t { font-weight: 800; color: var(--ink); }
+.rule { display: flex; gap: 6px; align-items: center; }
+.sel { flex: 1; border: 1px solid var(--input); border-radius: 8px; padding: 6px 9px; display: flex; justify-content: space-between; gap: 6px; background: var(--panel); min-width: 0; }
+.sel.open { border-color: var(--blue); box-shadow: 0 0 0 2px var(--blue-soft); }
+.sel.dir { flex: 0 0 120px; }
+.grip, .x { color: var(--muted); padding: 0 3px; }
+.foot { display: flex; align-items: center; }
+.add { color: var(--blue); font-weight: 600; } .clear { color: var(--muted); font-weight: 600; }
+.list { border: 1px solid var(--line); border-radius: 10px; padding: 4px; max-height: 220px; overflow: auto; }
+.list .h { font-size: 11px; color: var(--muted); padding: 4px 8px; text-transform: uppercase; letter-spacing: .04em; }
+.list .i { padding: 6px 8px; border-radius: 7px; display: flex; justify-content: space-between; }
+.list .i.on { background: var(--hover); font-weight: 600; }
+.list .i small { color: var(--muted); }
+
+/* the grid, as today */
+.gw { overflow-x: auto; border-top: 1px solid var(--line); }
+.g { display: grid; grid-template-columns: 44px 300px 130px 110px 170px; font-size: 13px; min-width: max-content; }
+.c { border-bottom: 1px solid var(--grid-line); border-inline-end: 1px solid var(--grid-line); padding: 6px 8px; min-height: 36px; display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+.h { background: var(--grid-head); font-weight: 600; color: var(--ink); }
+.h .arrow { color: var(--blue); font-weight: 700; }
+.n { justify-content: center; color: var(--muted); background: var(--grid-head); font-size: 12px; }
+.band { grid-column: 1 / -1; background: var(--band); color: var(--band-ink); font-weight: 800; }
+.t { overflow: hidden; text-overflow: ellipsis; }
+.tag { border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 600; background: var(--chip); }
+.tag.reel { background: #DDF5EA; color: #0E6B45; } .tag.post { background: #E3ECFF; color: #1D4ED8; }
+.stage { border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; background: #E0F2FE; color: #075985; }
+.stage.todo { background: var(--chip); color: var(--text); } .stage.design { background: #F3E8FF; color: #6B21A8; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tag.reel { background: #12382A; color: #8FE3BE } :root:not([data-theme="light"]) .tag.post { background: #1B2B52; color: #A9C2FF }
+  :root:not([data-theme="light"]) .stage { background: #0F2E44; color: #9BD3F5 } :root:not([data-theme="light"]) .stage.design { background: #2E1A45; color: #D8B4FE } }
+.empty { color: var(--muted); }
+
+/* the Save view bar, as today */
+.savebar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 16px; background: var(--save); color: var(--save-ink); font-size: 12.5px; font-weight: 600; }
+.savebtn { background: var(--blue); color: #fff; border-radius: 8px; padding: 5px 11px; font-weight: 700; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .savebtn { color: #0F0F14 } }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; align-items: start; }
+.card { background: var(--panel); border-radius: 14px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(20,19,26,.06); }
+.card h2 { margin: 0 0 8px; font: 700 15px var(--f-head); color: var(--ink); }
+.card ul, .card ol { margin: 0; padding-inline-start: 18px; display: grid; gap: 6px; font-size: 13.5px; line-height: 1.5; }
+.card.ask { background: var(--save); color: var(--save-ink); }
+.card.ask h2 { color: var(--save-ink); }
+.legend { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.legend i { width: 14px; height: 10px; outline: 2px dashed var(--purple); outline-offset: 1px; }
+
+/* phone: the panel opens from the bottom, as the Board's does */
+.phone { width: 360px; max-width: 100%; border: 10px solid #1B2133; border-radius: 32px; background: var(--panel); overflow: hidden; position: relative; min-height: 470px; font-family: var(--f-ar); }
+.phone .ptop { padding: 14px 14px 8px; font-weight: 700; color: var(--ink); }
+.phone .bar { padding: 4px 14px 10px; }
+.phone .sheetM { position: absolute; inset-inline: 0; bottom: 0; background: var(--panel); border-radius: 18px 18px 0 0; box-shadow: var(--shadow); padding: 14px; display: grid; gap: 10px; font-size: 13px; }
+.phone .grab { width: 40px; height: 4px; border-radius: 2px; background: var(--input); margin: 0 auto 2px; }
+.phone .sel.dir { flex-basis: 96px; }
+.phone .rows { padding: 0 14px; display: grid; gap: 8px; font-size: 12.5px; color: var(--muted); }
+.phone .rows div { border-bottom: 1px solid var(--line); padding-bottom: 8px; display: flex; justify-content: space-between; gap: 8px; }
+@media (max-width: 560px) { .pop { position: static; width: auto; max-width: none; margin: 0 16px 10px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1>Sort button on the sheets</h1>
+    <p class="lede">The Board's <b>Sort</b> button, added to the toolbar of every Space's Sheet view and its linked tabs. Same button, same panel (<b>+ Add sort</b>, Ascending / Descending, drag to reorder, <b>Clear</b>). Its list is this sheet's columns, by the names you gave them. The rows below are your Content sheet from the screenshot, sorted by Publishing.</p>
+  </div>
+
+  <div class="ctl">
+    <span>Language</span>
+    <span class="seg" data-ctl="lang"><button aria-pressed="true" data-v="en">English</button><button aria-pressed="false" data-v="ar">العربية</button></span>
+    <span>Group by</span>
+    <span class="seg" data-ctl="group"><button aria-pressed="true" data-v="none">None</button><button aria-pressed="false" data-v="theme">Theme</button></span>
+    <span>Sort panel</span>
+    <span class="seg" data-ctl="panel"><button aria-pressed="true" data-v="open">Open</button><button aria-pressed="false" data-v="list">Choosing a column</button><button aria-pressed="false" data-v="closed">Closed</button></span>
+    <span class="legend"><i></i>new</span>
+  </div>
+
+  <div class="frame" id="frame" dir="ltr" lang="en">
+    <div class="title"><span class="crumb" data-t="crumb"></span><b data-t="space"></b></div>
+    <div class="views"><span data-t="vBoard"></span><span class="on" data-t="vSheet"></span><span data-t="vCal"></span></div>
+    <div class="bar" id="bar"></div>
+    <div class="savebar"><span data-t="saved"></span><span class="savebtn" data-t="saveView"></span></div>
+    <div class="gw"><div class="g" id="grid"></div></div>
+  </div>
+
+  <div class="cards">
+    <div class="card">
+      <h2>What changes</h2>
+      <ul>
+        <li>A <b>Sort</b> button in the sheet's toolbar, after Filters and Mine, as on the Board.</li>
+        <li>Closed, it says what the sheet is sorted by: <b>Publishing ↑</b>, or <b>Publishing ↑ +1</b> with two rules. Not sorted, it just says <b>Sort</b>.</li>
+        <li>The sorted column's heading shows a small <b>↑</b> or <b>↓</b>.</li>
+        <li>Up to 5 rules. The list holds this sheet's columns, in sheet order, by the names you gave them (your "Publishing").</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>How it works</h2>
+      <ul>
+        <li>The same sort as the column menu's <b>Sort sheet A to Z</b>: a column sort from the menu shows up here as a rule, and the other way round.</li>
+        <li><b>Group by None</b>: the whole list sorts. <b>Group by Theme, Stage, Assignee or Type</b>: rows sort inside each group.</li>
+        <li>Empty cells go last, in both directions.</li>
+        <li>Only you see your sort until someone allowed presses <b>Save view</b> (the bar above the grid, as today).</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Where it shows</h2>
+      <ul>
+        <li>Every Space's Sheet view: Content, Video, Design, Planning and the rest, and their linked tabs and brand folders.</li>
+        <li>Not on blank spreadsheet tabs: their columns are A, B, C, so they keep <b>Sort &amp; Filter → Custom sort…</b>.</li>
+        <li>Brand pages and My tasks already have a Sort control in their view bar; no change there.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="cards">
+    <div class="phone" dir="rtl" lang="ar">
+      <div class="ptop">المحتوى › الورقة</div>
+      <div class="bar"><span class="tb on">⇅ تاريخ النشر ↑</span></div>
+      <div class="rows"><div><span>Ramy Recap</span><span>7 ديسمبر 2026</span></div><div><span>Retreat 26 - Quote - Hisham…</span><span>14 ديسمبر 2026</span></div><div><span>Mohamed Salama Recap</span><span>15 ديسمبر 2026</span></div></div>
+      <div class="sheetM">
+        <div class="grab"></div>
+        <span style="font-weight:700">الترتيب</span>
+        <span class="rule"><span class="grip">⠿</span><span class="sel">تاريخ النشر <span>▾</span></span><span class="sel dir">تصاعدي <span>▾</span></span><span class="x">✕</span></span>
+        <span class="foot"><span class="add">+ إضافة ترتيب</span><span class="sp"></span><span class="clear">مسح</span></span>
+      </div>
+    </div>
+    <div class="card ask">
+      <h2>Two things to confirm</h2>
+      <ol>
+        <li>The list shows <b>only the columns on this sheet</b>, not fields you've hidden from it (a sheet can only sort by what it shows). OK?</li>
+        <li>The sorted column's heading gets a small <b>↑ / ↓</b> arrow, so you can see the sort without opening the button. OK?</li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+<script>
+const T = {
+  en: { crumb: 'Spaces ›', space: 'Content', vBoard: 'Board', vSheet: 'Sheet', vCal: 'Calendar', search: 'Search', filters: 'Filters', mine: 'Mine',
+    sortBy: 'Publishing ↑', sortT: 'Sort', asc: 'Ascending', add: '+ Add sort', clear: 'Clear', move: 'Drag to reorder',
+    saved: 'You sorted this sheet. Only you see it until the view is saved.', saveView: 'Save view ▾', onSheet: 'Columns on this sheet',
+    cols: ['Title', 'Publishing', 'Type', 'Status'],
+    st: { pub: 'Ready to Publish', prog: 'C-In Progress', todo: 'To Do', design: 'Ready For Design' },
+    th: { q: 'Retreat 26 Quotes', r: 'Recaps' }, months: ['Dec 7, 2026', 'Dec 14, 2026', 'Dec 15, 2026', 'Dec 28, 2026'] },
+  ar: { crumb: 'المساحات ›', space: 'المحتوى', vBoard: 'اللوحة', vSheet: 'الورقة', vCal: 'التقويم', search: 'بحث', filters: 'الفلاتر', mine: 'مهامي',
+    sortBy: 'تاريخ النشر ↑', sortT: 'الترتيب', asc: 'تصاعدي', add: '+ إضافة ترتيب', clear: 'مسح', move: 'اسحب لإعادة الترتيب',
+    saved: 'رتّبت هذا الجدول. لا يرى ذلك غيرك حتى يُحفظ العرض.', saveView: 'حفظ العرض ▾', onSheet: 'أعمدة هذه الورقة',
+    cols: ['العنوان', 'تاريخ النشر', 'النوع', 'المرحلة'],
+    st: { pub: 'جاهز للنشر', prog: 'كتابة', todo: 'مخطط', design: 'جاهز للتصميم' },
+    th: { q: 'Retreat 26 Quotes', r: 'Recaps' }, months: ['7 ديسمبر 2026', '14 ديسمبر 2026', '15 ديسمبر 2026', '28 ديسمبر 2026'] },
+}
+// The owner's rows (screenshot, 13 Dec 2026). d: index into months, or -1 for no date.
+const ROWS = [
+  { title: 'Retreat 26 - Quote - Hisham El Badawy', d: 1, type: 'Post', st: 'pub', th: 'q' },
+  { title: 'Retreat 26 - Quote - Islam Saadany - 2', d: 3, type: 'Post', st: 'prog', th: 'q' },
+  { title: 'Retreat 26 - Quote 1 - Ramy', d: -1, type: 'Article', st: 'todo', th: 'q' },
+  { title: 'Retreat 26 - Quote 2 - Ramy', d: -1, type: 'Article', st: 'todo', th: 'q' },
+  { title: 'Ramy Recap', d: 0, type: 'Reel', st: 'pub', th: 'r' },
+  { title: 'Mohamed Salama Recap', d: 2, type: 'Reel', st: 'pub', th: 'r' },
+  { title: 'Ahmed Badr Recap', d: -1, type: 'Reel', st: 'design', th: 'r' },
+]
+const state = { lang: 'en', group: 'none', panel: 'open' }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const icon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M3 7h12M3 12h8M3 17h4" stroke-linecap="round"/><path d="M17 6v14M21 16l-4 4-4-4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+
+function render() {
+  const t = T[state.lang], frame = document.getElementById('frame')
+  frame.dir = state.lang === 'ar' ? 'rtl' : 'ltr'; frame.lang = state.lang
+  frame.querySelectorAll('[data-t]').forEach(el => { el.textContent = t[el.dataset.t] })
+  const list = state.panel === 'list'
+    ? `<div class="list"><div class="h">${esc(t.onSheet)}</div>${t.cols.map((c, i) => `<div class="i${i === 1 ? ' on' : ''}"><span>${esc(c)}</span>${i === 1 ? '<span>✓</span>' : ''}</div>`).join('')}</div>` : ''
+  const pop = state.panel === 'closed' ? '' : `<div class="pop" role="dialog" aria-label="${esc(t.sortT)}">
+      <span class="t">${esc(t.sortT)}</span>
+      <span class="rule"><span class="grip" title="${esc(t.move)}">⠿</span><span class="sel${list ? ' open' : ''}">${esc(t.cols[1])} <span>▾</span></span><span class="sel dir">${esc(t.asc)} <span>▾</span></span><span class="x">✕</span></span>
+      ${list}
+      <span class="foot"><span class="add">${esc(t.add)}</span><span class="sp"></span><span class="clear">${esc(t.clear)}</span></span>
+    </div>`
+  document.getElementById('bar').innerHTML = `<span class="search">⌕ ${esc(t.search)}</span><span class="tb">${esc(t.filters)}</span><span class="tb">${esc(t.mine)}</span>
+    <span class="tb on new" aria-expanded="${state.panel !== 'closed'}">${icon}${esc(t.sortBy)} <span>▾</span></span>${pop}`
+
+  const byDate = (a, b) => (a.d < 0) - (b.d < 0) || a.d - b.d
+  const head = `<div class="c h n"></div>` + t.cols.map((c, i) => `<div class="c h">${esc(c)}${i === 1 ? ' <span class="arrow new" aria-label="ascending">↑</span>' : ''}</div>`).join('')
+  let body = '', n = 1
+  const row = r => `<div class="c n">${n++}</div><div class="c"><span class="t">${esc(r.title)}</span></div>
+    <div class="c${r.d < 0 ? ' empty' : ''}">${r.d < 0 ? '' : esc(t.months[r.d])}</div>
+    <div class="c"><span class="tag ${r.type.toLowerCase()}">${esc(r.type)}</span></div>
+    <div class="c"><span class="stage${r.st === 'todo' ? ' todo' : r.st === 'design' ? ' design' : ''}">${esc(t.st[r.st])}</span></div>`
+  if (state.group === 'none') body = [...ROWS].sort(byDate).map(row).join('')
+  else for (const k of ['q', 'r']) {
+    const rs = ROWS.filter(r => r.th === k).sort(byDate)
+    body += `<div class="c band">${esc(t.th[k])} · ${rs.length}</div>` + rs.map(row).join('')
+  }
+  document.getElementById('grid').innerHTML = head + body
+}
+document.querySelectorAll('[data-ctl]').forEach(seg => seg.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return
+  state[seg.dataset.ctl] = b.dataset.v
+  seg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)))
+  render()
+}))
+render()
+</script>
+</body>
+</html>

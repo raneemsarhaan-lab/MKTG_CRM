@@ -570,6 +570,126 @@ export const content = [
     },
   },
   {
+    // Owner, 13 Dec 2026: "sort publishing date A to Z failed". The sheet already lists a theme's pieces by
+    // publishing date, so A to Z keeps that order; Z to A turns it round; both only inside the theme.
+    id: 'cus-sort-date', hash: `${C}&sv=1`,
+    async run(t) {
+      const ids = await t.page.evaluate(() => {
+        const ts = window.__sheet.tasks, a = ts.find(x => x.id === 'f51f43c9-069d-46af-95c0-04cba2f72efa')
+        const more = ts.filter(x => ['3be798dc', '495e46ab', '855bc9a3', '76fd7193'].includes(x.id.slice(0, 8))).map(x => x.id)
+        const dates = ['2026-12-20', '2027-01-10', '2026-12-01', '2027-02-14']
+        window.__sheet.setTasks(all => all.map(x => (more.includes(x.id) ? { ...x, project_id: a.project_id, project: a.project, pillar_id: a.pillar_id, dropped_at: null, publish_date: dates[more.indexOf(x.id)] } : x)))
+        return more
+      })
+      await t.idle(300)
+      const order = async () => (await t.rows()).filter(k => ids.includes(k.slice(2))).map(k => k.slice(2, 10))
+      const byDate = ['855bc9a3', '3be798dc', '495e46ab', '76fd7193']
+      t.eq(await order(), byDate, 'a theme lists its pieces by publishing date')
+      const sort = async (col, dir) => {
+        await t.page.locator(`[data-col-head="${col}"]`).click({ button: 'right' })
+        await t.page.locator('[role="menuitem"]', { hasText: dir }).first().click()
+        await t.idle(300)
+      }
+      await sort('date', 'Z to A')
+      t.eq(await order(), [...byDate].reverse(), 'Z to A: the latest date first')
+      await sort('date', 'A to Z')
+      t.eq(await order(), byDate, 'A to Z: the earliest date first')
+      t.assert((await t.page.locator('[role="status"]').allInnerTexts()).some(x => x.includes('Sorted within each group')), 'the sheet says it sorted inside each group')
+    },
+  },
+  {
+    // Owner, 13 Dec 2026 (screenshot): with Group by None, A to Z left the dates in two runs, one per hidden
+    // group. The sort now runs across the list the sheet shows, with empty dates last.
+    id: 'cus-sort-date-none', hash: `${C}&sv=1`,
+    async run(t) {
+      const ids = await t.page.evaluate(() => {
+        const ts = window.__sheet.tasks, a = ts.find(x => x.id === 'f51f43c9-069d-46af-95c0-04cba2f72efa')
+        const more = ts.filter(x => ['3be798dc', '495e46ab', '855bc9a3', '76fd7193'].includes(x.id.slice(0, 8))).map(x => x.id)
+        // Two themes, as in the owner's sheet (Quotes, Recaps); one piece without a date in each.
+        window.__sheet.setThemes(th => [...th, { ...th[0], id: 'th-recap', name: 'Recaps', pillars: [] }])
+        const set = { [more[0]]: ['th-strategy', '2026-12-28'], [more[1]]: ['th-strategy', null], [more[2]]: ['th-recap', '2026-12-07'], [more[3]]: ['th-recap', null] }
+        window.__sheet.setTasks(all => all.map(x => (set[x.id] ? { ...x, project_id: set[x.id][0], project: { ...a.project, id: set[x.id][0] }, pillar_id: null, dropped_at: null, publish_date: set[x.id][1] } : x)))
+        return more
+      })
+      await t.idle(300)
+      t.assert((await t.rows()).includes('t:th-recap'), 'the second theme shows')
+      const dates = async () => {
+        const out = []
+        for (const k of (await t.rows()).filter(k => ids.includes(k.slice(2)))) out.push((await t.text(k, 'date')).trim())
+        return out
+      }
+      // The workbook's Fields button sends this; the lab has no workbook around the sheet.
+      await t.page.evaluate(() => document.dispatchEvent(new CustomEvent('momentum:fields-open')))
+      await t.page.locator('[data-fields-drawer] select').first().selectOption('none')
+      await t.idle(200)
+      await t.page.keyboard.press('Escape')
+      await t.idle(100)
+      await t.page.locator('[data-col-head="date"]').click({ button: 'right' })
+      await t.page.locator('[role="menuitem"]', { hasText: 'A to Z' }).first().click()
+      await t.idle(300)
+      t.eq(await dates(), ['Dec 7, 2026', 'Dec 28, 2026', '', ''], 'A to Z across the whole list, empty dates last')
+      const nums = await t.page.$$eval('[data-row]', rs => rs.map(r => r.querySelector('[data-cell$="|rowNo"]')?.textContent?.trim()).filter(Boolean))
+      t.eq(nums.map(Number), nums.map((_, i) => i + 1), `rows numbered in their new order: ${nums}`)
+    },
+  },
+  {
+    // Owner, 13 Dec 2026 (design/sheet-sort-button.html): the Board's Sort button on the sheet. Its rules are the
+    // sheet's own sort: set here, it sorts and marks the heading; a column-menu sort shows up in it; Clear removes it.
+    id: 'cus-sort-button', hash: `${C}&sv=1`,
+    async run(t) {
+      const ids = await t.page.evaluate(() => {
+        const ts = window.__sheet.tasks, a = ts.find(x => x.id === 'f51f43c9-069d-46af-95c0-04cba2f72efa')
+        const more = ts.filter(x => ['3be798dc', '495e46ab', '855bc9a3', '76fd7193'].includes(x.id.slice(0, 8))).map(x => x.id)
+        const dates = ['2026-12-20', '2027-01-10', '2026-12-01', '2027-02-14']
+        window.__sheet.setTasks(all => all.map(x => (more.includes(x.id) ? { ...x, project_id: a.project_id, project: a.project, pillar_id: a.pillar_id, dropped_at: null, publish_date: dates[more.indexOf(x.id)] } : x)))
+        return more
+      })
+      await t.idle(300)
+      const order = async () => (await t.rows()).filter(k => ids.includes(k.slice(2))).map(k => k.slice(2, 10))
+      const byDate = ['855bc9a3', '3be798dc', '495e46ab', '76fd7193']
+      const btn = t.page.locator('[data-sheet-sort]')
+      const label = async () => (await t.page.locator('[data-sheet-sort-label]').innerText()).trim()
+      t.eq(await btn.count(), 1, 'the sheet has one Sort button')
+      t.eq(await label(), 'Sort', 'not sorted, it just says Sort')
+      await btn.click()
+      const panel = t.page.locator('[data-sheet-sort-panel]')
+      t.assert(await panel.isVisible(), 'the button opens the sort panel')
+      await panel.locator('[data-sort-add]').click()
+      await t.idle(200)
+      const opts = await panel.locator('[data-sort-by="0"] option').evaluateAll(os => os.map(o => o.value))
+      t.assert(opts.includes('date') && !opts.includes('rowNo'), `the list is the sheet's columns: ${opts}`)
+      await panel.locator('[data-sort-by="0"]').selectOption('date')
+      await t.idle(200)
+      await panel.locator('[data-sort-dir="0"]').selectOption('desc')
+      await t.idle(300)
+      t.eq(await order(), [...byDate].reverse(), 'Descending on the date column: the latest first')
+      t.assert((await label()).endsWith('↓'), `closed, it says what the sheet is sorted by: ${await label()}`)
+      t.eq(await t.page.locator('[data-col-head="date"] [data-sort-arrow]').getAttribute('data-sort-arrow'), 'desc', 'the date heading shows ↓')
+      t.eq(await t.page.locator('[data-sort-arrow]').count(), 1, 'only the sorted heading has an arrow')
+      await panel.locator('[data-sort-add]').click()
+      await t.idle(300)
+      t.eq(await panel.locator('[data-sort-rule]').count(), 2, '+ Add sort adds a second rule')
+      t.assert((await label()).endsWith('+1'), `two rules: ${await label()}`)
+      await panel.locator('[data-sort-remove="1"]').click()
+      await t.idle(300)
+      await btn.click()
+      await t.idle(100)
+      t.assert(!(await panel.isVisible()), 'the button closes the panel again')
+      // A column-menu sort is the same sort.
+      await t.page.locator('[data-col-head="date"]').click({ button: 'right' })
+      await t.page.locator('[role="menuitem"]', { hasText: 'A to Z' }).first().click()
+      await t.idle(300)
+      t.eq(await order(), byDate, 'the column menu sorts A to Z')
+      t.assert((await label()).endsWith('↑'), `the button follows the column menu: ${await label()}`)
+      await btn.click()
+      t.eq(await panel.locator('[data-sort-dir="0"]').inputValue(), 'asc', 'the rule shows Ascending')
+      await panel.locator('[data-sort-clear]').click()
+      await t.idle(300)
+      t.eq(await label(), 'Sort', 'Clear removes the sort')
+      t.eq(await t.page.locator('[data-sort-arrow]').count(), 0, 'no heading arrow once cleared')
+    },
+  },
+  {
     id: 'cus-stage-word-ar', hash: `${C}&locale=ar`,
     async run(t) {
       // A click on Stage opens its menu; typed words reach it from the keyboard.

@@ -3611,6 +3611,14 @@ a.fx-sheet-open:hover { color: var(--sheet-ink); }
 .fx-sheetbar-filters { display: inline-flex; }
 .fx-sheetbar-filters button { height: 32px; border: 0; background: none; border-radius: 8px; color: #5E6372; font: 600 13px var(--font-body); }
 .fx-sheetbar-filters button:hover { background: #ECEDF1; color: #14131A; }
+.fx-sheetbar-sort, .fx-sheet-sort-slot { display: inline-flex; }
+/* Owner, 13 Dec 2026 (design/sheet-sort-button.html): the Board's Sort button in the sheet's toolbar. */
+.fx-sheetbar-sort .fx-hd-btn { height: 32px; gap: 6px; padding: 0 10px; border-radius: 9px; font: 600 13px var(--font-body); max-width: 240px; }
+.fx-sheetbar-sort .fx-hd-btn .fx-hd-lbl-keep { overflow: hidden; text-overflow: ellipsis; }
+.fx-sort-empty { font-size: 12.5px; color: var(--hd-muted, #6B7080); padding: 0 2px 2px; }
+.fx-sortc-row select:disabled { opacity: .6; }
+.fx-sort-arrow { flex: none; color: var(--hd-purple, #3563E9); font-weight: 700; font-size: 12px; line-height: 1; }
+.fx-sheet-th:has(.fx-flt-btn) > .fx-sort-arrow { margin-inline-end: 18px; }
 .fx-sheetbar-mine { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 6px; border: 0; background: none; border-radius: 8px; cursor: pointer; font: 600 12.5px var(--font-body); color: #3D4150; }
 .fx-sheetbar-mine:hover { background: #ECEDF1; }
 .fx-sheetbar-mine.is-on { background: #E6F2EC; color: #14533B; padding-inline-end: 10px; }

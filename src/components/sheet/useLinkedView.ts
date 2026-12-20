@@ -175,16 +175,24 @@ export function useLinkedView<R extends { key: string }>(p: {
   }, [t])
 
   // Sort and filter inside each group (FR-075); the board's own order is untouched.
+  const sortKeys = view.sort?.length ? view.sort : rank ? RANK_KEYS : view.sort
+  const cellOf = useCallback((row: R, col: string) => {
+    const cur = ref.current
+    const task = cur.taskOf(row)
+    if (col === RANK_COL) return { text: task ? String(rank?.(task) ?? '') : '', style: null }
+    return { text: cur.textValue(row, col), style: task ? resolveStyle(index, task, col) : null }
+  }, [index, rank])
   const rows = useMemo(() => {
     if (!enabled) return p.rows
-    const cur = ref.current
-    const keys = view.sort?.length ? view.sort : rank ? RANK_KEYS : view.sort
-    return arrangeGroups(p.rows, cur.kind, keys, view.filter, (row, col) => {
-      const task = cur.taskOf(row)
-      if (col === RANK_COL) return { text: task ? String(rank?.(task) ?? '') : '', style: null }
-      return { text: cur.textValue(row, col), style: task ? resolveStyle(index, task, col) : null }
-    })
-  }, [enabled, p.rows, view.sort, view.filter, index, rank])
+    return arrangeGroups(p.rows, ref.current.kind, sortKeys, view.filter, cellOf)
+  }, [enabled, p.rows, sortKeys, view.filter, cellOf]) // eslint-disable-line react-hooks/exhaustive-deps
+  /**
+   * Owner, 13 Dec 2026: the sort again, over rows the sheet has grouped another way (Group by None, Stage,
+   * Assignee, Type), so it runs across the new groups and not inside the themes they came from. No filter:
+   * `rows` is filtered already.
+   */
+  const resort = useCallback((list: R[]) => (enabled && sortKeys?.length ? arrangeGroups(list, ref.current.kind, sortKeys, undefined, cellOf) : list),
+    [enabled, sortKeys, cellOf]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Conditional formatting over the task rows on screen, keyed `taskId|col`. */
   const ruleLooks = useMemo(() => {
@@ -197,5 +205,5 @@ export function useLinkedView<R extends { key: string }>(p: {
   }, [enabled, rules, rows])
 
   const store: LinkedStore = { enabled, formats, setFormats, index, rules, view, saveView, saveRules, sortState }
-  return { store, rows, ruleLooks }
+  return { store, rows, ruleLooks, resort }
 }

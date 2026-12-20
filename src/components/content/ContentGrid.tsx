@@ -23,7 +23,7 @@ import { StatusContent, useStageNames } from '@/components/sheet/StatusCell'
 import type { StageId } from '@/types/index'
 import { EditorContent } from '@/components/sheet/EditorCell'
 import { siteName } from '@/lib/content-plan'
-import { isPseudoTheme, projectOfReadOnly, regroupContent, type ContentRow } from './rows'
+import { isPseudoTheme, projectOfReadOnly, regroupContent, renumberContent, type ContentRow } from './rows'
 import { useThemeEdit } from './ThemeEditProvider'
 import { STAGE_META } from '@/lib/stage-meta'
 import { matchStage, normTitle, shownWord, wordValue } from '@/lib/sheet-links'
@@ -37,6 +37,9 @@ import type { SheetColumnsHook } from '@/components/sheet/useSheetColumns'
 import { useLinkedEditing } from '@/components/sheet/useLinkedEditing'
 import { nodeText, useLinkedView, type LinkedView } from '@/components/sheet/useLinkedView'
 import { SheetSaveBar } from '@/components/views/SaveViewButton'
+import { SheetSortButton } from '@/components/sheet/SheetSortButton'
+import { useSheetBar } from '@/components/views/view-chrome'
+import { createPortal } from 'react-dom'
 import { useGridTips } from '@/components/sheet/useGridTips'
 import { formatDay, sheetDate } from '@/lib/due-dates'
 import { asPriority, priorityColor } from '@/lib/priorities'
@@ -95,6 +98,8 @@ export function shortDate(ymd: string | null | undefined, lang = 'en'): string {
 }
 
 export interface ContentGridProps {
+  /** The Sort button's place when the sheet has no workbook toolbar (ContentSheet's own bar). */
+  sortSlot?: HTMLElement | null
   /** Fields (25 Nov 2026): the ＋ panel, and columns the Space has turned off (not on this sheet). */
   addColumn?: {
     open(anchor: HTMLElement): void; node: React.ReactNode; offHere(key: string): boolean
@@ -172,6 +177,7 @@ export interface ContentGridProps {
 
 export function ContentGrid(p: ContentGridProps) {
   const t = useTranslations('content')
+  const sheetBar = useSheetBar()
   // Spec 035: the campaign colour of a theme shown read only here (placed on another Space's sheet).
   const themeEdit = useThemeEdit()
   const campOf = (id: string) => { const th = themeEdit?.theme(projectOfReadOnly(id)); return th?.campaign ? th.campaign_color ?? 'campaign-1' : null }
@@ -684,15 +690,16 @@ export function ContentGrid(p: ContentGridProps) {
   /** Spec 019 stage 2: Group by Stage, Assignee or Type, or None, instead of Theme › Pillar. */
   const rows = useMemo(() => {
     if (by === 'theme' || by === 'col') return lv.rows
-    if (by === 'none') return regroupContent(lv.rows, null)
-    return regroupContent(lv.rows, task => {
+    // The sort runs again across the new groups (Owner, 13 Dec 2026), then the rows are numbered in their new order.
+    if (by === 'none') return renumberContent(lv.resort(regroupContent(lv.rows, null)))
+    return renumberContent(lv.resort(regroupContent(lv.rows, task => {
       if (!task) return { key: 'notask', label: t('rows.noTask'), order: '2' }
       if (by === 'stage') return { key: task.status, label: stageWord(task.status), order: String(STAGE_ORDER.indexOf(task.status)).padStart(3, '0') }
       if (by === 'assignee') { const n = task.assignee_id ? byId.get(task.assignee_id)?.name ?? '' : ''; return n ? { key: `a${task.assignee_id}`, label: n, order: `0${n.toLowerCase()}` } : { key: 'none', label: tf('bandUnassigned'), order: '1' } }
       const ty = task.content_type_label ?? ''
       return ty ? { key: `t${ty}`, label: typeWord(ty), order: `0${ty.toLowerCase()}` } : { key: 'none', label: tf('bandNoType'), order: '1' }
-    })
-  }, [lv.rows, by, lv.store.view.words, lv.store.view.show]) // eslint-disable-line react-hooks/exhaustive-deps
+    })))
+  }, [lv.rows, lv.resort, by, lv.store.view.words, lv.store.view.show]) // eslint-disable-line react-hooks/exhaustive-deps
   model.rows = rows
   const colName = (col: GridCol) => { const h = model.header(col); return h.label ?? (typeof h.text === 'string' ? h.text : col) }
   const cellName = (row: ContentRow, col: GridCol) => {
@@ -815,8 +822,16 @@ export function ContentGrid(p: ContentGridProps) {
       onSelect: () => { const a = addAt; setAddAt(null); cl.openAdd(a) } },
   ] : []
 
+  // Owner, 13 Dec 2026 (design/sheet-sort-button.html): the Board's Sort button, in the sheet's toolbar.
+  const sortAt = sheetBar?.tools ?? p.sortSlot ?? null
+  const sortButton = sortAt && createPortal(
+    <span className="fx-sheetbar-sort" data-sheet-sort-wrap="">
+      <SheetSortButton cols={model.cols.filter(c => c !== 'rowNo').map(c => ({ key: c, name: colName(c) }))} keys={lf.sortKeys} onChange={lf.setSort} />
+    </span>, sortAt)
+
   return (
     <>
+    {sortButton}
     <SheetSaveBar state={lv.store.sortState} />
     <GridCore model={model} active={p.active} setActive={p.setActive}
               editDraft={p.editDraft ? `d:${p.editDraft}` : null} notes={p.notes} onNote={p.onNote}
