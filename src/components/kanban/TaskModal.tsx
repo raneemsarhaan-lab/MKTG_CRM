@@ -1630,12 +1630,11 @@ export function TaskModal({
   }, [task.created_at, task.stage_date, topComments, repliesOf, task.task_owner.name,
       stageMeta.label_en, members, currentUser.id, allTasks, selectTask, replyTo, attachments, tn, loc])
 
-  // ClickUp shows the first couple and hides the rest behind "Show more".
-  const HEAD = 1
-  const collapsible = activity.length > HEAD + 1
-  const shown = !collapsible || showAllActivity
-    ? activity
-    : [...activity.slice(0, HEAD), ...activity.slice(-1)]
+  // Owner, 20 Dec 2026: the whole log shows, oldest first. Only a long one folds its oldest entries
+  // away behind "Show older" at the top; the newest are always in view.
+  const RECENT = 12
+  const collapsible = activity.length > RECENT
+  const shown = !collapsible || showAllActivity ? activity : activity.slice(-RECENT)
   const hiddenActivity = activity.length - shown.length
 
   return (
@@ -2491,9 +2490,9 @@ export function TaskModal({
                 )}
                 {shown.map((a, i) => (
                   <div key={a.id} data-comment-id={a.id}>
-                    {/* ClickUp folds the middle of a long log away */}
-                    {collapsible && !showAllActivity && i === HEAD && (
-                      <button type="button" onClick={() => setShowAllActivity(true)}
+                    {/* A long log: its oldest entries are folded away above the newest. */}
+                    {collapsible && !showAllActivity && i === 0 && (
+                      <button type="button" data-activity-older="" onClick={() => setShowAllActivity(true)}
                               className="fx-hov-tint"
                               style={{
                                 display: 'flex', alignItems: 'center', gap: 8, border: 'none',
@@ -2501,7 +2500,7 @@ export function TaskModal({
                                 borderRadius: 8, fontFamily: 'inherit', fontSize: 15, color: CU.text,
                               }}>
                         <Icon name="chevronR" size={14} color={CU.label} />
-                        Show more {hiddenActivity > 0 && <span style={{ color: CU.faint }}>({hiddenActivity})</span>}
+                        {tPanel('showOlder')} {hiddenActivity > 0 && <span style={{ color: CU.faint }}>({hiddenActivity})</span>}
                       </button>
                     )}
                     <div style={{

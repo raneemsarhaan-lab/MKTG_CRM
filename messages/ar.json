@@ -4527,6 +4527,7 @@
     "updated": "آخر تحديث {date}"
   },
   "panel": {
+    "showOlder": "عرض الأقدم",
     "stageCount": "{n} مرحلة",
     "status": "المرحلة",
     "priority": "الأولوية",

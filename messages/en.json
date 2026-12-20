@@ -4527,6 +4527,7 @@
     "updated": "Last updated {date}"
   },
   "panel": {
+    "showOlder": "Show older",
     "stageCount": "{n} stages",
     "status": "Status",
     "priority": "Priority",
