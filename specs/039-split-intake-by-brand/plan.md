@@ -29,11 +29,11 @@ the person who pressed it until Save view shares it. Cards can be dragged into t
 | I. Design System Fidelity | Brand columns reuse the column, pill and brand mark | Pass |
 | II. Workflow Integrity | Stages and moves unchanged; a cross-brand drop is refused, never re-brands | Pass |
 | III. Role-Based Feature Access | Saving for everyone follows spec 037 (protected Boards) | Pass |
-| IV. Design-Driven Development | Button, brand column heading, refused-drop note need an approved preview first | Gate — preview to be approved |
+| IV. Design-Driven Development | Button, brand column heading, refused-drop note need an approved preview first | Pass — preview approved 21 Dec 2026 |
 | V. Cultural UX | EN/AR strings, RTL column order | Pass |
 | VI. State Architecture & Persistence | Kept in `view_settings` (Postgres), not browser storage | Pass |
 
-Re-checked after design: unchanged; gate IV is the preview.
+Re-checked after design: unchanged; gate IV passed (preview approved 21 Dec 2026, labels and name order confirmed).
 
 ## Project Structure
 
@@ -52,7 +52,7 @@ design/039-split-by-brand.html           # preview for approval
 
 - **Phase 0**: [research.md](research.md) — R1–R7, no open questions (owner's four decisions in the spec).
 - **Phase 1**: [data-model.md](data-model.md), [contracts/ui.md](contracts/ui.md), [quickstart.md](quickstart.md).
-- **Next**: the design preview for approval, then `/speckit-tasks`.
+- **Next**: `/speckit-tasks` (design approved 21 Dec 2026).
 
 ## Complexity Tracking
 
