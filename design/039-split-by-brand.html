@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Split by brand</title>
+<style>
+  :root { --ink:#18233F; --label:#68738D; --faint:#929CB0; --line:#E9EDF4; --hover:#F3F6FD; --chip:#F3F6FD; --blue:#3563E9; --page:#EEF1F6; --red:#D22040; --grid:#E2E3E3; --band:#F2F8D9; --bandInk:#3B5B0B; --amber:#FDF3E1; --amberInk:#8A5300 }
+  * { box-sizing: border-box } body { margin: 0; font: 14px/1.45 Inter, system-ui, sans-serif; color: var(--ink); background: var(--page) }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 24px 60px }
+  h1.page { font-size: 22px; margin: 0 0 4px } p.intro { color: var(--label); margin: 0 0 18px; max-width: 880px }
+  h2.sec { font-size: 16px; margin: 32px 0 4px } p.sub { color: var(--label); margin: 0 0 12px; font-size: 13.5px; max-width: 880px }
+  .num { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 12px; margin-inline-end: 8px }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; align-items: start }
+  .box { background: #fff; border-radius: 14px; padding: 16px; box-shadow: 0 6px 20px rgba(24,35,63,.08); position: relative } .box > b { display: block; margin-bottom: 10px }
+  .muted { color: var(--label); font-size: 12.5px }
+  .tabs { display: flex; gap: 18px; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 10px; font-size: 13px; color: var(--label); flex-wrap: wrap }
+  .tabs .on { color: var(--ink); font-weight: 700; border-bottom: 2px solid var(--ink); padding-bottom: 6px; margin-bottom: -9px }
+  .tool { display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
+  .sp { flex: 1 }
+  .tb { border: 1px solid var(--line); background: #fff; border-radius: 9px; padding: 6px 11px; font-weight: 600; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; white-space: nowrap }
+  .tb.on { border-color: var(--blue); color: var(--blue); background: #EEF3FF }
+  .tb .n { background: var(--blue); color: #fff; border-radius: 9px; font-size: 11px; padding: 0 6px }
+  .save { background: var(--blue); color: #fff; border-radius: 9px; padding: 6px 12px; font-weight: 700; font-size: 13px; display: inline-flex; gap: 8px; align-items: center }
+  .save i { font-style: normal; border-inline-start: 1px solid rgba(255,255,255,.4); padding-inline-start: 8px }
+  .pop { background: #fff; border-radius: 12px; box-shadow: 0 10px 30px rgba(24,35,63,.18); padding: 12px; width: 380px; display: grid; gap: 8px; font-size: 13px }
+  .pop .t { font-weight: 800 } .row2 { display: flex; gap: 6px; align-items: center }
+  .sel { flex: 1; border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; display: flex; justify-content: space-between; background: #fff }
+  .sel.s { flex: 0 0 120px }
+  .grip { color: var(--faint); cursor: grab } .x { color: var(--faint); padding: 0 4px }
+  .add { color: var(--blue); font-weight: 600 } .clear { color: var(--label); font-weight: 600 }
+  .menu { background: #fff; border-radius: 10px; box-shadow: 0 10px 30px rgba(24,35,63,.18); padding: 6px; min-width: 240px; font-size: 13.5px }
+  .menu .i { padding: 7px 10px; border-radius: 7px; display: flex; align-items: center; gap: 8px } .menu .i.on { background: var(--hover) } .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0 } .menu .h { font-size: 11px; color: var(--faint); padding: 4px 10px }
+  .menu small { color: var(--label); display: block; font-size: 11.5px }
+  .tog { width: 32px; height: 18px; border-radius: 9px; background: #C6CEDD; position: relative; display: inline-block; margin-inline-start: auto; flex: none } .tog::after { content: ""; position: absolute; top: 2px; inset-inline-start: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff }
+  .tog.on { background: var(--blue) } .tog.on::after { inset-inline-start: auto; inset-inline-end: 2px }
+  .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px }
+  .col { background: #F6F7FB; border-radius: 12px; padding: 8px; display: grid; gap: 7px; align-content: start } .colh { font-size: 11px; font-weight: 800; color: var(--label) }
+  .card { background: #fff; border-radius: 9px; box-shadow: 0 1px 3px rgba(24,35,63,.12); padding: 8px 10px; font-size: 12.5px; display: grid; gap: 3px } .card .d { color: var(--label); font-size: 11.5px }
+  .dlg { background: #fff; border-radius: 12px; box-shadow: 0 10px 30px rgba(24,35,63,.18); padding: 16px; width: 340px; display: grid; gap: 10px; font-size: 13px } .dlg .t { font-weight: 800; font-size: 14.5px }
+  .inp { border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px }
+  .btn { border: 1px solid var(--line); border-radius: 8px; padding: 5px 12px; font-weight: 600; background: #fff; font-size: 12.5px } .btn.p { background: var(--blue); color: #fff; border-color: var(--blue) }
+  .lock { font-size: 11px } .tag { font-size: 11px; color: var(--label); background: var(--chip); border-radius: 6px; padding: 1px 6px }
+  table.sh { border-collapse: collapse; width: 100%; font-size: 12.5px } .sh td, .sh th { border: 1px solid var(--grid); padding: 5px 8px; text-align: start } .sh th { background: #F8F9FA; color: var(--label); font-weight: 600 } .sh .band td { background: var(--band); color: var(--bandInk); font-weight: 800 }
+  .phone { width: 390px; max-width: 100%; border: 10px solid #1B2133; border-radius: 34px; background: #fff; overflow: hidden; position: relative; padding: 14px 12px 20px; min-height: 520px; font-size: 13px }
+  .phone .top { font-weight: 800; font-size: 15px; margin-bottom: 8px } .sheetM { position: absolute; inset-inline: 0; bottom: 0; background: #fff; border-radius: 18px 18px 0 0; box-shadow: 0 -10px 30px rgba(24,35,63,.2); padding: 14px; display: grid; gap: 10px }
+  .grab { width: 40px; height: 4px; border-radius: 2px; background: #D5DAE5; margin: 0 auto 2px }
+  .ask { background: var(--amber); border-radius: 12px; padding: 12px 14px; color: var(--amberInk); margin-top: 26px } .ask b { color: #5C3800 } .ask ol { margin: 6px 0 0; padding-inline-start: 20px } .ask li { margin: 4px 0 }
+  .abs { position: absolute }
+  .av { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: #fff; font-size: 10.5px; font-weight: 800; flex: none; border: 2px solid #fff }
+  .av.s { width: 20px; height: 20px; font-size: 9.5px } .a1 { background: #7C5CDB } .a2 { background: #E0773A } .a3 { background: #1F9D8B } .a4 { background: #C2457A } .a5 { background: #3563E9 } .a6 { background: #8B95A8 }
+  .owner { display: inline-flex; align-items: center; gap: 6px; font-weight: 600 }
+  .own-tag { font-size: 10.5px; font-weight: 700; color: #3B5B0B; background: var(--band); border-radius: 6px; padding: 1px 6px; white-space: nowrap }
+  table.rules { border-collapse: collapse; width: 100%; font-size: 13px } .rules th { text-align: start; color: var(--label); font-weight: 600; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line) }
+  .rules td { padding: 7px 8px; border-top: 1px solid var(--line); vertical-align: middle } .rules td.st { font-weight: 600; white-space: nowrap } .rules .new { background: #F7FAEC }
+  .rules th.new { color: var(--bandInk) } .pick { display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; background: #fff; min-width: 170px }
+  .pick.on { border-color: var(--blue); box-shadow: 0 0 0 3px #E3EAFE } .pick .none { color: var(--faint) } .gone { color: var(--red); font-size: 11.5px; display: block; margin-top: 3px }
+  .note { background: #EEF3FF; border-radius: 10px; padding: 10px 12px; font-size: 13px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap }
+  .toast { background: var(--ink); color: #fff; border-radius: 10px; padding: 9px 14px; font-size: 13px; display: inline-block }
+  .colhd { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; font-weight: 800; color: var(--label) }
+  .tip { position: relative; display: inline-flex } .tip span.bub { position: absolute; bottom: calc(100% + 6px); inset-inline-end: -6px; background: var(--ink); color: #fff; font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 6px; white-space: nowrap }
+  .avs { display: flex } .avs .av + .av { margin-inline-start: -6px }
+  .steps { display: grid; gap: 10px } .step { display: grid; grid-template-columns: 150px 1fr; gap: 10px; align-items: center; font-size: 13px } .step .pill { font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 3px 10px; background: #EEF1F6; text-align: center }
+  .people { display: flex; flex-wrap: wrap; gap: 6px; align-items: center } .pp { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px 2px 2px; font-size: 12.5px; background: #fff } .pp.add { border-color: #A9C76A; background: #F7FAEC } .pp.out { text-decoration: line-through; color: var(--faint) }
+  .notif { display: grid; grid-template-columns: 28px 1fr; gap: 10px; padding: 10px; border-radius: 10px; background: #fff; border: 1px solid var(--line); font-size: 13px } .notif small { color: var(--label) }
+  table.rep { border-collapse: collapse; width: 100%; font-size: 12.5px } .rep td, .rep th { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: start } .rep th { color: var(--label); font-weight: 600 } .rep td.n { text-align: end; font-variant-numeric: tabular-nums }
+  .rtl { direction: rtl; text-align: right }
+  .board { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 6px; align-items: flex-start }
+  .bcol { flex: 0 0 210px; background: #F3F5FA; border-radius: 14px; padding: 10px; display: grid; gap: 8px; align-content: start; min-height: 220px }
+  .bcol.todo { background: #F1EDFC } .bcol.prog { background: #EAF1FE } .bcol.hot { outline: 2px dashed #A9C76A; outline-offset: -2px } .bcol.no { outline: 2px dashed #D22040; outline-offset: -2px }
+  .bhd { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; color: #5B3FB6; min-height: 26px }
+  .bhd.prog { color: #2F5BD3 } .pill { background: #fff; border-radius: 999px; padding: 3px 9px; white-space: nowrap; display: inline-flex; gap: 5px; align-items: center }
+  .bmark { width: 16px; height: 16px; border-radius: 4px; display: inline-grid; place-items: center; color: #fff; font-size: 9px; font-weight: 800; flex: none }
+  .m1 { background: #1B3A8A } .m2 { background: #4B2A85 } .m3 { background: #E5A21A } .m4 { background: #2D2D2D } .m0 { background: #B8C0D0 }
+  .cnt { font-weight: 700 } .hsp { flex: 1 }
+  .split { border: 1px solid #D8D0F5; background: #fff; color: #5B3FB6; border-radius: 8px; padding: 3px 8px; font-size: 11px; font-weight: 700; display: inline-flex; gap: 5px; align-items: center; white-space: nowrap }
+  .split.on { background: #5B3FB6; color: #fff; border-color: #5B3FB6 }
+  .bcard { background: #fff; border-radius: 10px; box-shadow: 0 1px 3px rgba(24,35,63,.12); padding: 8px 10px; font-size: 12.5px; display: grid; gap: 4px }
+  .bcard .b { font-size: 11px; color: var(--label); display: flex; gap: 5px; align-items: center } .bcard .d { font-size: 11px; color: var(--label) }
+  .ghost { opacity: .5 } .addt { color: #5B3FB6; font-size: 12px; font-weight: 600 } .empty { color: var(--faint); font-size: 12px; text-align: center; padding: 18px 0 }
+  .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap }
+  .arrow { font-size: 22px; color: #A9C76A; align-self: center } .arrow.no { color: #D22040 }
+  .note { background: var(--ink); color: #fff; border-radius: 10px; padding: 8px 12px; font-size: 12.5px; display: inline-block }
+  .form { background: #fff; border-radius: 12px; box-shadow: 0 10px 30px rgba(24,35,63,.18); padding: 14px; width: 300px; display: grid; gap: 8px; font-size: 13px }
+  .frow { display: grid; grid-template-columns: 70px 1fr; align-items: center; gap: 8px } .frow .lab { color: var(--label); font-size: 12px }
+  .chip { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; display: inline-flex; gap: 6px; align-items: center; background: #F7FAEC }
+  .sect { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px } .sect h4 { margin: 0 0 6px; font-size: 12.5px; display: flex; gap: 6px; align-items: center }
+  @media (max-width: 700px) { .step { grid-template-columns: 1fr } table.rules .hide-s { display: none } .wrap { padding: 20px 16px 40px } .abs { position: static; margin-top: 10px } .pop, .dlg { width: 100% } .cols { grid-template-columns: 1fr } .sel.s { flex-basis: 96px } }
+</style></head>
+<body>
+<div class="wrap">
+  <h1 class="page">Split the first column by brand</h1>
+  <p class="intro">Spec 039 preview. On a Space's Board, the first column (To Do; Ready For Design in Design and Video) gets a
+  <b>Split by brand</b> button. It turns that column into one column per brand. It works like Sort: it stays for you until
+  <b>Save view</b> shares it with everyone. Nothing changes in the app until you approve.</p>
+
+  <h2 class="sec"><span class="num">1</span>The button</h2>
+  <p class="sub">Only on the Space's first column. Other columns stay as they are.</p>
+  <div class="box">
+    <b>Content › Board (as today, with the new button)</b>
+    <div class="board">
+      <div class="bcol todo">
+        <div class="bhd"><span class="pill">◌ TO DO</span><span class="cnt">7</span><span class="hsp"></span><span class="split" title="Split by brand: one column per brand">▥ Split by brand</span></div>
+        <div class="bcard"><span class="b"><span class="bmark m1">F</span>Forefront</span>Eid campaign post<span class="d">Due Thu 24 Dec</span></div><div class="bcard"><span class="b"><span class="bmark m1">F</span>Forefront</span>AI pillar — post 5<span class="d">Due Sun 27 Dec</span></div><div class="bcard"><span class="b"><span class="bmark m2">O</span>Omnisight</span>Product launch reel<span class="d">Due Mon 28 Dec</span></div><div class="bcard"><span class="b"><span class="bmark m3">T</span>TSC</span>Community quote card<span class="d">Due Fri 25 Dec</span></div><div class="bcard"><span class="b"><span class="bmark m0">N</span>No brand</span>Internal brief<span class="d">No due date</span></div><div class="bcard"><span class="b"><span class="bmark m1">F</span>Forefront</span>Manifesto carousel<span class="d">No due date</span></div><div class="bcard"><span class="b"><span class="bmark m2">O</span>Omnisight</span>Ramadan teaser<span class="d">Due Wed 30 Dec</span></div>
+      </div>
+      <div class="bcol prog">
+        <div class="bhd prog"><span class="pill">◑ C-IN PROGRESS</span><span class="cnt">3</span></div>
+        <div class="bcard"><span class="b"><span class="bmark m1">F</span>Forefront</span>Strategy article<span class="d">Due Tue 22 Dec</span></div><div class="bcard"><span class="b"><span class="bmark m2">O</span>Omnisight</span>Case study<span class="d">Due Wed 23 Dec</span></div><div class="bcard"><span class="b"><span class="bmark m3">T</span>TSC</span>Event recap<span class="d">Due Thu 24 Dec</span></div>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="sec"><span class="num">2</span>Split</h2>
+  <p class="sub">One column for every brand, in name order, even an empty one, so you can add a task straight into it.
+  A "No brand" column appears only when such tasks are waiting. Each column has its own count. <b>Merge</b> puts them back.
+  Save view appears, as after a Sort change.</p>
+  <div class="box">
+    <div class="bar"><span class="tb">▽ Filters</span><span class="tb">⇅ Sort <span class="n">1</span></span><span class="sp"></span><span class="save">Save view <i>▾</i></span></div>
+    <div class="board">
+      <div class="bcol todo">
+        <div class="bhd"><span class="pill"><span class="bmark m1">F</span>TO DO · Forefront</span><span class="cnt">3</span><span class="hsp"></span><span class="split on" title="Merge back into one To Do column">▥ Merge</span></div>
+        <div class="bcard"><span class="b"><span class="bmark m1">F</span>Forefront</span>Eid campaign post<span class="d">Due Thu 24 Dec</span></div><div class="bcard"><span class="b"><span class="bmark m1">F</span>Forefront</span>AI pillar — post 5<span class="d">Due Sun 27 Dec</span></div><div class="bcard"><span class="b"><span class="bmark m1">F</span>Forefront</span>Manifesto carousel<span class="d">No due date</span></div>
+        <span class="addt">+ New task</span>
+      </div>
+      <div class="bcol todo">
+        <div class="bhd"><span class="pill"><span class="bmark m4">I</span>TO DO · Islam Saadany</span><span class="cnt">0</span></div>
+        <div class="empty">No tasks</div>
+        <span class="addt">+ New task</span>
+      </div>
+      <div class="bcol todo">
+        <div class="bhd"><span class="pill"><span class="bmark m2">O</span>TO DO · Omnisight</span><span class="cnt">2</span></div>
+        <div class="bcard"><span class="b"><span class="bmark m2">O</span>Omnisight</span>Product launch reel<span class="d">Due Mon 28 Dec</span></div><div class="bcard"><span class="b"><span class="bmark m2">O</span>Omnisight</span>Ramadan teaser<span class="d">Due Wed 30 Dec</span></div>
+        <span class="addt">+ New task</span>
+      </div>
+      <div class="bcol todo">
+        <div class="bhd"><span class="pill"><span class="bmark m3">T</span>TO DO · TSC</span><span class="cnt">1</span></div>
+        <div class="bcard"><span class="b"><span class="bmark m3">T</span>TSC</span>Community quote card<span class="d">Due Fri 25 Dec</span></div>
+        <span class="addt">+ New task</span>
+      </div>
+      <div class="bcol todo">
+        <div class="bhd"><span class="pill"><span class="bmark m0">–</span>TO DO · No brand</span><span class="cnt">1</span></div>
+        <div class="bcard"><span class="b"><span class="bmark m0">N</span>No brand</span>Internal brief<span class="d">No due date</span></div>
+      </div>
+      <div class="bcol prog">
+        <div class="bhd prog"><span class="pill">◑ C-IN PROGRESS</span><span class="cnt">3</span></div>
+        <div class="bcard"><span class="b"><span class="bmark m1">F</span>Forefront</span>Strategy article<span class="d">Due Tue 22 Dec</span></div><div class="bcard"><span class="b"><span class="bmark m2">O</span>Omnisight</span>Case study<span class="d">Due Wed 23 Dec</span></div><div class="bcard"><span class="b"><span class="bmark m3">T</span>TSC</span>Event recap<span class="d">Due Thu 24 Dec</span></div>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="sec"><span class="num">3</span>Moving cards</h2>
+  <div class="grid">
+    <div class="box"><b>From another stage: allowed</b>
+      <p class="muted" style="margin:0 0 10px">Drop it on any To Do column: it moves to To Do and lands in its own brand's column.</p>
+      <div class="board">
+        <div class="bcol prog" style="min-height:120px"><div class="bhd prog"><span class="pill">C-IN PROGRESS</span></div><div class="bcard ghost"><span class="b"><span class="bmark m2">O</span>Omnisight</span>Case study<span class="d">Due Wed 23 Dec</span></div></div>
+        <span class="arrow">→</span>
+        <div class="bcol todo hot" style="min-height:120px"><div class="bhd"><span class="pill"><span class="bmark m2">O</span>TO DO · Omnisight</span></div><div class="bcard"><span class="b"><span class="bmark m2">O</span>Omnisight</span>Case study<span class="d">Due Wed 23 Dec</span></div></div>
+      </div>
+    </div>
+    <div class="box"><b>Between brands: not allowed</b>
+      <p class="muted" style="margin:0 0 10px">The card goes back, and a note explains how to change the brand.</p>
+      <div class="board">
+        <div class="bcol todo" style="min-height:120px"><div class="bhd"><span class="pill"><span class="bmark m1">F</span>TO DO · Forefront</span></div><div class="bcard"><span class="b"><span class="bmark m1">F</span>Forefront</span>Eid campaign post<span class="d">Due Thu 24 Dec</span></div></div>
+        <span class="arrow no">✕</span>
+        <div class="bcol todo no" style="min-height:120px"><div class="bhd"><span class="pill"><span class="bmark m3">T</span>TO DO · TSC</span></div></div>
+      </div>
+      <span class="note">To change the brand, open the task.</span>
+    </div>
+  </div>
+
+  <h2 class="sec"><span class="num">4</span>New task in a brand's column</h2>
+  <div class="box" style="max-width:420px">
+    <b>"+ New task" in TO DO · Omnisight</b>
+    <div class="form">
+      <b style="font-size:14px">New task</b>
+      <div class="frow"><span class="lab">Name</span><span class="inp">Ramadan teaser</span></div>
+      <div class="frow"><span class="lab">Brand</span><span class="chip"><span class="bmark m2">O</span>Omnisight</span></div>
+      <div class="frow"><span class="lab">Stage</span><span>To Do</span></div>
+      <span style="display:flex;gap:8px;justify-content:flex-end"><span class="btn">Cancel</span><span class="btn p">Create</span></span>
+    </div>
+  </div>
+
+  <h2 class="sec"><span class="num">5</span>Phone, Arabic</h2>
+  <div class="phone rtl" dir="rtl">
+    <div class="top">المحتوى › اللوح</div>
+    <div style="display:flex;justify-content:space-between;align-items:center"><b>أفكار للتنفيذ · 7</b><span class="split on">▥ دمج</span></div>
+    <div class="sect"><h4><span class="bmark m1">F</span>Forefront · 3</h4><div class="bcard"><span class="b"><span class="bmark m1">F</span>Forefront</span>Eid campaign post<span class="d">Due Thu 24 Dec</span></div><div class="bcard"><span class="b"><span class="bmark m1">F</span>Forefront</span>AI pillar — post 5<span class="d">Due Sun 27 Dec</span></div><div class="bcard"><span class="b"><span class="bmark m1">F</span>Forefront</span>Manifesto carousel<span class="d">No due date</span></div></div>
+    <div class="sect"><h4><span class="bmark m2">O</span>Omnisight · 2</h4><div class="bcard"><span class="b"><span class="bmark m2">O</span>Omnisight</span>Product launch reel<span class="d">Due Mon 28 Dec</span></div><div class="bcard"><span class="b"><span class="bmark m2">O</span>Omnisight</span>Ramadan teaser<span class="d">Due Wed 30 Dec</span></div></div>
+    <div class="sect"><h4><span class="bmark m3">T</span>TSC · 1</h4><div class="bcard"><span class="b"><span class="bmark m3">T</span>TSC</span>Community quote card<span class="d">Due Fri 25 Dec</span></div></div>
+    <p class="muted" style="margin-top:8px">On a phone the brand sections stack under the stage; empty brands are left out, as empty stages are today.</p>
+  </div>
+
+  <div class="ask">
+    <b>Please confirm</b>
+    <ol>
+      <li>The button reads <b>Split by brand</b> on the To Do / Ready For Design heading, and <b>Merge</b> once split. OK?</li>
+      <li>Brand columns in <b>name order</b> (as in the sidebar). OK, or another order?</li>
+    </ol>
+  </div>
+</div>
+</body>
+</html>
