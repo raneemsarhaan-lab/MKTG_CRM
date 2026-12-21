@@ -31,7 +31,12 @@
     "newTask": "+ New Task",
     "empty": "Empty",
     "showAllDone": "Show all {count}",
-    "showLatestDone": "Show the latest {count} only"
+    "showLatestDone": "Show the latest {count} only",
+    "splitBrands": "Split by brand",
+    "mergeBrands": "Merge",
+    "splitBrandsTip": "One column per brand for this stage",
+    "splitNoBrand": "No brand",
+    "splitWrongBrand": "To change the brand, open the task."
   },
   "overview": {
     "myDay": "☀️ My Day",

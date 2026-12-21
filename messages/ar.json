@@ -31,7 +31,12 @@
     "newTask": "+ مهمة جديدة",
     "empty": "فارغ",
     "showAllDone": "عرض الكل ({count})",
-    "showLatestDone": "عرض آخر {count} فقط"
+    "showLatestDone": "عرض آخر {count} فقط",
+    "splitBrands": "تقسيم حسب العلامة",
+    "mergeBrands": "دمج",
+    "splitBrandsTip": "عمود لكل علامة في هذه المرحلة",
+    "splitNoBrand": "بدون علامة",
+    "splitWrongBrand": "لتغيير العلامة، افتح المهمة."
   },
   "overview": {
     "myDay": "☀️ يومي",

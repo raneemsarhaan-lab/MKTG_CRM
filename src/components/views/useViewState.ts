@@ -36,21 +36,27 @@ export function useViewState(i: ViewStateInput) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [i.rows, i.node, i.viewKey, JSON.stringify(i.savedFallback ?? null), JSON.stringify(i.legacyUnsavedSort ?? null)])
   const [unsaved, setUnsaved] = useState<ViewSettingsJson | undefined>(resolved.unsaved)
-  // A refresh (after a save elsewhere, or another device) brings the stored change in.
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pending = useRef<ViewSettingsJson | undefined>(undefined)
+  // Changes sent to the server and not yet answered: a refresh that left before them must not undo them.
+  const inFlight = useRef<ViewSettingsJson[]>([])
+  // A refresh (after a save elsewhere, or another device) brings the stored change in, with this person's own
+  // changes still on their way laid over it (spec 039: Split, then Merge at once, must not flip back to split).
   const lastResolved = useRef(resolved)
   useEffect(() => {
     if (lastResolved.current === resolved) return
     lastResolved.current = resolved
-    setUnsaved(resolved.unsaved)
+    const mine = Object.assign({}, ...inFlight.current, pending.current ?? {}) as ViewSettingsJson
+    setUnsaved(Object.keys(mine).length ? { ...(resolved.unsaved ?? {}), ...mine } : resolved.unsaved)
   }, [resolved])
 
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const pending = useRef<ViewSettingsJson | undefined>(undefined)
   const flush = useCallback(() => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null }
     const p = pending.current
     pending.current = undefined
-    if (p) void saveUnsaved(i.node, i.viewKey, p)
+    if (!p) return
+    inFlight.current.push(p)
+    void saveUnsaved(i.node, i.viewKey, p).finally(() => { inFlight.current = inFlight.current.filter(x => x !== p) })
   }, [i.node, i.viewKey])
   useEffect(() => () => flush(), [flush])
 
@@ -70,13 +76,14 @@ export function useViewState(i: ViewStateInput) {
   const save = useCallback(async () => {
     flush()
     const r = await saveViewSettings(i.node, i.viewKey, shown)
-    if (r.success) { setUnsaved(undefined); router.refresh() }
+    if (r.success) { inFlight.current = []; setUnsaved(undefined); router.refresh() }
     return r
   }, [flush, i.node, i.viewKey, shown, router])
 
   const revert = useCallback(async () => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null }
     pending.current = undefined
+    inFlight.current = []
     setUnsaved(undefined)
     const r = await revertView(i.node, i.viewKey)
     router.refresh()

@@ -641,6 +641,9 @@ check('pure-view-settings', () => {
   ok(!V.isDirty(saved, { sort: [{ by: 'due', dir: 'asc' }] }), 'the same sort is not a change')
   ok(!V.isDirty(saved, undefined), 'no change')
   eq(V.cleanViewSettings({ sort: 'created', bogus: 1, scope: 'mine' }), { sort: [{ by: 'created', dir: 'desc' }], scope: 'mine' }, 'clean keeps known keys only')
+  // Spec 039: the split is a boolean Board setting.
+  eq(V.cleanViewSettings({ splitBrands: true }), { splitBrands: true }, 'splitBrands kept')
+  eq(V.cleanViewSettings({ splitBrands: 'yes' }), {}, 'a non-boolean splitBrands is dropped')
   const admin = { id: 'a', access: 'admin' }, sup = { id: 's', access: 'superuser' }, user = { id: 'u', access: 'user' }, creator = { id: 'c', access: 'user' }
   const builtin = { kind: 'builtin', protected: true }
   ok(V.maySaveView(builtin, admin) && V.maySaveView(builtin, sup) && !V.maySaveView(builtin, user), 'protected built-in: admins and superusers')

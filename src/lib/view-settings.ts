@@ -22,6 +22,8 @@ export interface ViewSettingsJson {
   boardFilters?: string
   scope?: 'mine' | 'everyone'
   byBrand?: boolean
+  /** Spec 039: the Space Board's first column is split into one column per brand. */
+  splitBrands?: boolean
   /** A built-in tab's saved row only: protected (default true). */
   protected?: boolean
 }
@@ -56,6 +58,7 @@ export function cleanViewSettings(raw: unknown, fieldOk?: (fieldId: string) => b
   if (typeof o.boardFilters === 'string' && o.boardFilters.length <= 2000) out.boardFilters = o.boardFilters
   if (o.scope === 'mine' || o.scope === 'everyone') out.scope = o.scope
   if (typeof o.byBrand === 'boolean') out.byBrand = o.byBrand
+  if (typeof o.splitBrands === 'boolean') out.splitBrands = o.splitBrands
   if (typeof o.protected === 'boolean') out.protected = o.protected
   return out
 }

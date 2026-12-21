@@ -2,7 +2,7 @@
 
 **Feature Branch**: `claude/wonderful-dirac-k1wflu` (spec folder `039-split-intake-by-brand`)
 **Created**: 21 Dec 2026
-**Status**: Design approved 21 Dec 2026 (button labels Split by brand / Merge; brand columns in name order)
+**Status**: Built 21 Dec 2026 on `claude/wonderful-dirac-k1wflu` (design approved the same day); not merged to main
 **Input**: "In Spaces, I need the Ready for Design / To Do column split into one column per brand. It should be optional and turned on from a button in that column."
 
 ## Owner's decisions (21 Dec 2026)

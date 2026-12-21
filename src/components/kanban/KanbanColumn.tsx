@@ -63,13 +63,19 @@ interface KanbanColumnProps {
   spaceStage?: { id: string; name: string; named?: boolean }
   /** Spec 038: who owns this stage on this Space's board (the Space's person, else the role rule). */
   owner?: { id: string; name: string } | null
+  /** Spec 039: the Split by brand / Merge button on this column's heading (the Space's first column only). */
+  split?: { on: boolean; onToggle: (on: boolean) => void }
+  /** Spec 039: this column is one brand's part of a split stage (`id` null = tasks with no brand). */
+  brandCol?: { id: string | null; name: string; color?: string | null }
 }
 
 export function KanbanColumn({
   stage, tasks, currentUser, members, slaConfig, today, highlight, onSelectTask, onAddTask, addLabel,
-  selectedIds, selecting, onToggleSelect, onSelectAll, dashed = false, spaceStage, owner = null,
+  selectedIds, selecting, onToggleSelect, onSelectAll, dashed = false, spaceStage, owner = null, split, brandCol,
 }: KanbanColumnProps) {
-  const { setNodeRef, isOver } = useDroppable({ id: spaceStage ? `ss:${spaceStage.id}` : stage.id })
+  // Spec 039: a brand column of a split stage drops as `<stage>::brand:<id|none>`; the stage part reads as before.
+  const dropBase = spaceStage ? `ss:${spaceStage.id}` : stage.id
+  const { setNodeRef, isOver } = useDroppable({ id: brandCol ? `${dropBase}::brand:${brandCol.id ?? 'none'}` : dropBase })
   const active = isOver || Boolean(highlight)
   const accent = PIPE_ACCENT[stage.id] ?? PIPE.purpleStroke
   const ink = PIPE_ACCENT_INK[stage.id] ?? PIPE.ink
@@ -79,7 +85,8 @@ export function KanbanColumn({
 
   const allSelected = tasks.length > 0 && tasks.every(t => selectedIds?.has(t.id))
   // Spec 025: "Group by brand" — the column's cards under their brand's name, the sort kept inside each.
-  const byBrand = useBrandGroup()
+  // Spec 039: a brand column holds one brand, so it never repeats brand headings inside.
+  const byBrand = useBrandGroup() && !brandCol
   const brandKey = (t: { brand?: { name?: string } | null }) => t.brand?.name ?? '\uffff'
   const sortedTasks = byBrand ? [...tasks].sort((a, b) => brandKey(a).localeCompare(brandKey(b))) : tasks
   // Speed audit SPD-09 (1 Dec 2026): finished work no longer draws in full. The
@@ -142,6 +149,7 @@ export function KanbanColumn({
       ref={setNodeRef}
       data-space-stage={spaceStage?.id}
       data-simple-column={dashed ? stage.id : undefined}
+      data-brand-column={brandCol ? (brandCol.id ?? 'none') : undefined}
       style={{
         // One neutral grey for every column: the header alone carries the
         // stage colour, and the white cards still stand off the panel.
@@ -165,15 +173,25 @@ export function KanbanColumn({
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
           <span data-stage-pill="" style={{
             display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, maxWidth: '100%',
-            padding: '4px 10px 4px 8px', borderRadius: 999, background: `color-mix(in srgb, ${accent} 20%, #FFFFFF)`, color: ink,
+            padding: '4px 10px 4px 8px', borderRadius: 999, background: `color-mix(in srgb, ${accent} 20%, #FFFFFF)`, color: ink, overflow: 'hidden',
             fontSize: 11.5, lineHeight: 1.25, fontWeight: 800, letterSpacing: arabic ? 0 : '0.03em', textTransform: 'uppercase',
           }}>
-            <StageIcon stageId={stage.id} color={ink} />
+            {brandCol ? <BrandMark name={brandCol.name} color={brandCol.color} /> : <StageIcon stageId={stage.id} color={ink} />}
             {/* A Space's own name for the stage (spec 022), else the stage's name in the reader's language. */}
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                  title={spaceStage?.named ? (arabic ? stage.label_ar : stage.label_en) : undefined}>
-              {spaceStage?.name ?? (arabic ? stage.label_ar : stage.label_en)}
-            </span>
+            {/* Spec 039: the brand is what tells the columns apart. The column carrying Merge has no room for the
+                stage's name as well; the brand columns beside it still say it. */}
+            {!(brandCol && split) && (
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: brandCol ? 18 : undefined }}
+                    title={brandCol ? `${spaceStage?.name ?? (arabic ? stage.label_ar : stage.label_en)} · ${brandCol.name}` : spaceStage?.named ? (arabic ? stage.label_ar : stage.label_en) : undefined}>
+                {spaceStage?.name ?? (arabic ? stage.label_ar : stage.label_en)}
+              </span>
+            )}
+            {brandCol && (
+              <span data-brand-column-name="" title={`${spaceStage?.name ?? (arabic ? stage.label_ar : stage.label_en)} · ${brandCol.name}`}
+                    style={{ textTransform: 'none', letterSpacing: 0, flexShrink: 0, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {split ? '' : '· '}{brandCol.name}
+              </span>
+            )}
           </span>
           <span data-column-count={tasks.length} style={{ fontSize: 12.5, fontWeight: 700, color: ink, flexShrink: 0 }}>{tasks.length}</span>
           {owner && (
@@ -182,6 +200,24 @@ export function KanbanColumn({
             </span>
           )}
         </div>
+        {split && (
+          <button
+            type="button"
+            {...(split.on ? { 'data-merge-brands': '' } : { 'data-split-brands': '' })}
+            onClick={() => split.onToggle(!split.on)}
+            title={split.on ? undefined : t('splitBrandsTip')}
+            aria-pressed={split.on}
+            className="fx-focus fx-hov-tint"
+            style={{
+              marginInlineStart: 'auto', flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 4,
+              padding: '3px 8px', borderRadius: 999, border: `1px solid color-mix(in srgb, ${accent} 45%, #FFFFFF)`,
+              background: split.on ? `color-mix(in srgb, ${accent} 20%, #FFFFFF)` : '#FFFFFF', color: ink,
+              fontSize: 11.5, fontWeight: 700, lineHeight: 1.3, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap',
+            }}
+          >
+            <span aria-hidden="true">▥</span>{split.on ? t('mergeBrands') : t('splitBrands')}
+          </button>
+        )}
         {onSelectAll && tasks.length > 0 && (
           <button
             type="button"
@@ -267,6 +303,16 @@ export function KanbanColumn({
         )}
       </div>
     </div>
+  )
+}
+
+/** Spec 039: a brand's mark in a brand column's pill — its first letter on its colour ("–" for no brand). */
+function BrandMark({ name, color }: { name: string; color?: string | null }) {
+  return (
+    <span aria-hidden="true" style={{
+      width: 15, height: 15, borderRadius: 4, flexShrink: 0, display: 'inline-grid', placeItems: 'center',
+      background: color || PIPE.textFaint, color: '#FFFFFF', fontSize: 9, fontWeight: 800, letterSpacing: 0,
+    }}>{color ? (name.trim()[0] ?? '').toUpperCase() : '–'}</span>
   )
 }
 

@@ -184,6 +184,14 @@ interface KanbanBoardProps {
 
 const NO_INBOX: InboxState = { readIds: [], snoozes: {}, since: new Date(0).toISOString(), pinned: false, showWeek: false }
 
+/** Spec 039: a drop id `<column id>::brand:<id|none>` → the column id and the brand (null = no brand); other ids pass through. */
+function splitDrop(id: string): { base: string; brand?: string | null } {
+  const i = id.indexOf('::brand:')
+  if (i < 0) return { base: id }
+  const b = id.slice(i + 8)
+  return { base: id.slice(0, i), brand: b === 'none' ? null : b }
+}
+
 export function KanbanBoard(rawProps: KanbanBoardProps) {
   // Spec 034 (T009): brand and people objects back on each task (src/lib/board-hydrate.ts); a no-op when a page already did it.
   const hydrated = useMemo(() => hydrateBoard({ initialTasks: rawProps.initialTasks, brands: rawProps.brands ?? [], members: rawProps.members ?? [] }).initialTasks, [rawProps.initialTasks, rawProps.brands, rawProps.members])
@@ -271,6 +279,8 @@ function KanbanBoardInner({
   const videoStages = useSpaceStages(spaces.find(x => x.key === 'video')?.id ?? null, spaceStages, taskSpaceStages)
   const [activeDragId, setActiveDragId] = useState<string | null>(null)
   const [overStage, setOverStage] = useState<StageId | null>(null)
+  // Spec 039: the brand column under the pointer while a card is carried over the split stage.
+  const [overBrand, setOverBrand] = useState<string | null | undefined>(undefined)
   const [dragError, setDragError] = useState('')
   const [selected, setSelected]   = useState<Set<string>>(new Set())
   const [bulkBusy, setBulkBusy]   = useState(false)
@@ -299,6 +309,9 @@ function KanbanBoardInner({
   const selectTask     = useUIStore(s => s.selectTask)
   const showTaskForm   = useUIStore(s => s.showTaskForm)
   const setShowTaskForm = useUIStore(s => s.setShowTaskForm)
+  // Spec 039 (R5): "+ New task" in a brand column starts the task with that brand.
+  const [formBrandId, setFormBrandId] = useState<string | null>(null)
+  useEffect(() => { if (!showTaskForm) setFormBrandId(null) }, [showTaskForm])
   const setCelebration = useUIStore(s => s.setCelebration)
   const openHandoff    = useUIStore(s => s.openHandoff)
   const tSpaces        = useTranslations('spaces')
@@ -307,6 +320,7 @@ function KanbanBoardInner({
   const tSheet         = useTranslations('taskSheet')
   const tViews         = useTranslations('views')
   const tHandoff       = useTranslations('handoff')
+  const tBoard         = useTranslations('board')
   const searchParams   = useSearchParams()
 
   /**
@@ -615,7 +629,9 @@ function KanbanBoardInner({
   }
 
   /** A drop lands either on a column (its stage id) or on a card in one. */
-  function stageOfDropTarget(overId: string): StageId | null {
+  function stageOfDropTarget(rawId: string): StageId | null {
+    // Spec 039: a brand column's id is `<column id>::brand:<id|none>`; its stage is the column's.
+    const overId = splitDrop(rawId).base
     if (overId.startsWith('ss:')) return (ss?.entries.find(e => `ss:${e.id}` === overId)?.stage_id as StageId) ?? null
     if ((ALL_STAGES as string[]).includes(overId)) return overId as StageId
     return (tasks.find(t => t.id === overId)?.status as StageId) ?? null
@@ -626,6 +642,7 @@ function KanbanBoardInner({
   // column ever highlights while a card is over another card.
   function handleDragOver({ over }: DragOverEvent) {
     setOverStage(over ? stageOfDropTarget(over.id as string) : null)
+    setOverBrand(over && splitOn ? brandOfDropTarget(over.id as string) : undefined)
   }
 
   function handleDragEnd({ active, over }: DragEndEvent) {
@@ -640,10 +657,20 @@ function KanbanBoardInner({
     const toStage   = stageOfDropTarget(over.id as string)
     if (!toStage) return
 
+    // Spec 039 (R4): within the split stage a card stays in its own brand's column. A drop on another
+    // brand's column (or on a card in one) is refused; the brand is changed on the task itself.
+    if (splitOn && toStage === fromStage && toStage === splitStage) {
+      const target = brandOfDropTarget(over.id as string)
+      if (target !== undefined && target !== (dragged.brand_id ?? null)) {
+        setDragError(tBoard('splitWrongBrand'))
+        return
+      }
+    }
+
     // Spec 022 (US4): a Space stage column. Within one original stage it's a sub-stage move
     // (only this Space changes); to another stage it's a real move, then its sub-stage.
     if (spaceStageCols && ss) {
-      const overId = over.id as string
+      const overId = splitDrop(over.id as string).base
       const entry = overId.startsWith('ss:') ? ss.entries.find(e => `ss:${e.id}` === overId) : ss.of(tasks.find(t => t.id === overId) ?? dragged)
       if (entry && toStage === fromStage) {
         if (ss.of(dragged)?.id !== entry.id) void ss.sub(dragged, entry).then(err => { if (err) setDragError(tSpaces('stages.otherStage')) })
@@ -1325,6 +1352,44 @@ function KanbanBoardInner({
     ? stagesInScope.filter(id => (tasksByStage[id] ?? []).length > 0)
     : stagesInScope
 
+  // ── Spec 039: Split by brand ──────────────────────────────────────────────
+  // Only a Space's Board, and only its first column (its "Starts at" stage, or its first own-stage entry).
+  // Not on a Space › Brand folder (one brand), the Board page, My tasks or brand pages (no Space in view).
+  const splitEntry = viewSpace && spaceStageCols && ss ? ss.entries.find(e => stagesInScope.includes(e.stage_id)) ?? null : null
+  const splitStage: StageId | null = viewSpace && !brandBoard && !sheetBrandId && !defaultBrandId
+    ? (spaceStageCols ? ((splitEntry?.stage_id as StageId) ?? null) : (stagesInScope[0] ?? null))
+    : null
+  const splitOn = !!splitStage && boardView.shown.splitBrands === true
+  const toggleSplit = (on: boolean) => { setDragError(''); boardView.change({ splitBrands: on }) }
+  /** One column per brand, in name order as the sidebar (its short name shown), every brand even an empty one,
+   *  plus "No brand" when such tasks wait. */
+  const brandsByName = useMemo(() => [...brands].sort((a, b) => a.name.localeCompare(b.name, boardLocale)), [brands, boardLocale])
+  const splitColsOf = (list: FullTask[]) => {
+    const cols: { key: string; brand: { id: string | null; name: string; color: string | null }; tasks: FullTask[] }[] =
+      brandsByName.map(b => ({ key: b.id, brand: { id: b.id, name: b.short_name?.trim() || b.name, color: b.color }, tasks: list.filter(x => x.brand_id === b.id) }))
+    const none = list.filter(x => !x.brand_id || !brandsByName.some(b => b.id === x.brand_id))
+    if (none.length) cols.push({ key: 'none', brand: { id: null, name: tBoard('splitNoBrand'), color: null }, tasks: none })
+    // A phone stacks the stages and leaves empty ones out; it leaves empty brands out the same way.
+    return isPhone ? cols.filter(c => c.tasks.length > 0) : cols
+  }
+  const splitList = !splitOn ? [] : spaceStageCols ? (splitEntry ? tasksByEntry[splitEntry.id] ?? [] : []) : tasksByStage[splitStage!] ?? []
+  const splitCols = splitOn ? splitColsOf(splitList) : []
+  /** The brand a drop lands on in the split stage: a brand column's own, or the card's under the pointer. */
+  function brandOfDropTarget(rawId: string): string | null | undefined {
+    const { brand } = splitDrop(rawId)
+    if (brand !== undefined) return brand
+    const card = tasks.find(x => x.id === rawId)
+    return card ? (card.brand_id && brandsByName.some(b => b.id === card.brand_id) ? card.brand_id : null) : undefined
+  }
+  function selectIds(ids: string[], on: boolean) {
+    setBulkNote('')
+    setSelected(prev => {
+      const next = new Set(prev)
+      ids.forEach(id => (on ? next.add(id) : next.delete(id)))
+      return next
+    })
+  }
+
 
   // ── Bulk selection ────────────────────────────────────────────────────────
   // Shift-click extends from the last click through the *visible* order, which
@@ -1333,8 +1398,9 @@ function KanbanBoardInner({
   // "Visible" has to mean visible: with the upstream columns hidden, a
   // shift-click must not sweep up cards that are not on screen.
   const visibleOrder = useMemo(
-    () => shownStages.flatMap(id => (tasksByStage[id] ?? []).map(t => t.id)),
-    [tasksByStage, shownStages],
+    // Spec 039: the split stage's cards in their brand columns' order.
+    () => shownStages.flatMap(id => (splitOn && !spaceStageCols && id === splitStage ? splitCols.flatMap(c => c.tasks) : tasksByStage[id] ?? []).map(t => t.id)),
+    [tasksByStage, shownStages, splitOn, splitCols, splitStage, spaceStageCols], // eslint-disable-line react-hooks/exhaustive-deps
   )
   const [lastClicked, setLastClicked] = useState<string | null>(null)
 
@@ -1506,7 +1572,7 @@ function KanbanBoardInner({
       contentTypes={typesForSpace(formSpace?.settings, contentTypes)}
       members={members}
       spaceId={spaceId ?? null}
-      defaultBrandId={defaultBrandId ?? sheetBrandId}
+      defaultBrandId={formBrandId ?? defaultBrandId ?? sheetBrandId}
       label={addLabel}
       spaceChoices={mySpaces.map(x => ({ id: x.id, name: x.name }))}
       spaceAssignees={Object.fromEntries(spaces.map(x => [x.id, defaultAssigneeFor(x, members, spaceMembers.filter(r => r.space_id === x.id).map(r => r.member_id))]))}
@@ -1668,6 +1734,7 @@ function KanbanBoardInner({
       {dragError && (
         <div
           role="alert"
+          data-split-note={dragError === tBoard('splitWrongBrand') ? '' : undefined}
           style={{
             margin: '10px 26px 0 38px', padding: '5px 6px 5px 12px', borderRadius: 10,
             background: '#FDE7EA', color: '#D22040', fontSize: 12.5,
@@ -1722,8 +1789,32 @@ function KanbanBoardInner({
           minWidth: 0, padding: '0 26px 16px 38px',
         }}>
           {spaceStageCols && ss && ss.entries.filter(e => shownStages.includes(e.stage_id) || (!isPhone && stagesInScope.includes(e.stage_id))).map(e => (
+            splitOn && splitEntry?.id === e.id && splitCols.length > 0 ? splitCols.map((c, ci) => (
+              <KanbanColumn
+                key={`${e.id}::${c.key}`}
+                stage={STAGE_META[e.stage_id]}
+                spaceStage={{ id: e.id, name: e.name, named: e.named }}
+                brandCol={c.brand}
+                split={ci === 0 ? { on: true, onToggle: toggleSplit } : undefined}
+                owner={columnOwner(e.stage_id)}
+                tasks={c.tasks}
+                currentUser={currentUser}
+                members={members}
+                slaConfig={slaConfig}
+                today={today}
+                highlight={activeDragId !== null && overStage === splitStage && overBrand === c.brand.id}
+                onSelectTask={id => selectTask(id)}
+                onAddTask={() => { setFormBrandId(c.brand.id); setShowTaskForm(true) }}
+                addLabel={addLabel}
+                selectedIds={selected}
+                selecting={selected.size > 0}
+                onToggleSelect={toggleSelect}
+                onSelectAll={(_, on) => selectIds(c.tasks.map(x => x.id), on)}
+              />
+            )) :
             <KanbanColumn
               key={e.id}
+              split={splitStage && splitEntry?.id === e.id ? { on: false, onToggle: toggleSplit } : undefined}
               stage={STAGE_META[e.stage_id]}
               spaceStage={{ id: e.id, name: e.name, named: e.named }}
               owner={columnOwner(e.stage_id)}
@@ -1746,9 +1837,34 @@ function KanbanBoardInner({
             const stage      = STAGE_META[stageId]
             const stageTasks = tasksByStage[stageId] ?? []
 
+            // Spec 039: the split stage draws one column per brand; the first carries Merge.
+            if (splitOn && stageId === splitStage && splitCols.length > 0) return splitCols.map((c, ci) => (
+              <KanbanColumn
+                key={`${stageId}::${c.key}`}
+                stage={stage}
+                brandCol={c.brand}
+                split={ci === 0 ? { on: true, onToggle: toggleSplit } : undefined}
+                owner={columnOwner(stageId)}
+                tasks={c.tasks}
+                currentUser={currentUser}
+                members={members}
+                slaConfig={slaConfig}
+                today={today}
+                highlight={activeDragId !== null && overStage === splitStage && overBrand === c.brand.id}
+                onSelectTask={id => selectTask(id)}
+                onAddTask={() => { setFormBrandId(c.brand.id); setShowTaskForm(true) }}
+                addLabel={addLabel}
+                selectedIds={selected}
+                selecting={selected.size > 0}
+                onToggleSelect={toggleSelect}
+                onSelectAll={(_, on) => selectIds(c.tasks.map(x => x.id), on)}
+              />
+            ))
+
             return (
               <KanbanColumn
                 key={stageId}
+                split={stageId === splitStage ? { on: false, onToggle: toggleSplit } : undefined}
                 stage={stage}
                 owner={columnOwner(stageId)}
                 tasks={stageTasks}
